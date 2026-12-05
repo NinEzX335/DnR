@@ -3,7 +3,8 @@
    - STATUS    สถานะบัฟ/ดีบัฟ  (AI เลือกใช้ในความสามารถผู้เล่นได้จากรายการนี้อัตโนมัติ)
    - DRAWBACKS ชนิดข้อเสียของสกิล f(dp) = ผลลัพธ์ตามค่าข้อเสีย (AI เลือกชนิดให้เข้ากับคำบรรยาย)
    - SEEDS     สุ่มแรงบันดาลใจธีมและปมเรื่อง  - EQUIP อุปกรณ์ (ร้านค้า/ของเริ่มต้น)
-   - CLASSES   คลาสพื้นฐานทั้งหมด (สุ่ม TUNE.classPick คลาสต่อรอบ)  - RACES เผ่าทั้งหมด (ฟิกเหมือนกันทุกตา)
+   - CLASSES   คลาสพื้นฐานทั้งหมด (สุ่ม TUNE.classPick คลาสต่อรอบ · bonus โบนัสติดตัวคลาส · grow สเตตัสที่เพิ่มอัตโนมัติทุกเลเวลอัพ)
+   - RACES     เผ่าทั้งหมด (ฟิกเหมือนกันทุกตา)
    - MOVES     ท่าของศัตรู   - BIO เส้นทาง/พื้นที่   - NODES แผนที่แต่ละบท   - EVENTS เหตุการณ์สุ่มระหว่างทาง
    ฟิลด์ของ STATUS: n ชื่อ, k buff|debuff, dur จำนวนเทิร์น, cost แต้มงบพลังที่กิน,
      dot ดาเมจ/เทิร์น, regen ฟื้นHP/เทิร์น, dmgDealt ดาเมจที่ทำ(+/-), dmgTaken ดาเมจที่รับ(+/-), hitMod ทอยโจมตี(+/-), skip ข้ามตา */
@@ -166,19 +167,49 @@ BOOKS:{
 },
 
 /* คลาสพื้นฐานทั้งหมด (ฟิกไว้เป็นคลาสเริ่มต้นตามสาย ระบบจะสุ่ม TUNE.classPick คลาสต่อรอบ)
-   name = ชื่อคลาส, desc = คำอธิบายสั้น, main = สเตตัสหลัก, icon = ไอคอน SVG (ใส่ img:'ลิงก์รูป' แทนได้), gear = ของเริ่มต้น
-   ab: type damage|heal|shield, power พลังพื้นฐาน, sc ตัวคูณต่อ 1 แต้มสเตตัส, st สถานะ, fx เงื่อนไข */
+   bonus = โบนัสติดตัวประจำคลาส · grow = สเตตัสที่เพิ่มอัตโนมัติทุกครั้งที่เลเวลอัพ (แยกจากแต้มอิสระ sp)
+   main = สเตตัสหลัก · icon = ไอคอน SVG (ใส่ img:'ลิงก์รูป' แทนได้) · gear = ของเริ่มต้น */
 CLASSES:{
- fighter:{name:'นักสู้ฝึกหัด',desc:'สายประชิด ใช้อาวุธพื้นฐานได้คล่องและตีหนัก',main:'STR',icon:'<path d="M5 19L17 7M14 6l4 4M4 20l2-2"/>',gear:{weapon:'sword',body:'leather',feet:'boots'},ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดอาวุธใส่ศัตรูจนเปราะบาง',type:'damage',dt:'phys',power:5,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
- guard:{name:'ทหารยาม',desc:'สายตั้งรับ ยืนแนวหน้าและป้องกันตัวเก่ง',main:'CON',icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'spear',body:'leather',feet:'boots'},ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่และสถานะแกร่ง',type:'shield',power:5,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
- brawler:{name:'นักมวยข้างถนน',desc:'สายหมัดมวย อึดทนและชกให้ศัตรูเสียหลัก',main:'STR',icon:'<path d="M6 12V8a2 2 0 0 1 4 0v2m0-2a2 2 0 0 1 4 0v2m0-1a2 2 0 0 1 4 0v5a6 6 0 0 1-12 0z"/>',gear:{weapon:'knuckles',body:'leather',feet:'boots'},ab:{name:'หมัดตัดกำลัง',desc:'ต่อยเข้าลำตัวจนศัตรูอ่อนแรง',type:'damage',dt:'phys',power:5,sc:{STR:.025,CON:.015},st:'weak',fx:{cd:1}}},
- archer:{name:'นักธนูฝึกหัด',desc:'สายระยะไกล เล็งแม่นและถ่วงจังหวะศัตรู',main:'DEX',icon:'<path d="M7 4c7 3 7 13 0 16"/><path d="M7 4v16"/><path d="M7 12h13M17 9l3 3-3 3"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},ab:{name:'ยิงเล็งขา',desc:'ยิงขาศัตรูให้เคลื่อนที่ช้าลง',type:'damage',dt:'phys',crit:1,power:5,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
- thief:{name:'หัวขโมย',desc:'สายลอบโจมตี คล่องแคล่ว เน้นคริติคอล',main:'DEX',icon:'<path d="M12 3l3 9-3 3-3-3z"/><path d="M12 15v6M9 17h6"/>',gear:{weapon:'dagger',body:'leather',feet:'boots'},ab:{name:'แทงจุดตาย',desc:'แทงแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',dt:'phys',crit:1,power:9,sc:{DEX:.025,STR:.01},fx:{dc:12}}},
- scout:{name:'คนนำทาง',desc:'สายสำรวจ ช่างสังเกตและจับจุดอ่อนเก่ง',main:'DEX',icon:'<circle cx="12" cy="12" r="8"/><path d="M12 8l3 4-3 4-3-4z"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},ab:{name:'ยิงเปิดจุดอ่อน',desc:'เล็งจุดเปราะบางให้เพื่อนตีแรงขึ้น',type:'damage',dt:'phys',crit:1,power:4,sc:{DEX:.025,WIS:.015},st:'vulnerable',fx:{cd:1}}},
- apprentice:{name:'ศิษย์เวท',desc:'สายเวทมนตร์ ใช้คาถาธาตุพื้นฐานโจมตี',main:'INT',icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},ab:{name:'ลูกไฟ',desc:'ร่ายเวทไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',dt:'magic',power:8,sc:{INT:.04},st:'burn',fx:{coin:1}}},
- herbalist:{name:'คนปรุงยา',desc:'สายสมุนไพร ใช้พิษบั่นทอนศัตรูต่อเนื่อง',main:'INT',icon:'<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-9V3"/>',gear:{weapon:'dagger',body:'robe',feet:'boots'},ab:{name:'ปาขวดพิษ',desc:'ขว้างยาพิษใส่ศัตรูให้เสียเลือดต่อเนื่อง',type:'damage',dt:'magic',power:4,sc:{INT:.025,WIS:.015},st:'poison',fx:{cd:1}}},
- acolyte:{name:'ผู้ช่วยนักบวช',desc:'สายฟื้นฟู ดูแลบาดแผลและประคองปาร์ตี้',main:'WIS',icon:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',gear:{weapon:'mace',body:'robe',feet:'boots'},ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP ให้คนที่เจ็บที่สุดและติดสถานะฟื้นฟู',type:'heal',power:6,sc:{WIS:.03},st:'regen',fx:{cd:1}}},
- bard:{name:'นักดนตรีพเนจร',desc:'สายสนับสนุน สร้างขวัญกำลังใจและเจรจาเก่ง',main:'CHA',icon:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',gear:{weapon:'lute',body:'robe',feet:'boots'},ab:{name:'เพลงปลุกใจ',desc:'บรรเลงเพลงให้ได้โล่และติดสถานะฮึกเหิม',type:'shield',power:4,sc:{CHA:.025,WIS:.015},st:'strong',fx:{cd:1}}}
+ fighter:{name:'นักสู้ฝึกหัด',desc:'สายประชิด เน้นพลังโจมตีกายภาพล้วน',main:'STR',
+  bonus:{atk:1,STR:1},grow:{STR:2},
+  icon:'<path d="M5 19L17 7M14 6l4 4M4 20l2-2"/>',gear:{weapon:'sword',body:'leather',feet:'boots'},
+  ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดอาวุธใส่ศัตรูจนเปราะบาง',type:'damage',dt:'phys',power:5,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
+ guard:{name:'ทหารยาม',desc:'สายแนวหน้า เกราะหนา อึดทน และตั้งโล่เก่ง',main:'CON',
+  bonus:{def:2,hp:2},grow:{CON:1,STR:1},
+  icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'spear',body:'leather',feet:'boots'},
+  ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่และสถานะแกร่ง',type:'shield',power:5,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
+ brawler:{name:'นักมวยข้างถนน',desc:'สายหมัดมวย อึด สตามินาเยอะ และชกตัดกำลัง',main:'STR',
+  bonus:{hp:2,sta:2},grow:{STR:1,CON:1},
+  icon:'<path d="M6 12V8a2 2 0 0 1 4 0v2m0-2a2 2 0 0 1 4 0v2m0-1a2 2 0 0 1 4 0v5a6 6 0 0 1-12 0z"/>',gear:{weapon:'knuckles',body:'leather',feet:'boots'},
+  ab:{name:'หมัดตัดกำลัง',desc:'ต่อยเข้าลำตัวจนศัตรูอ่อนแรง',type:'damage',dt:'phys',power:5,sc:{STR:.025,CON:.015},st:'weak',fx:{cd:1}}},
+ archer:{name:'นักธนูฝึกหัด',desc:'สายระยะไกล ออกตัวไว ยิงแม่นและติดคริบ่อย',main:'DEX',
+  bonus:{DEX:2},grow:{DEX:2},
+  icon:'<path d="M7 4c7 3 7 13 0 16"/><path d="M7 4v16"/><path d="M7 12h13M17 9l3 3-3 3"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},
+  ab:{name:'ยิงเล็งขา',desc:'ยิงขาศัตรูให้เคลื่อนที่ช้าลง',type:'damage',dt:'phys',crit:1,power:5,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
+ thief:{name:'หัวขโมย',desc:'สายลอบโจมตี คล่องแคล่ว โชคดีและเน้นคริติคอล',main:'DEX',
+  bonus:{DEX:1,CHA:1},grow:{DEX:1,CHA:1},
+  icon:'<path d="M12 3l3 9-3 3-3-3z"/><path d="M12 15v6M9 17h6"/>',gear:{weapon:'dagger',body:'leather',feet:'boots'},
+  ab:{name:'แทงจุดตาย',desc:'แทงแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',dt:'phys',crit:1,power:9,sc:{DEX:.025,STR:.01},fx:{dc:12}}},
+ scout:{name:'คนนำทาง',desc:'สายสำรวจ ว่องไว ต้านสถานะดี และชี้จุดอ่อนเก่ง',main:'DEX',
+  bonus:{DEX:1,WIS:1},grow:{DEX:1,WIS:1},
+  icon:'<circle cx="12" cy="12" r="8"/><path d="M12 8l3 4-3 4-3-4z"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},
+  ab:{name:'ยิงเปิดจุดอ่อน',desc:'เล็งจุดเปราะบางให้เพื่อนตีแรงขึ้น',type:'damage',dt:'phys',crit:1,power:4,sc:{DEX:.025,WIS:.015},st:'vulnerable',fx:{cd:1}}},
+ apprentice:{name:'ศิษย์เวท',desc:'สายเวทมนตร์ ร่ายคาถาธาตุแรงและต้านเวทย์สูง',main:'INT',
+  bonus:{INT:2},grow:{INT:2},
+  icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},
+  ab:{name:'ลูกไฟ',desc:'ร่ายเวทไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',dt:'magic',power:8,sc:{INT:.04},st:'burn',fx:{coin:1}}},
+ herbalist:{name:'คนปรุงยา',desc:'สายสมุนไพร ผสมพิษบั่นทอนศัตรูและประคองทีม',main:'INT',
+  bonus:{INT:1,WIS:1},grow:{INT:1,WIS:1},
+  icon:'<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-9V3"/>',gear:{weapon:'dagger',body:'robe',feet:'boots'},
+  ab:{name:'ปาขวดพิษ',desc:'ขว้างยาพิษใส่ศัตรูให้เสียเลือดต่อเนื่อง',type:'damage',dt:'magic',power:4,sc:{INT:.025,WIS:.015},st:'poison',fx:{cd:1}}},
+ acolyte:{name:'ผู้ช่วยนักบวช',desc:'สายฟื้นฟู ฮีลแรง ต้านสถานะและประคองปาร์ตี้',main:'WIS',
+  bonus:{WIS:2,mdef:1},grow:{WIS:2},
+  icon:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',gear:{weapon:'mace',body:'robe',feet:'boots'},
+  ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP ให้คนที่เจ็บที่สุดและติดสถานะฟื้นฟู',type:'heal',power:6,sc:{WIS:.03},st:'regen',fx:{cd:1}}},
+ bard:{name:'นักดนตรีพเนจร',desc:'สายสนับสนุน โชคสูง ซื้อของถูก และปลุกใจเก่ง',main:'CHA',
+  bonus:{CHA:2,sta:1},grow:{CHA:1,WIS:1},
+  icon:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',gear:{weapon:'lute',body:'robe',feet:'boots'},
+  ab:{name:'เพลงปลุกใจ',desc:'บรรเลงเพลงให้ได้โล่และติดสถานะฮึกเหิม',type:'shield',power:4,sc:{CHA:.025,WIS:.015},st:'strong',fx:{cd:1}}}
 },
 
 /* เผ่าทั้งหมด (ฟิกไว้เหมือนกันทุกตา ไม่สุ่มใหม่) bonus = โบนัสถาวร (hp sta def atk หรือค่าสถานะ) */
@@ -208,7 +239,7 @@ RANDOM_INTRO:[
  'ได้รับจดหมายปริศนาให้ไปยังดินแดนแห่งนี้ โดยไม่รู้ว่าใครส่งมา',
  'หนีจากอดีตบางอย่างที่ไม่อยากพูดถึง และหวังจะเริ่มต้นใหม่'],
 
-/* สูตรสเตตัสที่ได้จริงจากค่าหลัก (ค่าสเตตัสรวม = พื้นฐาน + แต้มที่อัพ + เผ่า + พาสซีฟ + อุปกรณ์) */
+/* สูตรสเตตัสที่ได้จริงจากค่าหลัก (ค่าสเตตัสรวม = พื้นฐาน + แต้มที่อัพ + คลาส + เผ่า + พาสซีฟ + อุปกรณ์) */
 DER:{hpBase:4,hpPerLv:3,hpPerCon:.6,staBase:8,staPerCon:.2,staPerLv:.34, // HP = base+เลเวล×perLv+CON×perCon  สตามินา = base+CON×perCon+เลเวล×perLv
  physBase:.25,                    // ดาเมจต้นกายภาพ (บวกคงที่ทุกอย่างที่เป็นกายภาพ) = STR × ค่านี้
  pdef:.25,mdef:.25,defCap:60,     // ป้องกันกายภาพ % = STR×ค่า / ป้องกันเวทย์ % = INT×ค่า
