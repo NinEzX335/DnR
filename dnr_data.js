@@ -7,7 +7,7 @@
    ฟิลด์ของ STATUS: n ชื่อ, k buff|debuff, dur จำนวนเทิร์น, cost แต้มงบพลังที่กิน,
      dot ดาเมจ/เทิร์น, regen ฟื้นHP/เทิร์น, dmgDealt ดาเมจที่ทำ(+/-), dmgTaken ดาเมจที่รับ(+/-), hitMod ทอยโจมตี(+/-), skip ข้ามตา */
 window.DNR_DATA={
-TUNE:{potHeal:6,potSta:4,potCost:8,restCost:5,fleeDC:12,hitDC:8,staAtk:2,staAbl:3,guardSta:2,eHit:5,eventP:.45,
+TUNE:{potHeal:6,potSta:4,potCost:8,restCost:5,fleeDC:12,hitDC:8,staAtk:2,staAbl:3,guardSta:2,chargeSta:5,eHit:5,eventP:.45,
   multiHit:n=>1+Math.floor((n-1)/2), // ศัตรูโจมตีกี่ครั้งต่อท่า ตามจำนวนผู้เล่น
   maxLv:99, maxSkills:5, bookDrop:.12, expNeed:lv=>Math.round(15+lv*lv*2+lv*8), evDcStep:1.4, farmMax:3, scUnit:.012,
   /* มอนโตตาม "เรท" ของด่าน (1-70 ในเกมเต็ม บอสใหญ่สุด 70 = ด่าน 3-8) ไม่ผูกกับเลเวลผู้เล่น ต้นแบบนี้ใช้เรท 1-8 */
