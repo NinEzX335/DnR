@@ -159,14 +159,14 @@ BOOKS:{
  bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:54,ab:{name:'ฟันเงา',desc:'ฟันเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',dt:'phys',power:9,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}}
 },
 
-/* ทักษะประจำคลาส main = สเตตัสหลัก gear = ของเริ่มต้น
+/* ทักษะประจำคลาส main = สเตตัสหลัก icon = ไอคอนคลาส SVG (ใส่ img:'ลิงก์รูป' เพื่อใช้รูปจริงแทนได้) gear = ของเริ่มต้น
    ab: type damage|heal|shield, power พลังพื้นฐาน, sc ตัวคูณต่อ 1 แต้มสเตตัส (พลังจริง = power × (1 + Σ sc×สเตตัส)), st สถานะ, fx เงื่อนไข {cd,sta,coin,dc,hp,...} */
 CLASSES:{
- warrior:{main:'STR',gear:{weapon:'sword',body:'leather',feet:'boots'},ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดอาวุธใส่ศัตรูจนเปราะบาง',type:'damage',dt:'phys',power:5,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
- mage:{main:'INT',gear:{weapon:'staff',body:'robe',feet:'boots'},ab:{name:'ลูกไฟ',desc:'ร่ายเวทไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',dt:'magic',power:8,sc:{INT:.04},st:'burn',fx:{coin:1}}},
- ranger:{main:'DEX',gear:{weapon:'bow',body:'leather',feet:'boots'},ab:{name:'ยิงเล็งขา',desc:'ยิงขาศัตรูให้เคลื่อนที่ช้าลง',type:'damage',dt:'phys',crit:1,power:5,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
- healer:{main:'WIS',gear:{weapon:'mace',body:'robe',feet:'boots'},ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP ให้คนที่เจ็บที่สุดและติดสถานะฟื้นฟู',type:'heal',power:6,sc:{WIS:.03},st:'regen',fx:{cd:1}}},
- rogue:{main:'DEX',gear:{weapon:'dagger',body:'leather',feet:'boots'},ab:{name:'แทงจุดตาย',desc:'แทงแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',dt:'phys',crit:1,power:9,sc:{DEX:.025,STR:.01},fx:{dc:12}}}
+ warrior:{main:'STR',icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'sword',body:'leather',feet:'boots'},ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดอาวุธใส่ศัตรูจนเปราะบาง',type:'damage',dt:'phys',power:5,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
+ mage:{main:'INT',icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},ab:{name:'ลูกไฟ',desc:'ร่ายเวทไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',dt:'magic',power:8,sc:{INT:.04},st:'burn',fx:{coin:1}}},
+ ranger:{main:'DEX',icon:'<path d="M7 4c7 3 7 13 0 16"/><path d="M7 4v16"/><path d="M7 12h13M17 9l3 3-3 3"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},ab:{name:'ยิงเล็งขา',desc:'ยิงขาศัตรูให้เคลื่อนที่ช้าลง',type:'damage',dt:'phys',crit:1,power:5,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
+ healer:{main:'WIS',icon:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',gear:{weapon:'mace',body:'robe',feet:'boots'},ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP ให้คนที่เจ็บที่สุดและติดสถานะฟื้นฟู',type:'heal',power:6,sc:{WIS:.03},st:'regen',fx:{cd:1}}},
+ rogue:{main:'DEX',icon:'<path d="M12 3l3 9-3 3-3-3z"/><path d="M12 15v6M9 17h6"/>',gear:{weapon:'dagger',body:'leather',feet:'boots'},ab:{name:'แทงจุดตาย',desc:'แทงแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',dt:'phys',crit:1,power:9,sc:{DEX:.025,STR:.01},fx:{dc:12}}}
 },
 
 /* ทักษะประจำเผ่า bonus = โบนัสถาวร (hp sta def atk หรือค่าสถานะ) */

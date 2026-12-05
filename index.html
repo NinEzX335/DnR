@@ -34,6 +34,49 @@ input[type=checkbox]{width:auto;margin-right:8px}
 @keyframes pop{from{transform:scale(1.4)}to{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.die{animation:none}}
 @media(max-width:520px){.row{flex-direction:column;align-items:stretch}.row>b{flex:none}.stats{grid-template-columns:repeat(3,1fr)}}
+
+/* ---------- หน้าต่อสู้ ---------- */
+.stage{position:relative;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:radial-gradient(120% 90% at 50% 0%,#1d3347 0%,#141a26 55%,#0f121a 100%);overflow:hidden}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px}
+.etag{background:#2a1f1f;border:1px solid #7a3b34;color:#f0d9c8;padding:4px 14px;border-radius:4px;font-weight:700;text-align:center}
+.fleeb{margin:0;background:#3a1d1d;color:#ffd7cf;border:1px solid #8a4038;padding:6px 12px;font-size:14px}
+.foe{text-align:center;margin:14px auto 12px;max-width:440px}
+.orb{width:78px;height:78px;margin:12px auto 14px;transform:rotate(45deg);border:2px solid #b4533f;background:#2b1a1a;display:flex;align-items:center;justify-content:center;border-radius:12px}
+.orb b{transform:rotate(-45deg);font-size:24px}
+.hpb{height:10px;background:#0c0f15;border-radius:6px;overflow:hidden}.hpb i{display:block;height:100%;background:linear-gradient(90deg,#d9694f,#e8a04a)}
+.stab{height:6px;background:#0c0f15;border-radius:4px;overflow:hidden;margin-top:3px}.stab i{display:block;height:100%;background:#4fc3d9}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;min-height:20px;justify-content:inherit}
+.chip{font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid}
+.chip.b{color:#7fd69a;border-color:#2f6b45;background:#12261a}.chip.d{color:#f08a8a;border-color:#7a3434;background:#2a1414}
+.bottom{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.party{display:flex;gap:10px;flex-wrap:wrap;flex:1 1 300px}
+.pc{flex:1 1 170px;min-width:160px;max-width:260px;background:#151c28ee;border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer}
+.pc.sel{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn),0 0 14px #e0b04a55}
+.pc.dead{opacity:.4;cursor:default}
+.r1{display:flex;gap:8px;align-items:center}
+.por{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;border:2px solid}
+.dia{width:32px;height:32px;flex:0 0 32px;transform:rotate(45deg);border:2px solid var(--ac);background:#14202b;display:flex;align-items:center;justify-content:center;border-radius:4px;margin:0 6px 0 4px;color:var(--ac);overflow:hidden}
+.dia svg,.dia img{width:19px;height:19px;transform:rotate(-45deg)}
+.queue{font-size:12px;color:var(--warn);margin-top:2px}.queue.todo{color:var(--mu)}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-left:auto}
+.actbox{position:relative;width:250px;height:230px}
+.core{position:absolute;left:128px;top:108px;width:84px;height:84px;margin:0;padding:0;border-radius:50%;background:radial-gradient(#f08a3c,#a2441a);border:3px solid #ffcf8a;color:#fff;font-size:15px;transition:transform .28s cubic-bezier(.2,1.2,.4,1);z-index:2}
+.actbox.open .core{transform:scale(.62)}
+.sat{position:absolute;left:140px;top:120px;width:60px;height:60px;margin:0;padding:0;border-radius:50%;background:#1c2b3d;border:2px solid #9cc2e0;color:#e8f2fb;font-size:13px;opacity:0;pointer-events:none;transform:translate(0,0) scale(.3);transition:transform .3s cubic-bezier(.2,1.3,.4,1),opacity .2s;z-index:1}
+.sat:disabled{opacity:.35!important}
+.actbox.open .sat{opacity:1;pointer-events:auto;transform:translate(var(--x),var(--y)) scale(1)}
+.ctl{display:flex;gap:8px}.ctl button{margin:0;padding:7px 14px;font-size:14px}
+.ovl{position:fixed;inset:0;background:#000a;z-index:7;display:flex;align-items:center;justify-content:flex-start;padding:12px}
+.pnl{width:min(440px,100%);background:#0f2234;border:1px solid #2a4a66;border-radius:6px;overflow:hidden;max-height:94vh;overflow-y:auto}
+.pnl h3{margin:0;padding:10px 14px;font-size:21px}
+.sec{background:#1a3550;padding:4px 12px;font-size:13px;color:#9cc2e0;display:flex;justify-content:space-between}
+.it{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid #16314a;background:#12304d;cursor:pointer}
+.it.on{outline:2px solid #fff;outline-offset:-2px;background:#1c4a73}.it.off{opacity:.45}.it b{flex:1}
+.ic{width:13px;height:13px;transform:rotate(45deg);flex:0 0 13px;margin:0 3px}
+.ic.p{background:#e08a3c}.ic.m{background:#a97bf0}.ic.h{background:#4fd18b}.ic.s{background:#5aa8f0}
+.desc{padding:10px 14px;background:#0b1a29;font-size:14px;color:#cfe3f3;min-height:100px}
+.pfoot{display:flex;gap:8px;padding:10px 14px}.pfoot button{margin:0}
+@media(max-width:520px){.top{grid-template-columns:1fr}.etag{order:-1}.right{width:100%}.actbox{margin-left:auto}}
 </style></head><body><div id="app"></div>
 <script src="dnr_data.js"></script>
 <script>
@@ -108,7 +151,7 @@ function recalc(p,fill){
 const mkAb=(a,src)=>({...a,src,sc:{...(a.sc||{})},fx:{...(a.fx||{})},st:a.st||null,dk:null,dp:0,dtx:''});
 function mkPlayer(c){
   const ca=CLASSES[c.carch],ra=RACES[c.rarch];
-  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,lv:1,exp:0,sp:0,block:0,st:{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
+  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,carch:c.carch,lv:1,exp:0,sp:0,block:0,st:{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
     abs:[c.ability,mkAb(ca.ab,'class'),mkAb(ra.ab,'race')],cds:[0,0,0]};
   Object.assign(p.eq,ca.gear);recalc(p,true);return p;
 }
@@ -409,7 +452,7 @@ function startCombat(k,rate,farm){
   const pP=G.players.filter(p=>p.hp>0).reduce((s,p)=>s+p.hp,0)+n*18;
   G.farm=!!farm;
   G.e={k,boss,rate,farm:!!farm,name:String(e0.name).slice(0,40),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:0,st:{},mv:bi.mv||B.mv,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',weak:hp+atk*6<pP*.9};
-  G.turn=1;G.players.forEach(p=>{p.block=0;p.cds=p.abs.map(()=>0)});G.choice=G.players.map(()=>'atk');pick();vCombat();
+  G.turn=1;G.players.forEach(p=>{p.block=0;p.cds=p.abs.map(()=>0)});G.choice=G.players.map(()=>'atk');pick();newTurnUI();vCombat();
 }
 function pick(){ // เจตนาศัตรู: อ่อนกว่า = โชว์ทุกครั้ง, แกร่งกว่า = โชว์ตามโอกาส (ขึ้นกับ WIS เฉลี่ย) [OPEN]
   const e=G.e;let r=Math.random()*e.mv.reduce((s,id)=>s+MOVES[id].w,0),t=e.mv[0];
@@ -417,26 +460,82 @@ function pick(){ // เจตนาศัตรู: อ่อนกว่า = �
   const w=G.players.reduce((s,p)=>s+mod(sv(p,'WIS')),0)/G.n;
   e.intent={t,show:e.weak||Math.random()<clamp(.4+.1*w,.15,.9)};
 }
+/* ---------- หน้าต่อสู้แบบเมนูวงกลม ---------- */
+const PCOL=['#6fc2ae','#e0b04a','#c98bd9','#7fb0f0','#f08a8a'];
+const clsIcon=p=>{const c=CLASSES[p.carch]||{};return c.img?`<img src="${esc(c.img)}" alt="">`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${c.icon||'<circle cx="12" cy="12" r="7"/>'}</svg>`};
+const chips=x=>(x.block?`<span class="chip b">โล่ ${x.block}</span>`:'')+Object.keys(x.st).map(id=>`<span class="chip ${STATUS[id].k==='buff'?'b':'d'}">${STATUS[id].k==='buff'?'▲':'▼'} ${STATUS[id].n} ${x.st[id]}</span>`).join('');
+function choiceLabel(i){const p=G.players[i],c=G.choice[i],j=abIdx(c),t=c==='atk'?'โจมตีธรรมดา':c==='grd'?'ป้องกัน':c==='pot'?'ดื่มยา':c==='flee'?'หลบหนี':j>=0&&p.abs[j]?'สกิล: '+p.abs[j].name:'';return t+(G.ui.picked[i]?'':' (ยังไม่ได้เลือก)')}
+function abDesc(p,a){
+  const tgt=a.type==='damage'?'ศัตรู':a.type==='heal'?'เพื่อนที่เจ็บที่สุด':'ตัวเอง',kind={damage:'โจมตี'+DTN[a.dt||'phys'],heal:'ฟื้นฟู HP',shield:'สร้างโล่'}[a.type];
+  return`[เป้าหมาย: ${tgt}]<br>${kind} ≈ ${amt(p,a)}${a.crit?' · คริได้':''}${a.st?` · ติดสถานะ ${STATUS[a.st].n}`:''}<br>${esc(a.desc)}<br><span class=mu>ตัวคูณ ${scTxt(a.sc)} · เงื่อนไข/ข้อเสีย: ${fxTxt(a.fx)}</span>`;
+}
+function panelHtml(){
+  const U=G.ui,p=G.players[U.sel];
+  if(U.panel==='skill'){
+    const off=(a,j)=>p.sta<abCost(a)||p.cds[j]>1;
+    const row=(a,j)=>`<div class="it${U.pick===j?' on':''}${off(a,j)?' off':''}" onclick="pickRow(${j})"><span class="ic ${a.type==='damage'?(a.dt==='magic'?'m':'p'):a.type==='heal'?'h':'s'}"></span><b>${esc(a.name)}${p.cds[j]>1?` <small class=mu>พัก ${p.cds[j]-1}</small>`:''}</b><span>${abCost(a)}</span></div>`;
+    const a=p.abs[U.pick];
+    return`<div class=ovl><div class=pnl><h3>สกิล · ${esc(p.name)} <small class=mu>ST ${p.sta}/${p.staMax}</small></h3>
+    <div class=sec><span>ความสามารถพิเศษ</span><span>ST</span></div>${row(p.abs[0],0)}
+    <div class=sec><span>สกิลธรรมดา (${p.abs.length-1}/${TUNE.maxSkills})</span><span>ST</span></div>${p.abs.slice(1).map((x,k)=>row(x,k+1)).join('')}
+    <div class=desc>${abDesc(p,a)}</div>
+    <div class=pfoot><button onclick=confirmPanel()${off(a,U.pick)?' disabled':''}>ยืนยัน</button><button onclick=closePanel() style="background:#35506b;color:#fff">กลับ</button></div></div></div>`;
+  }
+  return`<div class=ovl><div class=pnl><h3>ไอเทม · ${esc(p.name)}</h3>
+  <div class=sec><span>ไอเทมที่ใช้ได้</span><span>จำนวน</span></div>
+  <div class="it on${G.pots?'':' off'}"><span class="ic h"></span><b>ยาฟื้นฟู</b><span>×${G.pots}</span></div>
+  <div class=desc>[เป้าหมาย: เพื่อนที่เจ็บที่สุด]<br>ฟื้น HP ${TUNE.potHeal} · ผู้ใช้ฟื้นสตามินา ${TUNE.potSta}<br><span class=mu>ใช้แทนการกระทำของเทิร์นนี้</span></div>
+  <div class=pfoot><button onclick=confirmPanel()${G.pots?'':' disabled'}>ยืนยัน</button><button onclick=closePanel() style="background:#35506b;color:#fff">กลับ</button></div></div></div>`;
+}
 function vCombat(){
-  const e=G.e,I=e.intent,m=MOVES[I.t],lab=m.lab+(m.nodmg||m.block?'':` ${e.atk+(m.add||0)} (${DTN[m.dt||e.dt]})`);
-  set(`${warn()}<h1>เทิร์น ${G.turn}${e.boss?' · บอส':''}</h1>${bar()}${G.story?`<p class=mu>${esc(G.story)}</p>`:''}
-  <div class=card><h2>${esc(e.name)} <small class=mu>เรท ${e.rate}</small></h2><p class=mu>${esc(e.desc)}</p>
-  <div class=bar><i style="width:${e.hp/e.max*100}%"></i></div>HP ${e.hp}/${e.max}${e.block?` · โล่ ${e.block}`:''} ${esc(stTxt(e))}<br>
-  ${(e.res.phys||e.res.magic)?`<span class=mu>${rt('กายภาพ',e.res.phys)} ${rt('เวทย์',e.res.magic)}</span><br>`:''}${e.dodge?`<span class=mu>หลบหลีกเก่ง: โจมตีธรรมดาต้องทอย d20 (+DEX) ≥ ${e.dodge} ถึงจะโดน</span><br>`:''}
-  เจตนา: <span class=intent>${I.show?esc(lab):'???'}</span>
-  <span class=mu> (ศัตรู${e.weak?'อ่อนกว่า → เห็นเจตนาทุกครั้ง':'แกร่งกว่า → เห็นเจตนาบางครั้ง'})</span></div>
-  <div class=card>${G.players.map((p,i)=>{const alive=p.hp>0,sel=v=>G.choice[i]===v?' selected':'';
-    return`<div class="row${alive?'':' dead'}"><b>${esc(p.name)} Lv${p.lv}<br><span class=mu style="font-weight:400">HP ${p.hp}/${p.max} · ST ${p.sta}/${p.staMax}${p.block?` · โล่ ${p.block}`:''}<br>${esc(stTxt(p))}</span></b>
-    ${alive?`<select aria-label="การกระทำของ ${esc(p.name)}" onchange="G.choice[${i}]=this.value">
-    <option value=atk${sel('atk')}${p.sta<TUNE.staAtk?' disabled':''}>โจมตีธรรมดา (ST -${TUNE.staAtk})</option>
-    <option value=grd${sel('grd')}>ป้องกัน (โล่ +3 · ฟื้นสตามินา ${TUNE.guardSta})</option>
-    ${p.abs.map((a,j)=>`<option value=a${j}${sel('a'+j)}${p.sta<abCost(a)||p.cds[j]>1?' disabled':''}>${esc(a.name)} [${SRC[a.src]}] (ST -${abCost(a)}${p.cds[j]>1?' · พัก '+(p.cds[j]-1):''}${a.fx.coin?' · หัวก้อย':''}${a.fx.dc?' · d20≥'+a.fx.dc:''})</option>`).join('')}
-    <option value=pot${sel('pot')}${G.pots?'':' disabled'}>ดื่มยา (เหลือ ${G.pots} · ฟื้นสตามินา ${TUNE.potSta})</option>
-    <option value=flee${sel('flee')}${e.boss?' disabled':''}>${e.boss?'หนี (บอสหนีไม่ได้)':'หนี (ต้องครึ่งปาร์ตี้ขึ้นไป + ทอยเต๋า)'}</option></select>`:'<span>ล้มลง</span>'}</div>`}).join('')}
-  <p class=mu>หนีสำเร็จ = เสียทองครึ่งหนึ่ง + ยา 1 ขวด แล้วถอยกลับบทก่อนหน้า · ต้องฆ่าศัตรูให้ได้จึงจะไปต่อ</p>
-  <button onclick=endTurn()>จบเทิร์น (ทุกคนเลือกครบแล้ว)</button></div>
+  const e=G.e,I=e.intent,m=MOVES[I.t],lab=m.lab+(m.nodmg||m.block?'':` ${e.atk+(m.add||0)} (${DTN[m.dt||e.dt]})`),U=G.ui,P=G.players,sp=P[U.sel];
+  const fl=P.filter((p,i)=>p.hp>0&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length;
+  set(`${warn()}<div class=stage>
+  <div class=top><span class=mu>เทิร์น ${G.turn}${G.farm?' · ฟาร์ม':''}</span><span class=etag>${esc(e.name)} · เรท ${e.rate}${e.boss?' · บอส':''}</span>
+   <div style="text-align:right"><button class=fleeb onclick=toggleFlee()${e.boss?' disabled title="บอสหนีไม่ได้"':''}>หลบหนี${e.boss?'':` (${fl}/${Math.ceil(al/2)})`}</button></div></div>
+  ${G.story?`<p class=mu style="text-align:center;margin:8px 0 0">${esc(G.story)}</p>`:''}
+  <div class=foe><span class=intent>เจตนา: ${I.show?esc(lab):'???'}</span>
+   <div class=orb><b>R${e.rate}</b></div>
+   <div class=hpb><i style="width:${e.hp/e.max*100}%"></i></div>
+   <div class=mu style="font-size:13px">HP ${e.hp}/${e.max}${e.block?` · โล่ ${e.block}`:''}</div>
+   <div class=chips style="justify-content:center">${chips(e)}</div>
+   <p class=mu style="font-size:13px;margin:4px 0 0">${esc(e.desc)}${(e.res.phys||e.res.magic)?`<br>${rt('กายภาพ',e.res.phys)} ${rt('เวทย์',e.res.magic)}`:''}${e.dodge?`<br>หลบหลีกเก่ง: โจมตีธรรมดาต้องทอย d20 (+DEX) ≥ ${e.dodge}`:''}<br>ศัตรู${e.weak?'อ่อนกว่า → เห็นเจตนาทุกครั้ง':'แกร่งกว่า → เห็นเจตนาบางครั้ง'}</p></div>
+  <div class=bottom>
+   <div class=party>${P.map((p,i)=>`<div class="pc${i===U.sel?' sel':''}${p.hp>0?'':' dead'}" onclick="selPlayer(${i})">
+    <div class=r1><div class=por style="border-color:${PCOL[i%5]};color:${PCOL[i%5]}">${esc([...p.name][0]||'?')}</div>
+     <div style="flex:1;min-width:0"><b>${esc(p.name)}</b> <small class=mu>Lv${p.lv}</small>
+      <div class=hpb><i style="width:${p.hp/p.max*100}%"></i></div><small class=mu>HP ${p.hp}/${p.max}</small>
+      <div class=stab><i style="width:${p.sta/p.staMax*100}%"></i></div><small class=mu>ST ${p.sta}/${p.staMax}</small></div>
+     <div class=dia title="คลาส: ${esc(p.cls)}">${clsIcon(p)}</div></div>
+    <div class=chips>${chips(p)}</div>
+    <div class="queue${U.picked[i]?'':' todo'}">${p.hp>0?esc(choiceLabel(i)):'ล้มลง'}</div></div>`).join('')}</div>
+   <div class=right><div class=mu style="font-size:13px">กำลังเลือกให้: <b>${esc(sp.name)}</b></div>
+    <div class=actbox id=act>
+     <button class=sat style="--x:-88px;--y:16px" onclick="doAct('atk')"${sp.sta<TUNE.staAtk?' disabled':''}>โจมตี</button>
+     <button class=sat style="--x:-65px;--y:-65px" onclick="doAct('skill')">สกิล</button>
+     <button class=sat style="--x:16px;--y:-88px" onclick="doAct('item')">ไอเทม</button>
+     <button class=core onclick=toggleAct()>แอคชั่น</button></div>
+    <div class=ctl><button onclick="setPick('grd')" style="background:#35506b;color:#fff">ป้องกัน</button><button onclick=endTurn()>จบเทิร์น ▶</button></div></div>
+  </div>
+  <p class=mu style="font-size:12px;margin:8px 0 0">หนีสำเร็จ = เสียทองครึ่งหนึ่ง + ยา 1 ขวด แล้วถอยกลับบทก่อนหน้า (ต้องมีผู้เลือกหนีอย่างน้อยครึ่งปาร์ตี้ + ทอยเต๋า) · ป้องกัน = โล่ +3 และฟื้นสตามินา ${TUNE.guardSta} · ต้องฆ่าศัตรูให้ได้จึงจะไปต่อ</p>
+  ${U.panel?panelHtml():''}</div>
   <div class=log>${esc(G.log.join('\n'))}</div>`);
 }
+/* การควบคุมหน้าต่อสู้ */
+function newTurnUI(){G.ui={sel:Math.max(0,G.players.findIndex(p=>p.hp>0)),panel:null,pick:0,picked:G.players.map(p=>p.hp<=0)}}
+function selPlayer(i){if(G.players[i].hp<=0)return;G.ui.sel=i;G.ui.panel=null;vCombat()}
+function toggleAct(){const el=$('#act');if(el&&el.classList)el.classList.toggle('open')}
+function setPick(v){const U=G.ui,P=G.players;G.choice[U.sel]=v;U.picked[U.sel]=true;U.panel=null;const n=P.findIndex((p,k)=>p.hp>0&&!U.picked[k]);if(n>=0)U.sel=n;vCombat()}
+function doAct(k){
+  const p=G.players[G.ui.sel];
+  if(k==='atk'){if(p.sta<TUNE.staAtk)return;return setPick('atk')}
+  G.ui.panel=k;if(k==='skill'){const j=p.abs.findIndex((a,j)=>p.sta>=abCost(a)&&p.cds[j]<=1);G.ui.pick=j>=0?j:0}
+  vCombat();
+}
+function pickRow(j){G.ui.pick=j;vCombat()}
+function confirmPanel(){G.ui.panel==='skill'?setPick('a'+G.ui.pick):setPick('pot')}
+function closePanel(){G.ui.panel=null;vCombat()}
+function toggleFlee(){if(G.e.boss)return;const i=G.ui.sel;G.choice[i]=G.choice[i]==='flee'?'atk':'flee';G.ui.picked[i]=true;vCombat()}
 function tick(){ // ต้นเทิร์น: พิษ/ฟื้นฟู คำนวณข้ามตา ลดเวลาสถานะ ลดคูลดาวน์
   [...G.players.filter(p=>p.hp>0),G.e].forEach(x=>{
     Object.keys(x.st).forEach(id=>{const s=STATUS[id];
@@ -515,7 +614,7 @@ async function turn(){
   if(P.every(p=>p.hp<=0))return finish(false);
   G.turn++;
   G.choice=G.choice.map((c,i)=>{const p=P[i],j=abIdx(c);return((j>=0&&(p.sta<abCost(p.abs[j])||p.cds[j]>1))||(c==='atk'&&p.sta<TUNE.staAtk)||(c==='pot'&&!G.pots))?'grd':c});
-  pick();vCombat();
+  pick();newTurnUI();vCombat();
 }
 const endTurn=once(turn);
 function gainExp(p,x){
