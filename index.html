@@ -92,6 +92,17 @@ input[type=checkbox]{width:auto;margin-right:8px}
 @keyframes blink{50%{opacity:.2}}
 @media(prefers-reduced-motion:reduce){.vnhint{animation:none}}
 @media(max-width:520px){.right{width:100%}.actbox{margin-left:auto}}
+.prol{position:fixed;inset:0;z-index:40;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px;cursor:pointer;user-select:none;transition:opacity .45s ease}
+.prol.out{opacity:0;pointer-events:none}
+.prol-skip{position:fixed;top:16px;right:18px;margin:0;padding:6px 12px;font-size:13px;background:transparent;color:#8a8a8a;border:1px solid #333;border-radius:4px;z-index:41}
+.prol-skip:hover{color:#fff;border-color:#777}
+.prol-in{width:min(560px,100%);display:flex;flex-direction:column;align-items:center;gap:28px}
+.prol-art{width:100%;aspect-ratio:16/9;background:#1a0f06;border:2px solid #3d2410;overflow:hidden;position:relative;box-shadow:0 0 40px #000}
+.prol-art svg{width:100%;height:100%;display:block;transition:opacity .35s ease}
+.prol-title{position:absolute;left:14px;bottom:10px;font-size:13px;letter-spacing:.08em;color:#f3cf96cc;text-shadow:0 1px 4px #000}
+.prol-txt{width:100%;min-height:5.4em;font-size:clamp(19px,3vw,24px);line-height:1.75;letter-spacing:.03em;color:#fff;white-space:pre-wrap;text-align:left}
+.prol-hint{width:100%;text-align:right;font-size:13px;color:#8c8c8c;animation:blink 1.2s infinite}
+@media(prefers-reduced-motion:reduce){.prol-hint{animation:none}.prol{transition:none}}
 </style></head><body><div id="app"></div>
 <script src="dnr_data.js"></script>
 <script>
@@ -126,7 +137,7 @@ async function ai(prompt,check){
 /* ---------- 1) ห้อง + ธีม + โครงเรื่อง ---------- */
 const FB={theme:'ป่าสาปแห่งหมอกเงา',
  premise:'สามสัปดาห์ก่อน หมอกสีเทาปริศนาไหลลงมาจากใจกลางป่าจนกลืนเส้นทางค้าขายทั้งหมด กองคาราวานที่ส่งเข้าไปสืบข่าวขาดการติดต่อไปทีละกลุ่ม ผู้อาวุโสเมืองชายแดนจึงติดประกาศว่าจ้างนักผจญภัยให้เข้าไปหาต้นตอของหมอกก่อนมันจะลามถึงตัวเมือง',
- goal:'สืบหาต้นตอของหมอกสาปและโค่นราชันย์หมอกเงาที่ใจกลางป่า',
+ goal:'บัดนี้ถึงเวลาที่ปาร์ตี้ของคุณจะต้องสืบหาต้นตอของหมอกสาป และโค่นราชันย์หมอกเงาที่ใจกลางป่าให้จงได้',
  intro:'ยามเช้าที่ชายป่า หมอกสีเทาหนาทึบลอยเอื่อยคลุมทางเดินหินเก่าจนมองเห็นได้เพียงไม่กี่ก้าว ใบประกาศว่าจ้างยังพับอยู่ในกระเป๋า ขณะเสียงกระซิบแผ่วเบาดังแว่วมาจากแนวไม้ ปาร์ตี้ของคุณก้าวข้ามเขตแดนเข้าสู่ป่าสาปเป็นก้าวแรก',
  chapters:[
   'ปาร์ตี้ก้าวเข้าสู่เขตชายป่าตามรอยล้อเกวียนของกองคาราวานที่หายสาบสูญ หมอกเริ่มหนาขึ้นทุกที',
@@ -161,7 +172,7 @@ async function mkRoom(){
   set('<div class=card>AI กำลังวางโครงเรื่องและธีมของรอบนี้…</div>');
   const o=await ai(`คุณคือผู้เล่าเรื่อง (dungeon master) ของเกมแนว D&D แบบย่อ วางโครงเรื่องผจญภัย 7 บทที่ต่อเนื่องเป็นเรื่องเดียวกัน ตอบเป็น JSON เท่านั้น ข้อความทั้งหมดเป็นภาษาไทย
 แรงบันดาลใจรอบนี้ (ต้องใช้): สถานที่ "${pk(S.place)}" บรรยากาศ "${pk(S.tone)}" ปม "${pk(S.twist)}" จุดเริ่มต้น "${hook}"${recent.length?` · ห้ามซ้ำหรือคล้ายธีมเหล่านี้: ${recent.join(', ')}`:''}
-รูปแบบ: {"theme":"ชื่อเรื่องสั้น ๆ","premise":"ที่มาที่ไป 2-3 ประโยค อธิบายเหตุการณ์ที่เกิดขึ้น ใครเดือดร้อน และทำไมปาร์ตี้ถึงต้องออกเดินทาง","goal":"เป้าหมายชัดเจนของภารกิจ 1 ประโยค","intro":"ฉากเปิดเรื่อง 3-4 ประโยค เชื่อมจากที่มาเข้าสู่ก้าวแรกของปาร์ตี้","chapters":["บท 1-1 ออกเดินทางตามเบาะแสแรก","บท 1-2 เจอร่องรอยอันตรายมากขึ้น","บท 1-3 ถึงหมู่บ้านแรกและได้เบาะแสเพิ่ม","บท 1-4 เข้าเขตลึกของดินแดน","บท 1-5 ใกล้ใจกลางและปมเริ่มคลี่คลาย","บท 1-6 ถึงหมู่บ้านสุดท้ายก่อนศึกตัดสิน","บท 1-7 หน้าถิ่นของบอส เผชิญหน้าต้นเหตุ"] (ครบ 7 ข้อความ ข้อความละ 1-2 ประโยคที่เชื่อมโยงกัน),"enemies":{"forest":{"name":"","desc":""},"cave":{"name":"","desc":""},"mine":{"name":"","desc":""},"swamp":{"name":"","desc":""},"ruins":{"name":"","desc":""}} (ศัตรูประจำพื้นที่ ป่า ถ้ำ เหมือง หนองน้ำ ซากปรักหัก ชื่อกับคำบรรยายสั้นที่เข้ากับเรื่อง),"boss":{"name":"","desc":""},"villages":["ชื่อหมู่บ้านแรก","ชื่อหมู่บ้านที่สอง"]}`,okTheme);
+รูปแบบ: {"theme":"ชื่อเรื่องสั้น ๆ","premise":"ที่มาที่ไป 2-3 ประโยค อธิบายเหตุการณ์ที่เกิดขึ้น ใครเดือดร้อน และทำไมปาร์ตี้ถึงต้องออกเดินทาง","goal":"ประโยคปิดท้ายบทนำ 1-2 ประโยคที่บอกภารกิจของปาร์ตี้แบบเล่าเรื่องต่อเนื่อง ไม่ต้องขึ้นต้นด้วยคำว่าเป้าหมาย","intro":"ฉากเปิดเรื่อง 3-4 ประโยค เชื่อมจากที่มาเข้าสู่ก้าวแรกของปาร์ตี้","chapters":["บท 1-1 ออกเดินทางตามเบาะแสแรก","บท 1-2 เจอร่องรอยอันตรายมากขึ้น","บท 1-3 ถึงหมู่บ้านแรกและได้เบาะแสเพิ่ม","บท 1-4 เข้าเขตลึกของดินแดน","บท 1-5 ใกล้ใจกลางและปมเริ่มคลี่คลาย","บท 1-6 ถึงหมู่บ้านสุดท้ายก่อนศึกตัดสิน","บท 1-7 หน้าถิ่นของบอส เผชิญหน้าต้นเหตุ"] (ครบ 7 ข้อความ ข้อความละ 1-2 ประโยคที่เชื่อมโยงกัน),"enemies":{"forest":{"name":"","desc":""},"cave":{"name":"","desc":""},"mine":{"name":"","desc":""},"swamp":{"name":"","desc":""},"ruins":{"name":"","desc":""}} (ศัตรูประจำพื้นที่ ป่า ถ้ำ เหมือง หนองน้ำ ซากปรักหัก ชื่อกับคำบรรยายสั้นที่เข้ากับเรื่อง),"boss":{"name":"","desc":""},"villages":["ชื่อหมู่บ้านแรก","ชื่อหมู่บ้านที่สอง"]}`,okTheme);
   const src=o||FB;
   const ch=Array.isArray(src.chapters)&&src.chapters.length>=NODES.length?src.chapters.slice(0,NODES.length).map(x=>String(x||'').slice(0,260)):FB.chapters.slice();
   G.theme={
@@ -177,7 +188,7 @@ async function mkRoom(){
     races:fixedRaces()
   };
   try{localStorage.setItem('dnr_themes',JSON.stringify([G.theme.theme,...recent].slice(0,8)))}catch(e){}
-  newChar();
+  playPrologue(newChar);
 }
 
 /* ---------- 2-6) สร้างตัวละคร (เลเวล 1) ---------- */
@@ -244,7 +255,7 @@ function vCreate(){
   <label for=in>บทนำตัวละคร</label><textarea id=in maxlength=600></textarea>
   <label for=sk>ความสามารถพิเศษของคุณเอง (เขียนอิสระ ยิ่งแรงยิ่งต้องมีข้อเสียหรือเงื่อนไข)</label><textarea id=sk maxlength=600></textarea>
   <button onclick=submitChar()>ยืนยันตัวละคร</button>`;
-  set(`${warn()}<h1>${esc(t.theme)}</h1><div class=card><b>ที่มาที่ไป:</b> ${esc(t.premise)}<br><b>เป้าหมาย:</b> <span style="color:var(--ac)">${esc(t.goal)}</span></div><div class=card>${body}</div>`);
+  set(`${warn()}<h1>${esc(t.theme)}</h1><p class=mu>${esc(t.premise)} ${esc(t.goal)} <button class=mini style="margin-left:6px" onclick="playPrologue()">ดูบทนำอีกครั้ง</button></p><div class=card>${body}</div>`);
   if(!a)hint();
 }
 const abilPrompt=(c,gI,gS)=>`แปลงบทนำและความสามารถของผู้เล่นให้เป็นของในเกม D&D แบบย่อ ธีม "${G.theme.theme}" ตัวละครเป็น ${c.race} ${c.cls} เลเวล 1
@@ -363,14 +374,14 @@ async function rumor(){
   const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ชาวบ้านคนหนึ่งกระซิบเบาะแสหรือข่าวลือสั้น ๆ 1-2 ประโยคที่เชื่อมโยงกับเรื่องราวและอันตรายข้างหน้า (บอสคือ "${G.theme.boss.name}") ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string');
   return o?o.text:'ชาวบ้านกระซิบว่า ยิ่งเข้าใกล้ใจกลางดินแดน สิ่งที่รออยู่ยิ่งน่ากลัว จงเตรียมยาให้พร้อม';
 }
-function startVote(){G.node=0;G.seenNode={0:1};enterNode('',true);vnShow(`${G.theme.premise}\n\n${G.theme.intro}\n\nเป้าหมาย: ${G.theme.goal}`,null,G.theme.theme)}
+function startVote(){G.node=0;G.seenNode={};enterNode('')}
 function enterNode(msg,noVn){G.farm=false;if(NODES[G.node].t==='village')G.stock=genStock(NODES[G.node].shop||1);G.used={};G.log=[];G.story='';G.msg=msg||'';G.votes=G.players.map(()=>'walk');const beat=(G.theme.chapters&&G.theme.chapters[G.node])||'';vNode();if(!noVn&&beat&&!G.seenNode[G.node]){G.seenNode[G.node]=1;vnShow(beat,null,`บท 1-${G.node+1}`)}}
 
 /* ---------- 7) โหวต: ตัวเลือกที่ไม่เข้ากับบทจะถูกล็อก ---------- */
 function vNode(){
   const nd=NODES[G.node];if(nd.t==='village')return vVillage();
   const beat=(G.theme.chapters&&G.theme.chapters[G.node])||'ทางเดินทอดยาวต่อไป';
-  set(`${warn()}<h1>บท 1-${G.node+1}${nd.boss?' · หน้าห้องบอส':''}</h1>${bar()}${sheetBtn('vNode')}<div class=card><b>เนื้อเรื่อง:</b> ${esc(beat)}<br><span class=mu>เป้าหมาย: ${esc(G.theme.goal)}</span>${G.msg?`<br><span style="color:var(--ac)">${esc(G.msg)}</span>`:''}</div>
+  set(`${warn()}<h1>บท 1-${G.node+1}${nd.boss?' · หน้าห้องบอส':''}</h1>${bar()}${sheetBtn('vNode')}<div class=card><p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:8px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
   <div class=card><h2>โหวตการกระทำของปาร์ตี้</h2><p class=mu>เสียงส่วนมากชนะ เสมอ = โค้ดสุ่ม · ตัวเลือกที่ไม่เข้ากับบทนี้ (หรือใช้ไปแล้ว) จะถูกล็อก</p>
   ${G.players.map((p,i)=>`<div class=row><b>${esc(p.name)}</b><select aria-label="โหวตของ ${esc(p.name)}" onchange="G.votes[${i}]=this.value">${ACTS.map(a=>{const ok=nd.allow.includes(a[0])&&!G.used[a[0]];return`<option value=${a[0]}${G.votes[i]===a[0]?' selected':''}${ok?'':' disabled'}>${a[1]}${ok?'':' (ล็อก)'}</option>`}).join('')}</select></div>`).join('')}
   <button onclick=tally()>นับโหวต</button></div><div class=log>${esc(G.log.join('\n'))}</div>`);
@@ -445,7 +456,7 @@ function genStock(sh){
 function vVillage(){
   const nm=(G.theme.villages||[])[G.node<3?0:1]||'หมู่บ้านริมทาง',u=G.used;
   const beat=(G.theme.chapters&&G.theme.chapters[G.node])||'หมู่บ้านเล็ก ๆ ที่นักเดินทางแวะพัก เตรียมตัวให้พร้อมก่อนออกเดินทางต่อ';
-  set(`${warn()}<h1>บท 1-${G.node+1} · ${esc(nm)}</h1>${bar()}${sheetBtn('vVillage')}<div class=card><b>เนื้อเรื่อง:</b> ${esc(beat)}<br><span class=mu>เป้าหมาย: ${esc(G.theme.goal)}</span>${G.msg?`<br><span style="color:var(--ac)">${esc(G.msg)}</span>`:''}</div>
+  set(`${warn()}<h1>บท 1-${G.node+1} · ${esc(nm)}</h1>${bar()}${sheetBtn('vVillage')}<div class=card><p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:8px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
   <div class=card><h2>เตรียมตัว</h2><div class=col>
   <button onclick=vRest()${G.gold<price(TUNE.restCost)||u.rest?' disabled':''}>พักโรงเตี๊ยม (${price(TUNE.restCost)} ทอง · ฟื้น HP และสตามินาเต็ม ปลุกคนที่ล้มลง ล้างสถานะ)</button>
   <button onclick=vBuy()${G.gold<price(TUNE.potCost)?' disabled':''}>ซื้อยา 1 ขวด (${price(TUNE.potCost)} ทอง)</button>
@@ -516,6 +527,39 @@ function vnShow(text,next,who){
   const full=()=>{done=true;if(VNIV){clearInterval(VNIV);VNIV=null}t.textContent=seg.join('')};
   if(FX.on)VNIV=setInterval(()=>{t.textContent=seg.slice(0,++i).join('');if(i>=seg.length)full()},28);else full();
   o.onclick=()=>{if(!done){full();return}vnClose();next&&next()};
+}
+/* ---------- บทนำจอดำสไตล์ Visual Novel / Undertale ก่อนเข้าหน้าสร้างตัว ---------- */
+const PROL_ARTS=[
+  `<svg viewBox="0 0 320 180" shape-rendering="crispEdges"><rect width="320" height="180" fill="#2c1709"/><rect y="18" width="320" height="72" fill="#5e3212"/><rect y="64" width="320" height="54" fill="#8b4d1b"/><circle cx="242" cy="48" r="22" fill="#d99a44"/><polygon points="0,126 58,76 112,118 178,66 248,120 320,84 320,180 0,180" fill="#47240d"/><polygon points="0,144 82,110 164,138 242,108 320,140 320,180 0,180" fill="#261206"/><rect x="148" y="138" width="24" height="42" fill="#8b4d1b" opacity=".55"/></svg>`,
+  `<svg viewBox="0 0 320 180" shape-rendering="crispEdges"><rect width="320" height="180" fill="#3a1d0b"/><rect y="95" width="320" height="85" fill="#7c4617"/><ellipse cx="170" cy="110" rx="95" ry="74" fill="#562c0f"/><ellipse cx="184" cy="116" rx="54" ry="52" fill="#180a04"/><rect x="24" y="0" width="26" height="142" fill="#2b1306"/><rect x="64" y="0" width="18" height="122" fill="#3b1b09"/><rect x="268" y="0" width="28" height="148" fill="#2b1306"/><rect x="92" y="106" width="16" height="24" fill="#1e0d05"/><rect x="94" y="96" width="12" height="10" fill="#d99a44"/><rect x="90" y="130" width="20" height="6" fill="#3d1e0a"/></svg>`,
+  `<svg viewBox="0 0 320 180" shape-rendering="crispEdges"><rect width="320" height="180" fill="#231106"/><rect y="36" width="320" height="64" fill="#4f290f"/><rect y="92" width="320" height="88" fill="#6f3d16"/><circle cx="160" cy="86" r="34" fill="#e2a54b" opacity=".85"/><polygon points="0,120 116,104 146,180 0,180" fill="#2f1708"/><polygon points="320,120 204,104 174,180 320,180" fill="#2f1708"/><rect x="132" y="122" width="10" height="26" fill="#160903"/><rect x="155" y="118" width="10" height="30" fill="#160903"/><rect x="178" y="124" width="10" height="24" fill="#160903"/></svg>`
+];
+function playPrologue(done){
+  vnClose();
+  const slides=[G.theme.premise,G.theme.intro,G.theme.goal].map(s=>String(s||'').trim()).filter(Boolean);
+  if(!slides.length){done&&done();return}
+  const o=document.createElement('div');o.className='prol';
+  o.innerHTML=`<button class=prol-skip type=button>ข้าม</button><div class=prol-in><div class=prol-art><div class=prol-svg></div><div class=prol-title>${esc(G.theme.theme)}</div></div><div class=prol-txt></div><div class=prol-hint>แตะหรือกด Space เพื่อไปต่อ ▶</div></div>`;
+  document.body.appendChild(o);
+  const svgBox=o.querySelector('.prol-svg'),txtBox=o.querySelector('.prol-txt'),skipBtn=o.querySelector('.prol-skip');
+  let idx=0,iv=null,typing=false,seg=[],pos=0,closed=false;
+  const finish=()=>{if(closed)return;closed=true;if(iv)clearInterval(iv);document.removeEventListener('keydown',onKey);o.classList.add('out');setTimeout(()=>{o.remove();done&&done()},FX.on?380:0)};
+  const showFull=()=>{if(iv){clearInterval(iv);iv=null}typing=false;txtBox.textContent=seg.join('')};
+  const renderSlide=()=>{
+    svgBox.innerHTML=PROL_ARTS[idx%PROL_ARTS.length];
+    const t=slides[idx];
+    try{seg=[...new Intl.Segmenter('th',{granularity:'grapheme'}).segment(t)].map(x=>x.segment)}catch(e){seg=Array.from(t)}
+    pos=0;txtBox.textContent='';
+    if(!FX.on){showFull();return}
+    typing=true;
+    iv=setInterval(()=>{txtBox.textContent=seg.slice(0,++pos).join('');if(pos>=seg.length)showFull()},32);
+  };
+  const advance=()=>{if(closed)return;if(typing){showFull();return}idx++;if(idx>=slides.length)finish();else renderSlide()};
+  const onKey=e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();advance()}else if(e.code==='Escape'){e.preventDefault();finish()}};
+  o.onclick=e=>{if(e.target===skipBtn)return;advance()};
+  skipBtn.onclick=e=>{e.stopPropagation();finish()};
+  document.addEventListener('keydown',onKey);
+  renderSlide();
 }
 
 /* ---------- หน้าต่อสู้เต็มจอ ---------- */
