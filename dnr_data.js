@@ -1,13 +1,15 @@
 /* ===== DnR ชีทข้อมูลเกม =====
-   เพิ่ม/แก้รายการในนี้ได้เลย ไม่ต้องแตะโค้ดเกม (วางไฟล์นี้ไว้โฟลเดอร์เดียวกับ dnr_prototype.html)
+   เพิ่ม/แก้รายการในนี้ได้เลย ไม่ต้องแตะโค้ดเกม (วางไฟล์นี้ไว้โฟลเดอร์เดียวกับ index.html)
    - STATUS    สถานะบัฟ/ดีบัฟ  (AI เลือกใช้ในความสามารถผู้เล่นได้จากรายการนี้อัตโนมัติ)
    - DRAWBACKS ชนิดข้อเสียของสกิล f(dp) = ผลลัพธ์ตามค่าข้อเสีย (AI เลือกชนิดให้เข้ากับคำบรรยาย)
-   - SEEDS สุ่มแรงบันดาลใจธีม  - EQUIP อุปกรณ์ (ร้านค้า/ของเริ่มต้น)  - CLASSES/RACES ทักษะและของเริ่มต้นของคลาส/เผ่า
+   - SEEDS     สุ่มแรงบันดาลใจธีมและปมเรื่อง  - EQUIP อุปกรณ์ (ร้านค้า/ของเริ่มต้น)
+   - CLASSES   คลาสพื้นฐานทั้งหมด (สุ่ม TUNE.classPick คลาสต่อรอบ)  - RACES เผ่าทั้งหมด (ฟิกเหมือนกันทุกตา)
    - MOVES     ท่าของศัตรู   - BIO เส้นทาง/พื้นที่   - NODES แผนที่แต่ละบท   - EVENTS เหตุการณ์สุ่มระหว่างทาง
    ฟิลด์ของ STATUS: n ชื่อ, k buff|debuff, dur จำนวนเทิร์น, cost แต้มงบพลังที่กิน,
      dot ดาเมจ/เทิร์น, regen ฟื้นHP/เทิร์น, dmgDealt ดาเมจที่ทำ(+/-), dmgTaken ดาเมจที่รับ(+/-), hitMod ทอยโจมตี(+/-), skip ข้ามตา */
 window.DNR_DATA={
 TUNE:{potHeal:6,potSta:4,potCost:8,restCost:5,fleeDC:12,hitDC:8,staAtk:2,staAbl:3,guardSta:2,chargeSta:5,eHit:5,eventP:.45,
+  classPick:7, // จำนวนคลาสพื้นฐานที่สุ่มให้เลือกต่อรอบ (จากรายการ CLASSES)
   multiHit:n=>1+Math.floor((n-1)/2), // ศัตรูโจมตีกี่ครั้งต่อท่า ตามจำนวนผู้เล่น
   maxLv:99, maxSkills:5, bookDrop:.12, expNeed:lv=>Math.round(15+lv*lv*2+lv*8), evDcStep:1.4, farmMax:3, scUnit:.012,
   /* มอนโตตาม "เรท" ของด่าน (1-70 ในเกมเต็ม บอสใหญ่สุด 70 = ด่าน 3-8) ไม่ผูกกับเลเวลผู้เล่น ต้นแบบนี้ใช้เรท 1-8 */
@@ -102,7 +104,8 @@ EVENTS:[
 SEEDS:{
  place:['เมืองใต้ทะเลทราย','ป่าไผ่หมอก','เกาะลอยฟ้า','เหมืองร้างกลางภูเขาไฟ','ตลาดมืดเมืองท่า','ทุ่งน้ำแข็งขั้วโลก','อารามบนหน้าผา','ป่าชายเลนยามค่ำ','ปราสาทจมน้ำ','สุสานในหุบเขาแดง','เมืองกลไกไอน้ำ','ทุ่งดอกไม้เวทมนตร์'],
  tone:['ลึกลับ','ตลกร้าย','เศร้าโศก','ผจญภัยสนุกสนาน','สยองขวัญเบา ๆ','มหากาพย์'],
- twist:['ผู้ครองดินแดนเป็นเด็กหลงทาง','ทุกคนในหมู่บ้านลืมชื่อตัวเอง','พระจันทร์หายไป','เสียงกลองดังจากใต้ดิน','ฤดูกาลกลับด้าน','ทุกคนคือสายลับ']
+ twist:['ผู้ครองดินแดนเป็นเด็กหลงทาง','ทุกคนในหมู่บ้านลืมชื่อตัวเอง','พระจันทร์หายไป','เสียงกลองดังจากใต้ดิน','ฤดูกาลกลับด้าน','ทุกคนคือสายลับ'],
+ hook:['กิลด์นักผจญภัยติดประกาศว่าจ้างด่วน','กองคาราวานเสบียงหายสาบสูญกลางทาง','ผู้อาวุโสหมู่บ้านส่งจดหมายขอความช่วยเหลือ','ปาร์ตี้ติดค้างอยู่ในดินแดนเพราะเส้นทางถูกปิดตาย','คำสาปประหลาดเริ่มลามเข้าใกล้เมืองชายแดน','ของสำคัญประจำเมืองถูกขโมยไปเมื่อคืนก่อน']
 },
 
 /* ช่องอุปกรณ์ (acc = ประดับ ใส่ได้ 2 ช่อง) */
@@ -112,7 +115,10 @@ SLOTS:[['weapon','อาวุธ'],['head','หมวก'],['body','ชุด/�
    atk โจมตีธรรมดา+ dt ชนิดดาเมจอาวุธ phys|magic def ป้องกันกายภาพ mdef ป้องกันเวทย์ (ลดดาเมจคงที่ = ค่า/2) hp sta และค่าสถานะ STR DEX CON INT WIS CHA (+/-) */
 EQUIP:{
  sword:{n:'ดาบสั้น',s:'weapon',tier:0,atk:1,dt:'phys'},
+ spear:{n:'หอกฝึกหัด',s:'weapon',tier:0,atk:1,dt:'phys'},
+ knuckles:{n:'สนับมือหนัง',s:'weapon',tier:0,atk:1,dt:'phys'},
  staff:{n:'ไม้เท้าเวท',s:'weapon',tier:0,atk:1,dt:'magic'},
+ lute:{n:'พิณไม้',s:'weapon',tier:0,atk:1,dt:'magic'},
  bow:{n:'ธนูสั้น',s:'weapon',tier:0,atk:1,dt:'phys'},
  mace:{n:'กระบองศักดิ์สิทธิ์',s:'weapon',tier:0,atk:1,dt:'phys'},
  dagger:{n:'กริช',s:'weapon',tier:0,atk:1,dt:'phys'},
@@ -159,23 +165,30 @@ BOOKS:{
  bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:54,ab:{name:'ฟันเงา',desc:'ฟันเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',dt:'phys',power:9,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}}
 },
 
-/* ทักษะประจำคลาส main = สเตตัสหลัก icon = ไอคอนคลาส SVG (ใส่ img:'ลิงก์รูป' เพื่อใช้รูปจริงแทนได้) gear = ของเริ่มต้น
-   ab: type damage|heal|shield, power พลังพื้นฐาน, sc ตัวคูณต่อ 1 แต้มสเตตัส (พลังจริง = power × (1 + Σ sc×สเตตัส)), st สถานะ, fx เงื่อนไข {cd,sta,coin,dc,hp,...} */
+/* คลาสพื้นฐานทั้งหมด (ฟิกไว้เป็นคลาสเริ่มต้นตามสาย ระบบจะสุ่ม TUNE.classPick คลาสต่อรอบ)
+   name = ชื่อคลาส, desc = คำอธิบายสั้น, main = สเตตัสหลัก, icon = ไอคอน SVG (ใส่ img:'ลิงก์รูป' แทนได้), gear = ของเริ่มต้น
+   ab: type damage|heal|shield, power พลังพื้นฐาน, sc ตัวคูณต่อ 1 แต้มสเตตัส, st สถานะ, fx เงื่อนไข */
 CLASSES:{
- warrior:{main:'STR',icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'sword',body:'leather',feet:'boots'},ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดอาวุธใส่ศัตรูจนเปราะบาง',type:'damage',dt:'phys',power:5,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
- mage:{main:'INT',icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},ab:{name:'ลูกไฟ',desc:'ร่ายเวทไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',dt:'magic',power:8,sc:{INT:.04},st:'burn',fx:{coin:1}}},
- ranger:{main:'DEX',icon:'<path d="M7 4c7 3 7 13 0 16"/><path d="M7 4v16"/><path d="M7 12h13M17 9l3 3-3 3"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},ab:{name:'ยิงเล็งขา',desc:'ยิงขาศัตรูให้เคลื่อนที่ช้าลง',type:'damage',dt:'phys',crit:1,power:5,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
- healer:{main:'WIS',icon:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',gear:{weapon:'mace',body:'robe',feet:'boots'},ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP ให้คนที่เจ็บที่สุดและติดสถานะฟื้นฟู',type:'heal',power:6,sc:{WIS:.03},st:'regen',fx:{cd:1}}},
- rogue:{main:'DEX',icon:'<path d="M12 3l3 9-3 3-3-3z"/><path d="M12 15v6M9 17h6"/>',gear:{weapon:'dagger',body:'leather',feet:'boots'},ab:{name:'แทงจุดตาย',desc:'แทงแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',dt:'phys',crit:1,power:9,sc:{DEX:.025,STR:.01},fx:{dc:12}}}
+ fighter:{name:'นักสู้ฝึกหัด',desc:'สายประชิด ใช้อาวุธพื้นฐานได้คล่องและตีหนัก',main:'STR',icon:'<path d="M5 19L17 7M14 6l4 4M4 20l2-2"/>',gear:{weapon:'sword',body:'leather',feet:'boots'},ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดอาวุธใส่ศัตรูจนเปราะบาง',type:'damage',dt:'phys',power:5,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
+ guard:{name:'ทหารยาม',desc:'สายตั้งรับ ยืนแนวหน้าและป้องกันตัวเก่ง',main:'CON',icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'spear',body:'leather',feet:'boots'},ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่และสถานะแกร่ง',type:'shield',power:5,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
+ brawler:{name:'นักมวยข้างถนน',desc:'สายหมัดมวย อึดทนและชกให้ศัตรูเสียหลัก',main:'STR',icon:'<path d="M6 12V8a2 2 0 0 1 4 0v2m0-2a2 2 0 0 1 4 0v2m0-1a2 2 0 0 1 4 0v5a6 6 0 0 1-12 0z"/>',gear:{weapon:'knuckles',body:'leather',feet:'boots'},ab:{name:'หมัดตัดกำลัง',desc:'ต่อยเข้าลำตัวจนศัตรูอ่อนแรง',type:'damage',dt:'phys',power:5,sc:{STR:.025,CON:.015},st:'weak',fx:{cd:1}}},
+ archer:{name:'นักธนูฝึกหัด',desc:'สายระยะไกล เล็งแม่นและถ่วงจังหวะศัตรู',main:'DEX',icon:'<path d="M7 4c7 3 7 13 0 16"/><path d="M7 4v16"/><path d="M7 12h13M17 9l3 3-3 3"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},ab:{name:'ยิงเล็งขา',desc:'ยิงขาศัตรูให้เคลื่อนที่ช้าลง',type:'damage',dt:'phys',crit:1,power:5,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
+ thief:{name:'หัวขโมย',desc:'สายลอบโจมตี คล่องแคล่ว เน้นคริติคอล',main:'DEX',icon:'<path d="M12 3l3 9-3 3-3-3z"/><path d="M12 15v6M9 17h6"/>',gear:{weapon:'dagger',body:'leather',feet:'boots'},ab:{name:'แทงจุดตาย',desc:'แทงแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',dt:'phys',crit:1,power:9,sc:{DEX:.025,STR:.01},fx:{dc:12}}},
+ scout:{name:'คนนำทาง',desc:'สายสำรวจ ช่างสังเกตและจับจุดอ่อนเก่ง',main:'DEX',icon:'<circle cx="12" cy="12" r="8"/><path d="M12 8l3 4-3 4-3-4z"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},ab:{name:'ยิงเปิดจุดอ่อน',desc:'เล็งจุดเปราะบางให้เพื่อนตีแรงขึ้น',type:'damage',dt:'phys',crit:1,power:4,sc:{DEX:.025,WIS:.015},st:'vulnerable',fx:{cd:1}}},
+ apprentice:{name:'ศิษย์เวท',desc:'สายเวทมนตร์ ใช้คาถาธาตุพื้นฐานโจมตี',main:'INT',icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},ab:{name:'ลูกไฟ',desc:'ร่ายเวทไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',dt:'magic',power:8,sc:{INT:.04},st:'burn',fx:{coin:1}}},
+ herbalist:{name:'คนปรุงยา',desc:'สายสมุนไพร ใช้พิษบั่นทอนศัตรูต่อเนื่อง',main:'INT',icon:'<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-9V3"/>',gear:{weapon:'dagger',body:'robe',feet:'boots'},ab:{name:'ปาขวดพิษ',desc:'ขว้างยาพิษใส่ศัตรูให้เสียเลือดต่อเนื่อง',type:'damage',dt:'magic',power:4,sc:{INT:.025,WIS:.015},st:'poison',fx:{cd:1}}},
+ acolyte:{name:'ผู้ช่วยนักบวช',desc:'สายฟื้นฟู ดูแลบาดแผลและประคองปาร์ตี้',main:'WIS',icon:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',gear:{weapon:'mace',body:'robe',feet:'boots'},ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP ให้คนที่เจ็บที่สุดและติดสถานะฟื้นฟู',type:'heal',power:6,sc:{WIS:.03},st:'regen',fx:{cd:1}}},
+ bard:{name:'นักดนตรีพเนจร',desc:'สายสนับสนุน สร้างขวัญกำลังใจและเจรจาเก่ง',main:'CHA',icon:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',gear:{weapon:'lute',body:'robe',feet:'boots'},ab:{name:'เพลงปลุกใจ',desc:'บรรเลงเพลงให้ได้โล่และติดสถานะฮึกเหิม',type:'shield',power:4,sc:{CHA:.025,WIS:.015},st:'strong',fx:{cd:1}}}
 },
 
-/* ทักษะประจำเผ่า bonus = โบนัสถาวร (hp sta def atk หรือค่าสถานะ) */
+/* เผ่าทั้งหมด (ฟิกไว้เหมือนกันทุกตา ไม่สุ่มใหม่) bonus = โบนัสถาวร (hp sta def atk หรือค่าสถานะ) */
 RACES:{
- adaptable:{bonus:{sta:2},ab:{name:'สู้ไม่ถอย',desc:'รวบรวมกำลังใจ ฟื้น HP',type:'heal',power:3,sc:{CON:.02},fx:{cd:2}}},
- sturdy:{bonus:{hp:3,def:1},ab:{name:'ยืนหยัด',desc:'ตั้งหลักมั่น ได้โล่',type:'shield',power:4,sc:{CON:.03},fx:{cd:1}}},
- swift:{bonus:{sta:1,DEX:1},ab:{name:'ก้าวพริ้ว',desc:'ก้าวเบา ๆ จนจดจ่อและได้โล่เล็กน้อย',type:'shield',power:2,sc:{DEX:.02},st:'focus',fx:{cd:1}}},
- keen:{bonus:{INT:1,WIS:1,mdef:1},ab:{name:'ตาเห็นจุดอ่อน',desc:'จับจุดอ่อนศัตรูให้เปราะบาง',type:'damage',dt:'magic',power:2,sc:{INT:.03},st:'vulnerable',fx:{cd:1}}},
- beast:{bonus:{hp:2,STR:1},ab:{name:'คำรามป่า',desc:'คำรามจนศัตรูอ่อนแรง',type:'damage',dt:'phys',power:4,sc:{STR:.03},st:'weak',fx:{cd:1}}}
+ human:{name:'มนุษย์',desc:'ปรับตัวเก่ง สมดุลและอึดในการเดินทางไกล',bonus:{sta:2},ab:{name:'สู้ไม่ถอย',desc:'รวบรวมกำลังใจ ฟื้น HP',type:'heal',power:3,sc:{CON:.02},fx:{cd:2}}},
+ dwarf:{name:'คนแคระ',desc:'ร่างกายแข็งแกร่ง ทนทานต่อการโจมตี',bonus:{hp:3,def:1},ab:{name:'ยืนหยัด',desc:'ตั้งหลักมั่น ได้โล่',type:'shield',power:4,sc:{CON:.03},fx:{cd:1}}},
+ elf:{name:'เอลฟ์',desc:'ว่องไว ปราดเปรียว และแม่นยำ',bonus:{sta:1,DEX:1},ab:{name:'ก้าวพริ้ว',desc:'ก้าวเบา ๆ จนจดจ่อและได้โล่เล็กน้อย',type:'shield',power:2,sc:{DEX:.02},st:'focus',fx:{cd:1}}},
+ gnome:{name:'โนม',desc:'ฉลาดหลักแหลม ถนัดเวทมนตร์และช่างสังเกต',bonus:{INT:1,WIS:1,mdef:1},ab:{name:'ตาเห็นจุดอ่อน',desc:'จับจุดอ่อนศัตรูให้เปราะบาง',type:'damage',dt:'magic',power:2,sc:{INT:.03},st:'vulnerable',fx:{cd:1}}},
+ beastkin:{name:'เผ่าครึ่งสัตว์',desc:'พละกำลังสูงและมีสัญชาตญาณนักล่า',bonus:{hp:2,STR:1},ab:{name:'คำรามป่า',desc:'คำรามจนศัตรูอ่อนแรง',type:'damage',dt:'phys',power:4,sc:{STR:.03},st:'weak',fx:{cd:1}}},
+ halfling:{name:'ฮาล์ฟลิง',desc:'ตัวเล็ก คล่องตัว และโชคดีเป็นพิเศษ',bonus:{DEX:1,CHA:1},ab:{name:'ไหวตัวทัน',desc:'หลบจังหวะฉับไว ได้โล่และจดจ่อ',type:'shield',power:2,sc:{CHA:.02,DEX:.02},st:'focus',fx:{cd:1}}}
 },
 
 /* พาสซีฟที่ AI สร้างจากบทนำ: ข้อดีรวม (ถ่วงด้วย c) ต้องไม่เกิน base + ข้อเสียรวม max = ค่าสูงสุดต่อ key */
