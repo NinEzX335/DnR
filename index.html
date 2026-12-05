@@ -197,11 +197,11 @@ const fixedRaces=()=>Object.keys(RACES).map(k=>({arch:k,name:RACES[k].name,desc:
 const storyCtx=()=>`เรื่อง "${G.theme.theme}" · ที่มา: ${G.theme.premise} · เป้าหมาย: ${G.theme.goal} · บทนี้ (1-${G.node+1}): ${(G.theme.chapters&&G.theme.chapters[G.node])||''} · พื้นที่: ${BIO[G.route]?BIO[G.route].n:'หมู่บ้าน'} · เวลา: ${timeTxt()} · ชื่อเสียงปาร์ตี้: ${G.fame}`;
 
 function vSetup(){G.clkOn=false;set(`<div class=center-wrap><h1 style="margin-bottom:10px">DnR <small>ต้นแบบ v5</small></h1><div class=card><h2>สร้างห้อง</h2>
-<label for=key>Gemini API key (เก็บในหน่วยความจำของหน้านี้เท่านั้น ไม่บันทึกที่ใด)</label>
-<input id=key type=password autocomplete=off placeholder="เว้นว่างไว้ = โหมดออฟไลน์ ใช้ข้อความสำเร็จรูป">
+<label for=key>Gemini API Key</label>
+<input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์">
 <label for=model>โมเดล</label><input id=model value="gemini-flash-lite-latest">
-<label for=n>จำนวนผู้เล่นคนจริง (1–5 · สามารถกดเพิ่มบอททีหลังได้ถ้าไม่ครบ 5)</label><input id=n type=number min=1 max=5 value=2>
-<label><input id=fx type=checkbox checked>เอฟเฟกต์ (เต๋ากระเด้ง · ข้อความเล่าเรื่องค่อย ๆ ขึ้นทีละตัว คลิกเพื่อข้าม)</label><button style="width:100%" onclick=mkRoom()>สร้างห้อง</button></div></div>`)}
+<label for=n>จำนวนผู้เล่น (1–5 · ไม่ครบ 5 เติมบอทอัตโนมัติ)</label><input id=n type=number min=1 max=5 value=2>
+<label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label><button style="width:100%" onclick=mkRoom()>สร้างห้อง</button></div></div>`)}
 
 async function mkRoom(){
   G.key=$('#key').value.trim();FX.on=$('#fx').checked;G.model=$('#model').value.trim()||G.model;G.n=clamp(+$('#n').value||1,1,5);
@@ -247,8 +247,8 @@ function mkPlayer(c){
     abs:[c.ability,mkAb(ca.ab,'class'),mkAb(ra.ab,'race')],cds:[0,0,0]};
   Object.assign(p.eq,ca.gear);recalc(p,true);return p;
 }
-function addBot(){
-  if(G.players.length>=5)return;
+function pushBot(){
+  if(G.players.length>=5)return null;
   const used=new Set(G.players.map(p=>p.name));
   const nm=(BOT_NAMES.find(x=>!used.has(x))||('บอท '+(G.players.length+1)));
   const cls=G.theme.classes[Math.floor(Math.random()*G.theme.classes.length)];
@@ -257,10 +257,9 @@ function addBot(){
   const ca=CLASSES[cls.arch],pb=PASSIVE.fallback[Math.floor(Math.random()*PASSIVE.fallback.length)];
   const ab=mkAb({name:'ท่าไม้ตายของ '+nm,desc:'โจมตีจุดสำคัญด้วยความชำนาญ',type:'damage',dt:(ca.main==='INT'||ca.main==='WIS')?'magic':'phys',power:5,cost:2,sc:{[ca.main]:0.03},fx:{cd:1}},'custom');
   const p=mkPlayer({name:nm,cls:cls.name,race:race.name,carch:cls.arch,rarch:race.arch,stats:st,passive:pb,intro:RANDOM_INTRO[Math.floor(Math.random()*RANDOM_INTRO.length)],ability:ab,isBot:true});
-  G.players.push(p);G.n=G.players.length;
-  G.msg=`เพิ่มบอทเพื่อนร่วมทีม "${p.name}" (${p.race} ${p.cls}) เข้าปาร์ตี้แล้ว!`;
-  vVillage();
+  G.players.push(p);G.n=G.players.length;return p;
 }
+function fillBots(){while(G.players.length<5)pushBot();G.n=G.players.length;G.tTo=G.n>1?1:0}
 function newChar(){const st={};STATS.forEach(s=>st[s]=d(20));G.cur={stats:st,ability:null};vCreate()}
 const totalGold=()=>G.players.reduce((s,p)=>s+(p.gold||0),0);
 const totalPots=()=>G.players.reduce((s,p)=>s+(p.pots||0),0);
@@ -323,15 +322,15 @@ function vCreate(){
     </div>`}
   else content=`<div class=g2>
     <div class=card><h2>ข้อมูลตัวละคร · ผู้เล่น ${G.i+1}/${G.n}</h2>
-      <label for=nm>ชื่อตัวละคร</label><input id=nm maxlength=30 placeholder="เว้นว่าง = ใช้ชื่อผู้เล่น ${G.i+1}">
-      <label for=cl>คลาสพื้นฐาน (สุ่ม ${t.classes.length} คลาสสำหรับรอบนี้)</label><select id=cl onchange=hint()>${opt(t.classes,c.cls)}</select>
-      <label for=rc>เผ่า (เลือกได้เหมือนกันทุกตา)</label><select id=rc onchange=hint()>${opt(t.races,c.race)}</select>
+      <label for=nm>ชื่อตัวละคร</label><input id=nm maxlength=30 placeholder="ผู้เล่น ${G.i+1}">
+      <label for=cl>คลาส</label><select id=cl onchange=hint()>${opt(t.classes,c.cls)}</select>
+      <label for=rc>เผ่า</label><select id=rc onchange=hint()>${opt(t.races,c.race)}</select>
       <div id=hint class="abmini mu" style="margin-top:8px"></div>
-      <label>ค่าสถานะเริ่มต้น (ทอย d20 ต่อช่อง)</label>${stats}
+      <label>ค่าสถานะ</label>${stats}
     </div>
     <div class=card><h2>ประวัติและความสามารถพิเศษ</h2>
-      <label for=in>บทนำตัวละคร (เว้นว่างให้ AI สุ่ม)</label><textarea id=in style="flex:1" maxlength=600></textarea>
-      <label for=sk>ความสามารถพิเศษของคุณเอง (ยิ่งแรงยิ่งต้องมีข้อเสียหรือเงื่อนไข)</label><textarea id=sk style="flex:1" maxlength=600></textarea>
+      <label for=in>บทนำตัวละคร</label><textarea id=in style="flex:1" maxlength=600 placeholder="เว้นว่างให้ AI สุ่ม"></textarea>
+      <label for=sk>ความสามารถพิเศษ</label><textarea id=sk style="flex:1" maxlength=600 placeholder="เว้นว่างให้ AI สุ่ม"></textarea>
       <button style="width:100%" onclick=submitChar()>ยืนยันตัวละคร</button>
     </div>
   </div>`;
@@ -389,6 +388,7 @@ function vet(a,main){const sc=mkSc(a.scale,main),dt0=(a.dt==='magic'||a.dt==='ph
 async function nextChar(){
   G.players.push(G.cur.pl);G.i++;
   if(G.i<G.n)return newChar();
+  fillBots();
   loading('AI กำลังสร้างเหตุการณ์จากบทนำของตัวละคร…');await genEvents();startVote();
 }
 
@@ -481,9 +481,8 @@ function vNode(){
   <div class=card><div class=bar style="margin:0 0 6px"><i style="width:${Math.min(100,G.prog/nd.dist*100)}%;background:var(--ac)"></i></div>
     <p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:6px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
   <div class=g2>
-    <div class=card><h2>ทางเลือกการเดินทาง (เลือกเส้นทางข้างหน้าหรือสำรวจ)</h2>
-      <p class=mu>${nd.boss?'เดินหน้าเพื่อเข้าสู่ห้องบอส':(nd.routes||[]).map(k=>`<b>${BIO[k].n}</b>: ${BIO[k].hint}`).join(' · ')}</p>
-      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>`<div class=row><b>${esc(p.name)}${p.isBot?'<span class="badge bot">บอท</span>':''}</b><select aria-label="โหวตของ ${esc(p.name)}" onchange="G.votes[${i}]=this.value">${opts.map(a=>`<option value="${a[0]}"${G.votes[i]===a[0]?' selected':''}>${esc(a[1])}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class=card><h2>ทางเลือกการเดินทาง</h2>
+      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select aria-label="โหวตของ ${esc(p.name)}" onchange="G.votes[${i}]=this.value">${opts.map(a=>`<option value="${a[0]}"${G.votes[i]===a[0]?' selected':''}>${esc(a[1])}</option>`).join('')}</select></div>`).join('')}</div>
       <button style="width:100%" onclick=tally()>ดำเนินการ</button></div>
     <div class=card><h2>บันทึกการเดินทาง</h2><div class=log style="margin:0;flex:1;overflow:auto">${esc(G.log.join('\n')||'เลือกเส้นทางที่ต้องการเดินต่อ หรือสำรวจพื้นที่รอบ ๆ เพื่อหาวัตถุดิบ')}</div></div>
   </div></div>`);
@@ -491,11 +490,10 @@ function vNode(){
 
 const tally=once(async()=>{
   const nd=NODES[G.node],opts=roadOpts(nd);
-  // บอทโหวตตามเสียงส่วนใหญ่ของคนจริง (หรือเลือกเดินหน้าอัตโนมัติ)
+  // บอทโหวตตามเสียงข้างมากของคนจริงเสมอ
   const hVotes=G.players.map((p,i)=>p.isBot?null:G.votes[i]).filter(Boolean);
-  const botPick=hVotes.length?hVotes[0]:opts[0][0];
-  G.players.forEach((p,i)=>{if(p.isBot)G.votes[i]=botPick});
-  const {win,c,tie}=majority(G.votes),nt=isNight();
+  const {win,c,tie}=majority(hVotes.length?hVotes:[opts[0][0]]),nt=isNight();
+  G.players.forEach((p,i)=>{if(p.isBot)G.votes[i]=win});
   G.log=[`โหวต: ${opts.filter(x=>c[x[0]]).map(x=>x[1]+' '+c[x[0]]).join(', ')}${tie?' (เสมอ สุ่มตัดสิน)':''}`];
   if(win.startsWith('go:')){
     const dest=win.slice(3);G.route=dest;
@@ -549,14 +547,15 @@ function vEvent(forced){
   const ev=pickEvent(forced);G.ev=ev;G.evv=G.players.map(()=>0);
   set(`<div class=scr><div class=hdr><h1>เหตุการณ์ · ${BIO[G.route]?BIO[G.route].n:'ระหว่างทาง'}${ev.ai?' · เรื่องราวของตัวละคร':''}</h1>${clkBadge()}</div>${bar()}${warn()}
   <div class=g2>
-    <div class=card><h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p>
-      <p class=mu>ผู้ลงมือคือคนที่ค่าสเตตัสสูงสุดในกลุ่มที่โหวตตัวเลือกนั้น ทอย d20 เพิ่มให้ถึงเป้า${isNight()?' (กลางคืน DC +2)':''}</p></div>
-    <div class=card><h2>โหวตการตัดสินใจ</h2><div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.hp>0?`<div class=row><b>${esc(p.name)}${p.isBot?'<span class="badge bot">บอท</span>':''}</b><select aria-label="ตัวเลือกของ ${esc(p.name)}" onchange="G.evv[${i}]=+this.value">${ev.opts.map((o,j)=>`<option value=${j}${o.need&&totalGold()<o.need.gold?' disabled':''}>${esc(o.label)}${o.check?` [${needTxt(p,o.check)}]`:''}</option>`).join('')}</select></div>`:`<div class="row dead"><b>${esc(p.name)}</b><span>ล้มลง</span></div>`).join('')}</div>
+    <div class=card><h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p></div>
+    <div class=card><h2>ตัดสินใจ</h2><div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':(p.hp>0?`<div class=row><b>${esc(p.name)}</b><select aria-label="ตัวเลือกของ ${esc(p.name)}" onchange="G.evv[${i}]=+this.value">${ev.opts.map((o,j)=>`<option value=${j}${o.need&&totalGold()<o.need.gold?' disabled':''}>${esc(o.label)}${o.check?` [${needTxt(p,o.check)}]`:''}</option>`).join('')}</select></div>`:`<div class="row dead"><b>${esc(p.name)}</b><span>ล้มลง</span></div>`)).join('')}</div>
       <button style="width:100%" onclick=resolveEv()>ตัดสินใจ</button></div>
   </div></div>`);vnShow(ev.text,null,ev.title);
 }
 const resolveEv=once(async()=>{
-  const P=G.players,vs=G.evv.map((v,i)=>[v,i]).filter(([v,i])=>P[i].hp>0),{win}=majority(vs.map(x=>x[0])),o=G.ev.opts[+win];let ok=true;G.log=[`เลือก: ${o.label}`];
+  const P=G.players,hvs=G.evv.map((v,i)=>[v,i]).filter(([v,i])=>P[i].hp>0&&!P[i].isBot),{win}=majority(hvs.length?hvs.map(x=>x[0]):[0]);
+  P.forEach((p,i)=>{if(p.isBot)G.evv[i]=+win});
+  const vs=G.evv.map((v,i)=>[v,i]).filter(([v,i])=>P[i].hp>0),o=G.ev.opts[+win];let ok=true;G.log=[`เลือก: ${o.label}`];
   if(o.check){
     const ck=effCk(o.check),vt=vs.filter(([v])=>+v===+win).map(([v,i])=>P[i]),best=Math.max(...vt.map(p=>sv(p,ck.stat))),pool=vt.filter(p=>sv(p,ck.stat)===best),actor=pool[Math.floor(Math.random()*pool.length)],need=ck.dc-best;
     lg(`ผู้ลงมือ: ${actor.name} (${ck.stat} ${best} เป้า ${ck.dc} → ต้องทอย ≥ ${Math.max(1,need)})`);
@@ -584,7 +583,7 @@ async function startNpc(){
   const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ปาร์ตี้เจอบุคคล (NPC) ระหว่างเดินทาง สร้าง NPC 1 คน ${hasProblem?`โดย NPC คนนี้กำลังมีปัญหาและเปรยออกมาเป็นนัย ๆ ในคำทักทายเกี่ยวกับ "${q.title}" (${q.type==='puzzle'?'แทรกคำใบ้เป็นนัย ๆ: '+q.hint:'บอกใบ้ว่ามีอสูรอยู่แถว '+BIO[q.bio].n})`:'โดย NPC คนนี้ไม่มีปัญหาหรือภารกิจใด ๆ แค่เดินทางผ่านมาเฉย ๆ ห้ามพูดถึงปัญหาหรือขอให้ช่วย'} ตอบ JSON {"name":"ชื่อ","role":"บทบาทสั้น ๆ","greet":"คำทักทาย 1-2 ประโยค"}`,x=>x&&x.name&&x.greet);
   let greet=o?o.greet:fb.greet;
   if(!o&&hasProblem)greet+=` (ดูเหมือนเขาจะกลุ้มใจเรื่องบางอย่าง... "${q.type==='puzzle'?'ข้าเจอบันทึกปริศนาประหลาดแต่ไขไม่ออกเสียที':'แถว'+BIO[q.bio].n+'มีเรื่องเดือดร้อนเกิดขึ้นน่ะ'}")`;
-  G.npc={name:String((o&&o.name)||fb.name).slice(0,40),role:String((o&&o.role)||fb.role).slice(0,40),hasProblem,quest:q,qGiven:false,turns:0,done:false,spk:0,msgs:[{k:'npc',who:(o&&o.name)||fb.name,txt:greet}]};
+  G.npc={name:String((o&&o.name)||fb.name).slice(0,40),role:String((o&&o.role)||fb.role).slice(0,40),hasProblem,quest:q,qOffered:false,qGiven:false,turns:0,done:false,spk:0,msgs:[{k:'npc',who:(o&&o.name)||fb.name,txt:greet}]};
   vNpc();
 }
 function vNpc(){
@@ -593,9 +592,10 @@ function vNpc(){
   <div class=g2>
     <div class=card><h2>บทสนทนา</h2><div class=chat id=nchat>${N.msgs.map(m=>`<div class="msg ${m.k}">${m.who?`<b>${esc(m.who)}:</b> `:''}${esc(m.txt)}</div>`).join('')}</div></div>
     <div class=card><h2>โต้ตอบกับ ${esc(N.name)}</h2>
-      <p class=mu>พิมพ์สิ่งที่อยากพูดได้อย่างอิสระ · ถ้าเขากำลังมีปัญหา ลองถามถึงปัญหาเพื่อรับ Side Quest (ถ้าเขาไม่ได้พูดถึงปัญหา ถามวนยังไงก็จะไม่ได้เควสหรือของ)</p>
+
       <label for=nspk>ผู้พูด</label><select id=nspk onchange="G.npc.spk=+this.value"${N.done?' disabled':''}>${G.players.map((p,i)=>`<option value=${i}${i===N.spk?' selected':''}${p.hp<=0?' disabled':''}>${esc(p.name)} (CHA ${sv(p,'CHA')})</option>`).join('')}</select>
       <label for=nin>ข้อความของคุณ</label><textarea id=nin style="flex:1" maxlength=240 placeholder="พิมพ์ข้อความโต้ตอบ..."${N.done?' disabled':''}></textarea>
+      ${N.qOffered&&!N.qGiven&&N.quest?`<div class=abmini style="margin-top:6px;border-color:var(--warn)"><b>ข้อเสนอ Side Quest:</b> ${esc(N.quest.title)}<div class=row style="margin:6px 0 0"><button style="margin:0;flex:1" onclick=acceptNpcQuest()>รับเควสนี้</button><button class=mini style="margin:0" onclick=declineNpcQuest()>ปฏิเสธ</button></div></div>`:''}
       <div class=row style="margin:6px 0 0">
         <button style="margin:0;flex:1" onclick=sendNpc()${N.done?' disabled':''}>ส่งข้อความ</button>
         <button class=mini style="margin:0" onclick="G.npc=null;G.msg='แยกทางกับ NPC แล้ว';vNode()">บอกลา / เดินทางต่อ</button>
@@ -603,18 +603,38 @@ function vNpc(){
   </div></div>`);
   const ch=$('#nchat');if(ch)ch.scrollTop=ch.scrollHeight;
 }
+function acceptNpcQuest(){
+  const N=G.npc;if(!N||!N.quest||N.qGiven)return;
+  N.qGiven=true;N.qOffered=false;G.quests.push(N.quest);
+  N.msgs.push({k:'npc',who:N.name,txt:`ขอบคุณมาก! ฝากเรื่อง "${N.quest.title}" ด้วยนะ ถ้าสำเร็จแล้วชื่อเสียงของพวกเจ้าจะเลื่องลือแน่นอน`});
+  N.msgs.push({k:'sys',txt:`รับ Side Quest ใหม่: "${N.quest.title}" (ดูรายละเอียดได้ที่ปุ่ม เควส)`});
+  vNpc();
+}
+function declineNpcQuest(){
+  const N=G.npc;if(!N||N.qGiven)return;
+  N.qOffered=false;N.hasProblem=false;
+  N.msgs.push({k:'npc',who:N.name,txt:'ไม่เป็นไร ข้าเข้าใจ ยังไงก็เดินทางระวังตัวกันด้วยล่ะ'});
+  vNpc();
+}
 const sendNpc=once(async()=>{
   const N=G.npc,p=G.players[N.spk]||G.players[0],txt=($('#nin').value||'').trim();
   if(!txt||N.done)return;
   N.msgs.push({k:'pl',who:p.name,txt});N.turns++;addTime(10);vNpc();
   const askingProblem=/ปัญหา|ช่วย|เดือดร้อน|เกิดอะไร|ภารกิจ|เควส|กลุ้ม|กังวล|ปริศนา|มอน|อสูร/.test(txt);
-  // ถ้ารับเควสจาก NPC ที่มีปัญหา
-  if(N.hasProblem&&!N.qGiven&&askingProblem&&N.quest){
-    N.qGiven=true;G.quests.push(N.quest);
+  const acceptTxt=/รับ|ตกลง|ได้เลย|ได้ครับ|ได้ค่ะ|เอาสิ|จัดไป|เดี๋ยวช่วย|ช่วยได้|โอเค|ok/.test(txt.toLowerCase());
+  const declineTxt=/ไม่รับ|ไม่เอา|ไม่ช่วย|ขอผ่าน|ไม่ว่าง|ปฏิเสธ|ไว้ก่อน/.test(txt);
+  // ขั้น 2: ถ้ายื่นเควสไปแล้ว รอผู้เล่นตอบตกลงหรือปฏิเสธ
+  if(N.qOffered&&!N.qGiven&&N.quest){
+    if(declineTxt){declineNpcQuest();return}
+    if(acceptTxt){acceptNpcQuest();return}
+  }
+  // ขั้น 1: ถ้าผู้เล่นถามถึงปัญหา ให้ NPC เล่ารายละเอียดและถามก่อน ยังไม่ยัดเควสให้ทันที
+  if(N.hasProblem&&!N.qOffered&&!N.qGiven&&askingProblem&&N.quest){
+    N.qOffered=true;
     const q=N.quest;
-    const reply=q.type==='puzzle'?`ดีเลย! ข้าเจอผนึกปริศนานี้แต่แก้ไม่ออก คำใบ้มันเขียนไว้ว่า ${q.hint} ถ้าพวกเจ้าไขออกช่วยบอกข้าผ่านสมุดเควสทีนะ`:`ขอบคุณมาก! ${q.hint} ถ้าปราบ "${q.target}" ได้ ข้าจะมีรางวัลและบอกต่อชื่อเสียงของพวกเจ้าแน่นอน`;
+    const aiOffer=await ai(`คุณสวมบทบาทเป็น NPC "${N.name}" (${N.role}) ในเกม D&D ภาษาไทย ผู้เล่นถามว่า "<player_text>${txt}</player_text>" เล่าปัญหาเกี่ยวกับ "${q.title}" (${q.desc} · คำใบ้: ${q.hint}) แบบเป็นธรรมชาติ 2-3 ประโยค แล้วถามว่าปาร์ตี้สนใจจะรับช่วยไหม (ห้ามพูดเหมือนเขารับปากแล้ว) ตอบ JSON {"reply":""}`,o=>o&&typeof o.reply==='string');
+    const reply=aiOffer?aiOffer.reply:(q.type==='puzzle'?`คืออย่างนี้... ข้าเจอบันทึกปริศนาเรื่อง "${q.title}" คำใบ้เขียนไว้ว่า ${q.hint} ข้าคิดเท่าไหร่ก็ไม่ออก พวกเจ้าพอจะช่วยรับไปไขปริศนานี้ได้ไหม?`:`คืออย่างนี้... ${q.hint} เจ้าตัวการคือ "${q.target}" ถ้าพวกเจ้าช่วยจัดการให้ ข้ามีรางวัลให้แน่นอน สนใจรับงานนี้ไหม?`);
     N.msgs.push({k:'npc',who:N.name,txt:reply});
-    N.msgs.push({k:'sys',txt:`รับ Side Quest ใหม่: "${q.title}" (ดูรายละเอียดและตอบปริศนาได้ที่ปุ่ม เควส)`});
     vNpc();return;
   }
   const hist=N.msgs.slice(-6).map(m=>`${m.who||'ระบบ'}: ${m.txt}`).join('\n');
@@ -724,9 +744,7 @@ function vCamp(){
   set(`<div class=scr><div class=hdr><h1>ตั้งแคมป์พักแรม</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vNode()>ยกเลิก</button></div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>เงื่อนไขการตั้งแคมป์</h2>
-      <p>ใช้ <b>อุปกรณ์ตั้งแคมป์ 1 ชุด</b> (คงเหลือ ${G.campKits} ชุด · ตั้งแคมป์ได้ทุกเวลา)</p>
-      <p class=mu>ผู้ที่พักผ่อนจะฟื้น HP/สตามินาเต็ม ล้างสถานะ และตื่นตอน <b>10:00</b> ของวันถัดไป</p>
-      <p class=mu>เลือกคนเฝ้าแคมป์กี่คนก็ได้เพื่อลดโอกาสโดนมอนบุก แต่<b>คนที่เฝ้าจะไม่ได้พัก</b></p>
+      <p>ใช้อุปกรณ์ตั้งแคมป์ 1 ชุด (คงเหลือ ${G.campKits} ชุด) · ตื่นเวลา 10:00</p>
       <div class=abmini style="margin-top:8px">โอกาสโดนมอนบุก (${isNight()?'กลางคืน':'กลางวัน'}): <b style="color:${pr<=15?'var(--ac)':pr<=30?'var(--warn)':'var(--hp)'}">${pr}%</b> (เฝ้า ${G.campGuards.length} คน)</div></div>
     <div class=card><h2>เลือกคนเฝ้าแคมป์</h2>
       <div style="flex:1;overflow:auto">${G.players.map((p,i)=>{const on=G.campGuards.includes(i);return`<label class=abmini style="display:flex;align-items:center;cursor:pointer;margin:4px 0${p.hp<=0?';opacity:.4':''}"><input type=checkbox${on?' checked':''}${p.hp<=0?' disabled':''} onchange="toggleGuard(${i})"><span><b>${esc(p.name)}</b> (HP ${p.hp}/${p.max} · ST ${p.sta}/${p.staMax} · WIS ${sv(p,'WIS')}) ${on?'— เฝ้าแคมป์ (ไม่ได้พัก)':'— พักผ่อน'}</span></label>`}).join('')}</div>
@@ -795,7 +813,7 @@ function vVillage(){
   <button onclick="openSheet('vVillage',0,'gear')">ตัวละคร / จัดอุปกรณ์ & สกิล</button>
   <button onclick=vFarm()${G.node===0||(G.used.farm||0)>=TUNE.farmMax?' disabled':''}>${G.node===0?'ออกล่าฟาร์ม (เปิดหลังออกเดินทาง)':'ออกล่ามอนฟาร์ม EXP (เหลือ '+(TUNE.farmMax-(G.used.farm||0))+' ครั้ง)'}</button>
   <button onclick=vAsk()${u.ask?' disabled':''}>ถามข่าวจากชาวบ้าน</button>
-  ${G.players.length<5?`<button onclick=addBot() style="background:#31264a;color:#e3ccff">+ เพิ่มบอทเพื่อนร่วมทีม (${G.players.length}/5)</button>`:`<button onclick="openTrade('vVillage')">แลกของ / ส่งเงินในปาร์ตี้</button>`}
+  <button onclick="openTrade('vVillage')">แลกของ / ส่งเงินในปาร์ตี้</button>
   <button onclick=vLeave() style="background:var(--warn);color:#1d1605">ออกเดินทางต่อ ▶</button></div></div></div>`);
 }
 function vShop(){
@@ -1041,7 +1059,7 @@ function newTurnUI(showLog){
   autoBotActions();
 }
 function selTgt(idx){if(!G.enemies[idx]||G.enemies[idx].hp<=0)return;G.ui.tgt=idx;vCombat()}
-function selPlayer(i){if(G.players[i].hp<=0)return;G.ui.sel=i;G.ui.panel=null;G.ui.pop=null;vCombat()}
+function selPlayer(i){if(G.players[i].hp<=0||G.players[i].isBot)return;G.ui.sel=i;G.ui.panel=null;G.ui.pop=null;vCombat()}
 function toggleAct(){const el=$('#act');if(el&&el.classList)el.classList.toggle('open')}
 function toggleLog(){G.ui.log=!G.ui.log;vCombat()}
 function toggleFS(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}}
@@ -1220,7 +1238,7 @@ function farmCap(){const nx=NODES[G.node+1];return nx&&!nx.boss&&nx.rate?nx.rate
 function vFarm(){
   const cap=farmCap(),left=TUNE.farmMax-(G.used.farm||0);
   set(`<div class=scr><div class=hdr><h1>ล่ามอนฟาร์ม EXP</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vVillage()>กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
-  <div class=center-wrap><div class=card><p class=mu>เลือกระดับมอนที่ต้องการล่า (ชนะได้ EXP เต็ม + วัตถุดิบ แต่ทองเหลือครึ่งเดียว) · ล่าได้อีก ${left} ครั้งในหมู่บ้านนี้</p>
+  <div class=center-wrap><div class=card><p class=mu>ล่าได้อีก ${left} ครั้งในหมู่บ้านนี้</p>
   <label for=fr>ระดับเลเวลของมอน</label><select id=fr>${Array.from({length:cap},(_,i)=>`<option value=${i+1}${i+1===cap?' selected':''}>มอนประมาณ Lv ${Math.max(1,Math.round((i+1)*1.5))} · EXP ≈ ${TUNE.MON.exp(i+1)}</option>`).join('')}</select>
   <button style="width:100%" onclick=doFarm()${left>0?'':' disabled'}>เริ่มต่อสู้</button></div></div></div>`);
 }
@@ -1268,14 +1286,12 @@ function vSheet(i=0){
           return`<div class=row><b>${lb}</b><select aria-label="${lb} ของ ${esc(p.name)}" onchange="equip(${i},'${sl}',this.value)"><option value="">— ว่าง —</option>${ids.map(id=>`<option value=${id}${id===cur?' selected':''}>${esc(EQUIP[id].n)} (${itTxt(EQUIP[id])})</option>`).join('')}</select></div>`}).join('')}
       </div>
       <div class=card><h2>อุปกรณ์ในกระเป๋า (${p.bag.filter(id=>EQUIP[id]).length} ชิ้น)</h2>
-        <p class=mu>อาวุธที่ไม่ตรงสายคลาสจะใส่ไม่ได้ แต่สามารถส่งให้เพื่อนผ่าน "แลกของ / ส่งเงิน" ได้</p>
         <div style="flex:1;overflow:auto">${p.bag.filter(id=>EQUIP[id]).length?p.bag.filter(id=>EQUIP[id]).map(id=>{const it=EQUIP[id];return`<div class=abmini style="margin-bottom:4px"><b>${esc(it.n)}</b> (${SLOTN[it.s]}${it.wt?' · '+WTN[it.wt]:''}) ${canEquip(p,id)?'':'<span style="color:var(--hp)">[ไม่ตรงคลาส]</span>'}<br><span class=mu>${itTxt(it)}</span></div>`}).join(''):'<p class=mu>ไม่มีอุปกรณ์ในกระเป๋า</p>'}</div></div>
     </div>`;
   }else{
     const bk=p.bag.filter(id=>BOOKS[id]),sk=p.abs.map((a,j)=>[a,j]).filter(([a,j])=>j>0);
     body=`<div class=g2>
       <div class=card><h2>สกิลของ ${esc(p.name)} (${sk.length}/${TUNE.maxSkills})</h2>
-        <p class=mu>ความสามารถพิเศษไม่นับรวม · ถ้าเต็มต้องลืมสกิลเดิมก่อน</p>
         <div style="flex:1;overflow:auto">${sk.map(([a,j])=>`<div class=row><b>${esc(a.name)} [${SRC[a.src]}]</b><span class=mu style="flex:1">${abCost(a)} ST · พลัง ≈ ${amt(p,a)}</span><button style="margin:0" onclick="forget(${i},${j})">ลืม</button></div>`).join('')}</div></div>
       <div class=card><h2>คัมภีร์ในกระเป๋า (${bk.length} เล่ม)</h2>
         <div style="flex:1;overflow:auto">${bk.length?bk.map(id=>`<div class=row><b>${esc(BOOKS[id].n)}</b><span class=mu style="flex:1">${bkTxt(BOOKS[id])}</span><button style="margin:0" onclick="learn(${i},'${id}')"${sk.length>=TUNE.maxSkills||p.abs.some(a=>a.name===BOOKS[id].ab.name)?' disabled':''}>เรียน</button></div>`).join(''):'<p class=mu>ยังไม่มีคัมภีร์ในกระเป๋า</p>'}</div></div>
