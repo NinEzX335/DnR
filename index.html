@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DnR ต้นแบบ v6</title>
+<title>DnR ต้นแบบ v7</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#14161d;--card:#1e222d;--line:#343a4a;--tx:#e9e4d3;--mu:#9aa0ae;--ac:#6fc2ae;--hp:#d9694f;--warn:#e0b04a}
@@ -53,8 +53,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .badge.q{background:#3a2f14;color:var(--warn)}
 input[type=checkbox]{width:auto;margin-right:8px}
 .dice{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:25;text-align:center;cursor:pointer}
-.die{width:96px;height:96px;margin:10px auto;border:3px solid var(--ac);border-radius:14px;font:700 40px/90px Sarabun,sans-serif;background:var(--card);animation:wob .3s ease-in-out infinite}
-.die.land{animation:pop .25s ease-out;border-color:var(--warn)}.die.crit{color:var(--ac);border-color:var(--ac)}.die.fail{color:var(--hp);border-color:var(--hp)}
+.die{width:104px;height:104px;margin:12px auto;display:flex;align-items:center;justify-content:center;position:relative;animation:wob .28s ease-in-out infinite}
+.die.d6{border:3px solid var(--ac);border-radius:16px;background:linear-gradient(145deg,#252b3b,#141822);box-shadow:0 8px 24px #000a}
+.die.d6 svg{width:76px;height:76px}
+.die.d20{background:transparent;border:0}
+.die.d20 svg{width:108px;height:108px;filter:drop-shadow(0 6px 18px #000c)}
+.die.d20 b{position:absolute;font:700 32px Sarabun,sans-serif;color:#fff;text-shadow:0 2px 6px #000}
+.die.land{animation:pop .25s ease-out}
+.die.d6.land{border-color:var(--warn)}
+.die.d20.crit svg polygon{stroke:var(--ac);fill:#15362e}.die.d20.crit b{color:var(--ac)}
+.die.d20.fail svg polygon{stroke:var(--hp);fill:#381616}.die.d20.fail b{color:var(--hp)}
+.codebox{font:700 26px/1.2 monospace;letter-spacing:.18em;text-align:center;background:#101520;border:2px dashed var(--ac);border-radius:8px;padding:10px;color:var(--ac);margin:8px 0}
 @keyframes wob{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg) translateY(-8px)}}
 @keyframes pop{from{transform:scale(1.4)}to{transform:scale(1)}}
 @media(max-width:720px){.g2{grid-template-columns:1fr}.btn-grid{grid-template-columns:1fr}}
@@ -140,17 +149,18 @@ input[type=checkbox]{width:auto;margin-right:8px}
 .foe.acting,.pc.acting{border-color:var(--warn)!important;box-shadow:0 0 18px #e0b04a99!important}
 @media(max-width:680px){.orderbar{width:112px}.ord{font-size:11px;padding:3px 5px}}
 </style></head><body><div id="app"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="dnr_data.js"></script>
 <script>
 const $=s=>document.querySelector(s),app=$('#app');
 if(!window.DNR_DATA){app.innerHTML='<p style="padding:20px">ไม่พบไฟล์ dnr_data.js กรุณาวางไว้ในโฟลเดอร์เดียวกับ index.html</p>';throw new Error('dnr_data.js missing')}
-const {TUNE,STATUS,CONDITIONS,RANDOM_UNIQUE,MOVES,MATS,RECIPES,BIO,NODES,EVENTS,NPCS,SIDE_QUESTS,SEEDS,SLOTS,WTN,EQUIP,CLASSES,RACES,BOT_NAMES,PASSIVE,RANDOM_INTRO,DER,STAT_HINT,BOOKS}=window.DNR_DATA;
+const {TUNE,STATUS,CONDITIONS,RANDOM_UNIQUE,MOVES,MATS,RECIPES,BIO,BIO_MOBS,NODES,EVENTS,NPCS,SIDE_QUESTS,SEEDS,SLOTS,WTN,EQUIP,CLASSES,RACES,BOT_NAMES,PASSIVE,RANDOM_INTRO,DER,STAT_HINT,BOOKS}=window.DNR_DATA;
 const d=n=>1+Math.floor(Math.random()*n),mod=v=>Math.floor((v-10)/2),sg=m=>m>=0?'+'+m:''+m;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const set=h=>app.innerHTML=h, warn=()=>G.warn?`<div class=warn>${esc(G.warn)}</div>`:'';
 const STATS=['STR','DEX','CON','INT','WIS','CHA'],BUDGET=4;
-const G={key:'',model:'gemini-flash-lite-latest',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[]};
+const G={key:'',model:'gemini-flash-lite-latest',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local'};
 
 /* ---------- ระบบเวลา กลางวัน–กลางคืน (1 วินาทีจริง = 1 นาทีในเกม) ---------- */
 let CLK_IV=null;
@@ -167,6 +177,95 @@ function addTime(mins){G.min+=mins;while(G.min>=1440){G.min-=1440;G.day++}update
 function restToMorning(){if(G.min>=600)G.day++;G.min=600;updateClkUI()}
 function startClock(){if(CLK_IV)return;CLK_IV=setInterval(()=>{if(!G.clkOn)return;addTime(1)},1000)}
 const clkBadge=()=>`<span id=clk class="clk${isNight()?' night':''}">${timeTxt()}</span>`;
+
+/* ---------- ระบบออนไลน์ (PeerJS WebRTC · Host สร้างรหัสห้อง / Guest ใส่รหัสเข้าร่วม) ---------- */
+const NET={mode:'local',peer:null,code:'',myIdx:0,conns:[],hostConn:null,lobby:[],status:'',screen:'vSetup'};
+const mkCode=()=>{const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:6},()=>ch[Math.floor(Math.random()*ch.length)]).join('')};
+const isHost=()=>NET.mode==='host', isGuest=()=>NET.mode==='guest', isOnline=()=>NET.mode!=='local';
+function netReset(){
+  try{NET.conns.forEach(c=>c.close())}catch(e){}
+  try{if(NET.hostConn)NET.hostConn.close()}catch(e){}
+  try{if(NET.peer)NET.peer.destroy()}catch(e){}
+  NET.mode='local';NET.peer=null;NET.code='';NET.myIdx=0;NET.conns=[];NET.hostConn=null;NET.lobby=[];NET.status='';
+}
+function netSync(scr){
+  if(scr)NET.screen=scr;
+  if(!isHost()||!NET.conns.length)return;
+  const snap=JSON.parse(JSON.stringify({
+    n:G.n,players:G.players,log:G.log,node:G.node,prog:G.prog,route:G.route,forkNow:G.forkNow,
+    campKits:G.campKits,day:G.day,min:G.min,seenMoves:G.seenMoves,mats:G.mats,quests:G.quests,fame:G.fame,
+    theme:G.theme,enemies:G.enemies,used:G.used,votes:G.votes,ev:G.ev,evv:G.evv,npc:G.npc,stock:G.stock,
+    turn:G.turn,choice:G.choice,ui:G.ui,playing:G.playing,actNow:G.actNow,actMsg:G.actMsg,next:G.next,lvl:G.lvl,qWin:G.qWin,msg:G.msg,i:G.i
+  }));
+  NET.conns.forEach(c=>{if(c.open)try{c.send({type:'state',screen:NET.screen,snap})}catch(e){}});
+}
+function netSend(kind,payload){
+  if(!isGuest()||!NET.hostConn||!NET.hostConn.open)return false;
+  NET.hostConn.send({type:'act',from:NET.myIdx,kind,payload});return true;
+}
+function hostCreateRoom(){
+  if(typeof Peer==='undefined'){NET.status='ไม่สามารถเชื่อมต่อระบบออนไลน์ได้ (PeerJS ไม่พร้อม) สามารถเล่นโหมดเครื่องเดียวได้ทันที';vSetup();return}
+  netReset();NET.mode='host';NET.code=mkCode();NET.myIdx=0;
+  const hName=($('#hname')&&$('#hname').value.trim())||'Host';
+  NET.lobby=[{idx:0,name:hName,peerId:'host'}];NET.status='กำลังสร้างห้องออนไลน์…';vSetup();
+  try{
+    NET.peer=new Peer('dnr-room-'+NET.code);
+    NET.peer.on('open',()=>{NET.status='ห้องพร้อมแล้ว! ส่งรหัสห้องให้เพื่อนได้เลย';vSetup()});
+    NET.peer.on('error',err=>{NET.status='เชื่อมต่อห้องไม่สำเร็จ: '+(err.message||err.type);vSetup()});
+    NET.peer.on('connection',conn=>{
+      conn.on('open',()=>{
+        if(NET.lobby.length>=5){conn.send({type:'full'});setTimeout(()=>conn.close(),300);return}
+        const idx=NET.lobby.length;NET.conns.push(conn);
+        conn.on('data',msg=>{
+          if(!msg)return;
+          if(msg.type==='join'){
+            NET.lobby.push({idx,name:String(msg.name||'ผู้เล่น '+(idx+1)).slice(0,24),peerId:conn.peer});
+            conn.send({type:'welcome',myIdx:idx,code:NET.code,lobby:NET.lobby});
+            NET.conns.forEach(c=>c.open&&c.send({type:'lobby',lobby:NET.lobby}));
+            vSetup();
+          }else if(msg.type==='act'){handleGuestAct(msg)}
+        });
+      });
+    });
+  }catch(e){NET.status='เริ่มระบบออนไลน์ไม่ได้: '+e.message;vSetup()}
+}
+function guestJoinRoom(){
+  if(typeof Peer==='undefined'){NET.status='ไม่สามารถเชื่อมต่อระบบออนไลน์ได้ (PeerJS ไม่พร้อม)';vSetup();return}
+  const code=($('#jcode')&&$('#jcode').value.trim().toUpperCase())||'';
+  const gName=($('#jname')&&$('#jname').value.trim())||'นักผจญภัย';
+  if(!code){NET.status='กรุณาใส่รหัสห้อง';vSetup();return}
+  netReset();NET.mode='guest';NET.code=code;NET.status='กำลังเชื่อมต่อห้อง '+code+'…';vSetup();
+  try{
+    NET.peer=new Peer();
+    NET.peer.on('open',()=>{
+      const conn=NET.peer.connect('dnr-room-'+code,{reliable:true});NET.hostConn=conn;
+      conn.on('open',()=>{conn.send({type:'join',name:gName})});
+      conn.on('data',msg=>{
+        if(!msg)return;
+        if(msg.type==='full'){NET.status='ห้องเต็มแล้ว (5/5)';netReset();vSetup()}
+        else if(msg.type==='welcome'){NET.myIdx=msg.myIdx;NET.lobby=msg.lobby||[];NET.status='เชื่อมต่อห้อง '+code+' สำเร็จ! รอ Host เริ่มเกม';vSetup()}
+        else if(msg.type==='lobby'){NET.lobby=msg.lobby||[];vSetup()}
+        else if(msg.type==='state'){applyHostSnap(msg.screen,msg.snap)}
+      });
+      conn.on('error',err=>{NET.status='เข้าห้องไม่สำเร็จ: '+(err.message||err.type);vSetup()});
+    });
+    NET.peer.on('error',err=>{NET.status='เชื่อมต่อล้มเหลว: '+(err.message||err.type);vSetup()});
+  }catch(e){NET.status='เข้าห้องไม่ได้: '+e.message;vSetup()}
+}
+function handleGuestAct(msg){
+  const {from,kind,payload}=msg;
+  if(kind==='vote'){G.votes[from]=payload;vNode();netSync('vNode')}
+  else if(kind==='evv'){G.evv[from]=payload;vEventRender();netSync('vEvent')}
+  else if(kind==='pick'){G.choice[from]=payload;if(G.ui)G.ui.picked[from]=true;vCombat();netSync('vCombat')}
+  else if(kind==='npc'&&G.npc){G.npc.spk=from;const el=$('#nin');if(el)el.value=payload;sendNpc()}
+}
+function applyHostSnap(scr,snap){
+  Object.assign(G,snap);
+  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vNpc,vCamp,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet};
+  if(views[scr])views[scr]();
+}
+function copyCode(){try{navigator.clipboard.writeText(NET.code);NET.status='คัดลอกรหัสห้อง '+NET.code+' แล้ว!';vSetup()}catch(e){}}
+
 
 /* ---------- AI adapter ---------- */
 async function ai(prompt,check){
@@ -185,43 +284,73 @@ async function ai(prompt,check){
 }
 
 /* ---------- 1) ห้อง + ธีม + โครงเรื่อง ---------- */
-const FB={theme:'ป่าสาปแห่งหมอกเงา',
- premise:'สามสัปดาห์ก่อน หมอกสีเทาปริศนาไหลลงมาจากใจกลางป่าจนกลืนเส้นทางค้าขายทั้งหมด กองคาราวานที่ส่งเข้าไปสืบข่าวขาดการติดต่อไปทีละกลุ่ม ผู้อาวุโสเมืองชายแดนจึงติดประกาศว่าจ้างนักผจญภัยให้เข้าไปหาต้นตอของหมอกก่อนมันจะลามถึงตัวเมือง',
- goal:'บัดนี้ถึงเวลาที่ปาร์ตี้ของคุณจะต้องสืบหาต้นตอของหมอกสาป และโค่นราชันย์หมอกเงาที่ใจกลางป่าให้จงได้',
- intro:'ยามเช้าที่หมู่บ้านชายป่า หมอกสีเทาหนาทึบลอยเอื่อยคลุมทางเดินหินเก่าจนมองเห็นได้เพียงไม่กี่ก้าว ใบประกาศว่าจ้างยังพับอยู่ในกระเป๋า ขณะเสียงกระซิบแผ่วเบาดังแว่วมาจากแนวไม้',
+const FB={theme:'ม่านหมอกต้องสาปแห่งซิลวาเนีย',
+ premise:'สามสัปดาห์ก่อน ม่านหมอกสีครามไหลทะลักออกจากป่าซิลวาเนียจนกลืนเส้นทางค้าขายของอาณาจักรเอลเดรีย คาราวานนักผจญภัยที่ส่งเข้าไปสืบข่าวขาดการติดต่อไปทีละกลุ่ม กิลด์นักผจญภัยจึงออกประกาศภารกิจด่วนเพื่อค้นหาต้นตอของคำสาปก่อนที่เมืองชายแดนจะถูกกลืนกิน',
+ goal:'บัดนี้ถึงเวลาที่ปาร์ตี้ของคุณจะต้องบุกฝ่าป่าซิลวาเนีย และโค่นจักรพรรดิเงามายา โนอาห์ ที่ใจกลางดินแดนให้จงได้',
+ intro:'ยามเช้าที่เมืองชายแดนเอลเดรีย แสงอาทิตย์อ่อนจางลอดผ่านม่านหมอกสีครามที่ลอยคลุมทางเดินหินโบราณ ปาร์ตี้ของคุณยืนอยู่หน้าประตูเมืองพร้อมใบภารกิจจากกิลด์ เสียงกระซิบแผ่วเบาดังแว่วมาจากแนวป่าเบื้องหน้า',
  chapters:[
-  'ปาร์ตี้รวมตัวกันที่หมู่บ้านชายป่า เตรียมเสบียง อาวุธ และอุปกรณ์ตั้งแคมป์ให้พร้อมก่อนก้าวเข้าสู่เขตหมอก',
-  'ออกเดินทางจากหมู่บ้านตามรอยล้อเกวียนของกองคาราวานที่หายสาบสูญ ข้างหน้ามีทางแยกหลายสายให้เลือกมุ่งหน้า',
-  'พบร่องรอยค่ายพักแรมที่ถูกทิ้งร้างและเศษผ้าคลุมของนักเดินทาง บ่งบอกว่ามีบางอย่างคอยซุ่มโจมตีอยู่ในแถบนี้',
-  'ปาร์ตี้เดินทางมาถึงหมู่บ้านริมหมอก แสงตะเกียงยังสว่างอยู่ท่ามกลางความมืด ชาวบ้านต่างหลบอยู่ในเรือนด้วยความหวาดกลัว',
-  'ออกจากหมู่บ้านมุ่งลึกสู่ใจกลางป่าตามเบาะแสที่ได้มา อากาศเย็นยะเยือกและเสียงกระซิบในหมอกยิ่งชัดเจนขึ้น',
-  'ซากเสาหินโบราณเรียงรายนำทางไปสู่เนินสูงกลางป่า พลังประหลาดที่แผ่ออกมาบอกให้รู้ว่าต้นเหตุอยู่ไม่ไกลแล้ว',
-  'มาถึงหมู่บ้านเทียนเฝ้าทาง ด่านสุดท้ายก่อนเข้าเขตต้องห้าม เหลือเพียงนักเดินทางและชาวบ้านไม่กี่คนที่คอยจุดไฟไล่หมอก',
-  'เบื้องหน้าคือลานหินกลางม่านหมอกทึบ เส้นทางสู่ถิ่นของราชันย์หมอกเงาเปิดอ้าอยู่ นี่คือช่วงตัดสินชะตาของดินแดนนี้'
+  'ปาร์ตี้รวมตัวกันที่เมืองชายแดนเอลเดรีย เตรียมอาวุธ ยาฟื้นฟู และอุปกรณ์ตั้งแคมป์ให้พร้อมก่อนก้าวเข้าสู่เขตหมอก',
+  'ออกเดินทางจากเมืองชายแดนตามรอยคาราวานที่หายสาบสูญ มานาในอากาศเริ่มเข้มข้นขึ้นทุกก้าว',
+  'พบร่องรอยค่ายพักแรมที่ถูกทิ้งร้างและเศษผ้าคลุมของนักผจญภัย บ่งบอกว่ามีอสูรคอยดักซุ่มอยู่ในแถบนี้',
+  'ปาร์ตี้เดินทางมาถึงหมู่บ้านแสงจันทร์ลูนาเรีย แสงผลึกมานายังสว่างไสวขับไล่หมอก ชาวบ้านต่างหลบอยู่ด้านในด้วยความกังวล',
+  'ออกจากหมู่บ้านมุ่งลึกสู่ใจกลางดินแดนตามเบาะแสที่ได้มา อากาศเย็นยะเยือกและเงาอสูรยิ่งดุร้ายขึ้น',
+  'ซากเสาหินแห่งแอสทราเรียงรายนำทางไปสู่เนินสูงกลางม่านหมอก พลังกดดันมหาศาลบอกให้รู้ว่าต้นตออยู่ไม่ไกลแล้ว',
+  'มาถึงป้อมปราการแอสทรา ด่านสุดท้ายก่อนเข้าสู่เขตต้องห้าม เหลือเพียงนักบวชและนักรบไม่กี่คนที่คอยเฝ้าแนวป้องกัน',
+  'เบื้องหน้าคือลานศิลาจันทรา ประตูสู่วิหารของจักรพรรดิเงามายา โนอาห์ เปิดอ้าอยู่ นี่คือศึกตัดสินของบทแรก!'
  ],
- enemies:{forest:{name:'หมาป่าเงา',desc:'หมาป่าที่ร่างครึ่งหนึ่งเป็นหมอกควัน'},cave:{name:'ค้างคาวยักษ์',desc:'ฝูงค้างคาวตาแดงในความมืด'},river:{name:'อสูรสายน้ำ',desc:'สัตว์ประหลาดครึ่งปลาที่แหวกว่ายในกระแสน้ำเชี่ยว'},mine:{name:'โกเลมหินแร่',desc:'หุ่นหินที่ฝังประกายแร่'},swamp:{name:'งูพิษหนอง',desc:'งูตัวใหญ่ซ่อนในโคลน'},ruins:{name:'ผีนักรบ',desc:'วิญญาณทหารเฝ้าซาก'}},
- boss:{name:'ราชันย์หมอกเงา',desc:'เจ้าแห่งหมอกที่ครอบงำป่านี้'},villages:['หมู่บ้านชายป่า','หมู่บ้านริมหมอก','หมู่บ้านเทียนเฝ้าทาง']};
+ enemies:{forest:{name:'เฟนริลหมอกซิลวา',desc:'หมาป่าอสูรที่ร่างครึ่งหนึ่งเป็นหมอกมานา'},cave:{name:'ไวเวิร์นถ้ำคริสตัล',desc:'มังกรน้อยเกล็ดผลึกในความมืด'},river:{name:'พรายวารีลูนาเรีย',desc:'ภูตน้ำที่ควบคุมกระแสน้ำเชี่ยว'},mine:{name:'โกเลมมิธริล',desc:'หุ่นศิลาฝังแร่มิธริลเรืองแสง'},swamp:{name:'ไฮดร้าบึงทมิฬ',desc:'อสูรหนองน้ำที่แผ่ไอพิษ'},ruins:{name:'ดูลาฮานไร้เศียร',desc:'อัศวินวิญญาณเฝ้าซากโบราณ'}},
+ boss:{name:'จักรพรรดิเงามายา โนอาห์',desc:'ผู้ครองม่านหมอกสีครามแห่งซิลวาเนีย'},villages:['เมืองชายแดนเอลเดรีย','หมู่บ้านแสงจันทร์ลูนาเรีย','ป้อมปราการแอสทรา']};
 const okTheme=o=>o&&o.theme&&o.intro&&o.enemies&&o.boss&&o.boss.name&&Array.isArray(o.villages)&&o.villages.length>=2;
 const shufArr=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r};
 const pickRoundClasses=()=>shufArr(Object.keys(CLASSES)).slice(0,TUNE.classPick||7).map(k=>({arch:k,name:CLASSES[k].name,desc:CLASSES[k].desc}));
 const fixedRaces=()=>Object.keys(RACES).map(k=>({arch:k,name:RACES[k].name,desc:RACES[k].desc}));
 const storyCtx=()=>`เรื่อง "${G.theme.theme}" · ที่มา: ${G.theme.premise} · เป้าหมาย: ${G.theme.goal} · บทนี้ (1-${G.node+1}): ${(G.theme.chapters&&G.theme.chapters[G.node])||''} · พื้นที่: ${BIO[G.route]?BIO[G.route].n:'หมู่บ้าน'} · เวลา: ${timeTxt()} · ชื่อเสียงปาร์ตี้: ${G.fame}`;
 
-function vSetup(){G.clkOn=false;set(`<div class=center-wrap><h1 style="margin-bottom:10px">DnR <small>ต้นแบบ v6</small></h1><div class=card><h2>สร้างห้อง</h2>
-<label for=key>Gemini API Key</label>
-<input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์">
-<label for=model>โมเดล</label><input id=model value="gemini-flash-lite-latest">
-<label for=n>จำนวนผู้เล่น (1–5 · ไม่ครบ 5 เติมบอทอัตโนมัติ)</label><input id=n type=number min=1 max=5 value=2>
-<label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label><button style="width:100%" onclick=mkRoom()>สร้างห้อง</button></div></div>`)}
+function vSetup(){
+  G.clkOn=false;const m=G.setupMode||'local';
+  let body='';
+  if(m==='local'){
+    body=`<label for=key>Gemini API Key</label><input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์" value="${esc(G.key)}">
+    <label for=model>โมเดล</label><input id=model value="${esc(G.model)}">
+    <label for=n>จำนวนผู้เล่น (1–5 · ไม่ครบ 5 เติมบอทอัตโนมัติ)</label><input id=n type=number min=1 max=5 value=${G.n}>
+    <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
+    <button style="width:100%" onclick="netReset();mkRoom()">เริ่มเกม</button>`;
+  }else if(m==='host'){
+    body=`<label for=key>Gemini API Key (เฉพาะ Host)</label><input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์" value="${esc(G.key)}">
+    <label for=model>โมเดล</label><input id=model value="${esc(G.model)}">
+    <label for=hname>ชื่อ Host</label><input id=hname maxlength=24 value="Host">
+    <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
+    ${NET.code?`<div class=codebox>${esc(NET.code)}</div>
+      <div class=row style="margin:4px 0"><button class=mini style="flex:1" onclick=copyCode()>คัดลอกรหัสห้อง</button><button class=mini onclick="netReset();vSetup()">ปิดห้อง</button></div>
+      <div class=abmini><b>ผู้เล่นในห้อง (${NET.lobby.length}/5):</b> ${NET.lobby.map(x=>esc(x.name)).join(', ')}</div>
+      <button style="width:100%" onclick="G.n=NET.lobby.length;mkRoom()">เริ่มเกม (${NET.lobby.length} คน + เติมบอทให้ครบ 5)</button>`
+      :`<button style="width:100%" onclick=hostCreateRoom()>สร้างรหัสห้องออนไลน์</button>`}
+    ${NET.status?`<p class=mu style="margin-top:6px">${esc(NET.status)}</p>`:''}`;
+  }else{
+    body=`<label for=jname>ชื่อของคุณ</label><input id=jname maxlength=24 placeholder="เช่น คานาตะ">
+    <label for=jcode>รหัสห้องจาก Host (6 หลัก)</label><input id=jcode maxlength=10 style="text-transform:uppercase;letter-spacing:.12em;font-weight:700" placeholder="เช่น K7M9P2">
+    <button style="width:100%" onclick=guestJoinRoom()>เชื่อมต่อเข้าห้อง</button>
+    ${NET.lobby.length?`<div class=abmini style="margin-top:8px"><b>ในห้อง (${NET.lobby.length}/5):</b> ${NET.lobby.map(x=>esc(x.name)).join(', ')}</div>`:''}
+    ${NET.status?`<p class=mu style="margin-top:6px">${esc(NET.status)}</p>`:''}`;
+  }
+  set(`<div class=center-wrap><h1 style="margin-bottom:8px">DnR <small>ต้นแบบ v7 (Demo 1-1 ถึง 1-8)</small></h1>
+  <div class=subtabs>
+    <button class="${m==='local'?'on':''}" onclick="G.setupMode='local';netReset();vSetup()">เล่นเครื่องเดียว</button>
+    <button class="${m==='host'?'on':''}" onclick="G.setupMode='host';vSetup()">สร้างห้องออนไลน์ (Host)</button>
+    <button class="${m==='join'?'on':''}" onclick="G.setupMode='join';vSetup()">เข้าห้องออนไลน์ (Join)</button>
+  </div><div class=card>${body}</div></div>`);
+}
 
 async function mkRoom(){
-  G.key=$('#key').value.trim();FX.on=$('#fx').checked;G.model=$('#model').value.trim()||G.model;G.n=clamp(+$('#n').value||1,1,5);
-  G.players=[];G.warn='';G.i=0;G.node=0;G.prog=0;G.route='forest';G.campKits=1;G.day=1;G.min=600;G.clkOn=false;G.seenMoves={};G.mats={};G.quests=[];G.fame=0;G.aiEv=[];G.aiShown=0;G.seenNode={};G.buyer=0;G.tFrom=0;G.tTo=G.n>1?1:0;G.sheetTab='stat';
+  const kEl=$('#key'),fxEl=$('#fx'),mEl=$('#model'),nEl=$('#n');
+  if(kEl)G.key=kEl.value.trim();if(fxEl)FX.on=fxEl.checked;if(mEl)G.model=mEl.value.trim()||G.model;
+  if(nEl)G.n=clamp(+nEl.value||1,1,5);else if(isHost())G.n=clamp(NET.lobby.length||1,1,5);
+  G.players=[];G.warn='';G.i=0;G.node=0;G.prog=0;G.route='forest';G.stepsSinceFork=0;G.forkNow=false;G.campKits=1;G.day=1;G.min=600;G.clkOn=false;G.seenMoves={};G.mats={};G.quests=[];G.fame=0;G.aiEv=[];G.aiShown=0;G.seenNode={};G.buyer=0;G.tFrom=0;G.tTo=G.n>1?1:0;G.sheetTab='stat';
   let recent=[];try{recent=JSON.parse(localStorage.getItem('dnr_themes')||'[]')}catch(e){}
   const pk=a=>a[Math.floor(Math.random()*a.length)],S=SEEDS;
   const hook=pk(S.hook||['กิลด์นักผจญภัยติดประกาศว่าจ้างด่วน']);
   loading('AI กำลังวางโครงเรื่องและธีมของรอบนี้…');
-  const o=await ai(`คุณคือผู้เล่าเรื่อง (dungeon master) ของเกมแนว D&D แบบย่อ วางโครงเรื่องผจญภัย 8 บทที่ต่อเนื่องเป็นเรื่องเดียวกัน (เริ่มจากหมู่บ้านเริ่มต้นเสมอ) ตอบเป็น JSON เท่านั้น ข้อความทั้งหมดเป็นภาษาไทย
+  const o=await ai(`คุณคือผู้เล่าเรื่อง (dungeon master) ของเกมแนว D&D แบบย่อ วางโครงเรื่องผจญภัยแนวอนิเมะแฟนตาซี 8 บทที่ต่อเนื่องเป็นเรื่องเดียวกัน (ชื่อเมือง บอส ศัตรู และชื่อเฉพาะให้ออกแนวอนิเมะแฟนตาซีเท่ ๆ และเริ่มจากหมู่บ้านเริ่มต้นเสมอ) ตอบเป็น JSON เท่านั้น ข้อความทั้งหมดเป็นภาษาไทย
 แรงบันดาลใจรอบนี้ (ต้องใช้): สถานที่ "${pk(S.place)}" บรรยากาศ "${pk(S.tone)}" ปม "${pk(S.twist)}" จุดเริ่มต้น "${hook}"${recent.length?` · ห้ามซ้ำหรือคล้ายธีมเหล่านี้: ${recent.join(', ')}`:''}
 รูปแบบ: {"theme":"ชื่อเรื่องสั้น ๆ","premise":"ที่มาที่ไป 2-3 ประโยค อธิบายเหตุการณ์ที่เกิดขึ้น ใครเดือดร้อน และทำไมปาร์ตี้ถึงต้องออกเดินทาง","goal":"ประโยคปิดท้ายบทนำ 1-2 ประโยคที่บอกภารกิจของปาร์ตี้แบบเล่าเรื่องต่อเนื่อง ไม่ต้องขึ้นต้นด้วยคำว่าเป้าหมาย","intro":"ฉากเปิดเรื่อง 3-4 ประโยค เชื่อมจากที่มาเข้าสู่หมู่บ้านเริ่มต้น","chapters":["บท 1-1 หมู่บ้านเริ่มต้น","บท 1-2 ออกเดินทาง","บท 1-3 ร่องรอยอันตราย","บท 1-4 หมู่บ้านกลางทาง","บท 1-5 เขตลึก","บท 1-6 ใกล้ใจกลาง","บท 1-7 หมู่บ้านสุดท้าย","บท 1-8 สู่ถิ่นบอส"] (ครบ 8 ข้อความ),"enemies":{"forest":{"name":"","desc":""},"cave":{"name":"","desc":""},"river":{"name":"","desc":""},"mine":{"name":"","desc":""},"swamp":{"name":"","desc":""},"ruins":{"name":"","desc":""}},"boss":{"name":"","desc":""},"villages":["ชื่อหมู่บ้านเริ่มต้น","ชื่อหมู่บ้านกลางทาง","ชื่อหมู่บ้านสุดท้าย"]}`,okTheme);
   const src=o||FB;
@@ -254,7 +383,7 @@ function recalc(p,fill){
 const mkAb=(a,src)=>({...a,src,sc:{...(a.sc||{})},fx:{...(a.fx||{})},st:a.st||null,dk:null,dp:0,dtx:''});
 function mkPlayer(c){
   const ca=CLASSES[c.carch],ra=RACES[c.rarch];
-  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,carch:c.carch,isBot:!!c.isBot,lv:1,exp:0,sp:0,gold:15,pots:1,bag:[],block:0,st:{},cb:ca.bonus||{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
+  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,carch:c.carch,isBot:!!c.isBot,lv:1,exp:0,sp:0,gold:15,pots:1,revives:0,bag:[],block:0,st:{},cb:ca.bonus||{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
     abs:[c.ability,mkAb(ca.ab,'class'),mkAb(ra.ab,'race')],cds:[0,0,0]};
   Object.assign(p.eq,ca.gear);recalc(p,true);return p;
 }
@@ -275,6 +404,7 @@ function fillBots(){while(G.players.length<5)pushBot();G.n=G.players.length;G.tT
 function newChar(){const st={};STATS.forEach(s=>st[s]=d(20));G.cur={stats:st,ability:null};vCreate()}
 const totalGold=()=>G.players.reduce((s,p)=>s+(p.gold||0),0);
 const totalPots=()=>G.players.reduce((s,p)=>s+(p.pots||0),0);
+const totalRevives=()=>G.players.reduce((s,p)=>s+(p.revives||0),0);
 const totalMats=()=>Object.values(G.mats).reduce((s,v)=>s+(v||0),0);
 function addMat(id,n=1){if(!MATS[id]||!n)return;G.mats[id]=(G.mats[id]||0)+n;if(G.mats[id]<=0)delete G.mats[id]}
 function addPartyGold(amt){
@@ -453,15 +583,16 @@ function vet(a,main){
   if(rawC.cd>=1)cond.cd=clamp(Math.round(+rawC.cd),1,4);
   // คำนวณความยากของเงื่อนไขเทียบกับพลังรวม eff (ไม่มีข้อเสีย)
   const cScore=()=>(cond.dc?Math.max(1,(cond.dc-7)*.9):0)+(cond.doubleCoin?8:cond.coin?4:0)+(cond.hpBelow?(cond.hpBelow<=35?7:4):0)+(cond.minTurn?cond.minTurn*2:0)+(cond.needBuff?3:0)+(cond.cd?cond.cd*1.5:0);
-  const need=Math.max(0,eff-6);
+  const instakill=!!a.instakill||/สั่งตาย|ตายทันที|สังหารทันที|ดับชีพทันที/.test((a.name||'')+(a.desc||''));
+  const eff2=eff+(instakill?10:0),need=Math.max(0,eff2-9);
   if(cScore()<need){
-    if(eff>=16){cond.dc=Math.max(cond.dc||0,17);cond.minTurn=Math.max(cond.minTurn||0,3);cond.cd=Math.max(cond.cd||0,3);note='สกิลระดับสูงมาก ระบบกำหนดเงื่อนไขระดับยากพิเศษ'}
-    else if(eff>=12){cond.dc=Math.max(cond.dc||0,14);cond.cd=Math.max(cond.cd||0,2);note='สกิลพลังสูง ระบบปรับเงื่อนไขให้สมดุล'}
-    else if(eff>=8){if(!cond.coin&&!cond.dc)cond.dc=12;cond.cd=Math.max(cond.cd||0,1);note='ระบบเพิ่มเงื่อนไขการใช้งานตามความแรง'}
+    if(instakill||eff2>=21){cond.dc=Math.max(cond.dc||0,18);cond.minTurn=Math.max(cond.minTurn||0,3);cond.cd=Math.max(cond.cd||0,3);note='สกิลระดับโกงพิเศษ ระบบตั้งเงื่อนไขยากสูงสุด'}
+    else if(eff2>=16){cond.dc=Math.max(cond.dc||0,14);cond.cd=Math.max(cond.cd||0,2);note='สกิลพลังสูง ระบบตั้งเงื่อนไขตามความแกร่ง'}
+    else if(eff2>=11){if(!cond.coin&&!cond.dc)cond.dc=11;cond.cd=Math.max(cond.cd||0,1);note='ปรับเงื่อนไขการใช้งานให้เหมาะกับพลังสกิล'}
   }
   const cost=eff<=6?1:eff<=11?2:3;
   return{name:String(a.name).slice(0,40),desc:String(a.desc||'').slice(0,180),type,dt:dt0,crit:(type==='damage'||type==='drain'||type==='hybrid')&&(a.crit===true||a.crit==='true'),
-    power,cost,aoe,hits,lifesteal,pierce,cleanse,revive,staGain,prio,st,selfSt,sc,src:'custom',cond,fx:cond,note};
+    power,cost,aoe,hits,lifesteal,pierce,cleanse,revive,instakill,staGain,prio,st,selfSt,sc,src:'custom',cond,fx:cond,note};
 }
 async function nextChar(){
   G.players.push(G.cur.pl);G.i++;
@@ -491,7 +622,11 @@ ${who}
 
 /* ---------- ระบบเกมทั่วไป ---------- */
 const FX={on:true},lg=s=>G.log.push(s);
-const enemyOf=k=>(G.theme.enemies&&G.theme.enemies[k]&&G.theme.enemies[k].name)?G.theme.enemies[k]:(FB.enemies[k]||FB.enemies.forest);
+function enemyOf(k){
+  const tier=G.node>=4?'deep':'early',list=BIO_MOBS[k]&&BIO_MOBS[k][tier];
+  if(list&&list.length&&Math.random()<.7)return list[Math.floor(Math.random()*list.length)];
+  return(G.theme.enemies&&G.theme.enemies[k]&&G.theme.enemies[k].name)?G.theme.enemies[k]:(FB.enemies[k]||FB.enemies.forest);
+}
 const once=f=>async(...a)=>{if(G.busy)return;G.busy=true;try{await f(...a)}finally{G.busy=false}};
 const sumSt=(x,key)=>Object.keys(x.st).reduce((s,id)=>s+(x.st[id]>0&&STATUS[id][key]||0),0);
 const dmgTo=(src,tgt,dm)=>Math.max(1,dm+sumSt(src,'dmgDealt')+sumSt(tgt,'dmgTaken'));
@@ -519,12 +654,18 @@ function usePot(who){
   if(h<=0&&g<=0)return'ทุกคนยังแข็งแรงดี จึงยังไม่ใช้ยา';
   u.pots--;t.hp+=h;u.sta+=g;return`ดื่มยา: ${t.name} ฟื้น HP ${h} · ${u.name} ฟื้นสตามินา ${g}`;
 }
-function roll(label){return new Promise(res=>{
-  const r=d(20);if(!FX.on)return res(r);
-  const o=document.createElement('div');o.className='dice';o.innerHTML=`<div><p>${esc(label)}</p><div class=die>?</div></div>`;document.body.appendChild(o);
+const D6_PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]};
+const d6Svg=v=>`<svg viewBox="0 0 100 100">${(D6_PIPS[v]||D6_PIPS[1]).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#e9e4d3"/>`).join('')}</svg>`;
+const d20Svg=v=>`<svg viewBox="0 0 100 100"><polygon points="50,4 94,28 94,72 50,96 6,72 6,28" fill="#1c2536" stroke="#6fc2ae" stroke-width="3"/><polygon points="50,18 82,70 18,70" fill="none" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="50" y1="4" x2="50" y2="18" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="94" y1="28" x2="82" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="6" y1="28" x2="18" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="50" y1="96" x2="82" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="50" y1="96" x2="18" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/></svg><b>${v}</b>`;
+function roll(label,sides=20){return new Promise(res=>{
+  const s=sides===6?6:20,r=d(s);if(!FX.on)return res(r);
+  const draw=v=>s===6?d6Svg(v):d20Svg(v);
+  const o=document.createElement('div');o.className='dice';
+  o.innerHTML=`<div><p>${esc(label)} <small class=mu>(d${s})</small></p><div class="die d${s}">${draw(d(s))}</div></div>`;
+  document.body.appendChild(o);
   const el=o.querySelector('.die');let n=0,done=false,iv;
-  const fin=()=>{if(done)return;done=true;clearInterval(iv);el.textContent=r;el.className='die land'+(r===20?' crit':r===1?' fail':'');setTimeout(()=>{o.remove();res(r)},550)};
-  iv=setInterval(()=>{el.textContent=d(20);if(++n>=11)fin()},65);o.onclick=fin;
+  const fin=()=>{if(done)return;done=true;clearInterval(iv);el.innerHTML=draw(r);el.className=`die d${s} land`+(r===s?' crit':r===1?' fail':'');setTimeout(()=>{o.remove();res(r)},560)};
+  iv=setInterval(()=>{el.innerHTML=draw(d(s));if(++n>=11)fin()},65);o.onclick=fin;
 })}
 async function rumor(){
   const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ชาวบ้านคนหนึ่งกระซิบเบาะแสหรือข่าวลือสั้น ๆ 1-2 ประโยคที่เชื่อมโยงกับเรื่องราวและอันตรายข้างหน้า (บอสคือ "${G.theme.boss.name}") ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string');
@@ -537,10 +678,14 @@ function roadOpts(nd){
   if(nd.boss)return[['go:boss','เดินหน้าสู่ห้องบอส (+1 ระยะทาง)'],['explore','สำรวจบริเวณนี้']];
   const rs=nd.routes||['forest','cave','river'];
   const qBios=new Set(G.quests.filter(q=>!q.done&&q.type==='hunt').map(q=>q.bio));
-  return [...rs.map(k=>['go:'+k,`เดินต่อ → เส้นทาง${BIO[k].n}${qBios.has(k)?' ★(เควส)':''}`]),['explore','สำรวจบริเวณนี้']];
+  const hasOtherQ=rs.some(k=>k!==G.route&&qBios.has(k));
+  if(G.forkNow||hasOtherQ){
+    return [...rs.map(k=>['go:'+k,`ทางแยก → ไปทาง${BIO[k].n}${qBios.has(k)?' ★(เควส)':''}`]),['explore','สำรวจบริเวณนี้']];
+  }
+  return [['go:'+G.route,`เดินทางต่อ (${BIO[G.route].n})${qBios.has(G.route)?' ★(เควส)':''}`],['explore','สำรวจบริเวณนี้']];
 }
 function enterNode(msg,noVn){
-  const nd=NODES[G.node];G.farm=false;G.campAmbush=false;G.used={};G.log=[];G.story='';G.msg=msg||'';G.prog=0;
+  const nd=NODES[G.node];G.farm=false;G.campAmbush=false;G.used={};G.log=[];G.story='';G.msg=msg||'';G.prog=0;G.stepsSinceFork=0;G.forkNow=false;
   G.route=nd.boss?'boss':((nd.routes&&nd.routes[0])||'forest');
   if(nd.t==='village'){G.stock=genStock(nd.shop||1);vVillage()}
   else{const opts=roadOpts(nd);G.votes=G.players.map(()=>opts[0][0]);vNode()}
@@ -554,7 +699,7 @@ function vNode(){
   const beat=(G.theme.chapters&&G.theme.chapters[G.node])||'เส้นทางข้างหน้ายังอีกไกล';
   const where=nd.boss?'เส้นทางสู่ห้องบอส':BIO[G.route].n;
   set(`<div class=scr><div class=hdr><h1>บท 1-${G.node+1} · ${esc(where)} <small>ระยะทาง ${G.prog}/${nd.dist}</small></h1>
-    <div class=hdr-r>${clkBadge()}<button id=campBtn class=mini onclick=vCamp()${G.campKits<1?' disabled':''}>ตั้งแคมป์ (${G.campKits})</button>${questBtn('vNode')}${craftBtn('vNode')}${tradeBtn('vNode')}${sheetBtn('vNode')}</div></div>
+    <div class=hdr-r>${clkBadge()}<button class=mini onclick="openUseItem('vNode')">ใช้ไอเทม (${totalPots()+totalRevives()})</button><button id=campBtn class=mini onclick=vCamp()${G.campKits<1?' disabled':''}>ตั้งแคมป์ (${G.campKits})</button>${questBtn('vNode')}${craftBtn('vNode')}${tradeBtn('vNode')}${sheetBtn('vNode')}</div></div>
   ${bar()}${warn()}
   <div class=card><div class=bar style="margin:0 0 6px"><i style="width:${Math.min(100,G.prog/nd.dist*100)}%;background:var(--ac)"></i></div>
     <p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:6px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
@@ -574,18 +719,19 @@ const tally=once(async()=>{
   G.players.forEach((p,i)=>{if(p.isBot)G.votes[i]=win});
   G.log=[`โหวต: ${opts.filter(x=>c[x[0]]).map(x=>x[1]+' '+c[x[0]]).join(', ')}${tie?' (เสมอ สุ่มตัดสิน)':''}`];
   if(win.startsWith('go:')){
-    const dest=win.slice(3);G.route=dest;
+    const dest=win.slice(3),wasFork=G.forkNow;G.route=dest;
+    G.stepsSinceFork=wasFork?0:(G.stepsSinceFork||0)+1;
+    G.forkNow=G.stepsSinceFork>=2||(G.stepsSinceFork>=1&&Math.random()<.35);
     addTime(TUNE.travelMin);G.prog++;
     if(nd.boss&&G.prog>=nd.dist)return enterFight('boss');
-    // เช็ก Side Quest ปราบมอนตามเส้นทางที่ NPC บอก!
     const hq=G.quests.find(q=>!q.done&&q.type==='hunt'&&q.bio===dest);
     if(hq){
       G.activeQuestFight=hq.id;
       return enterFight(dest,nd.rate||1,false,false,{name:hq.target,desc:`เป้าหมายเควสรอง "${hq.title}"`,isQuest:true});
     }
     if(G.prog>=nd.dist){G.node++;return enterNode(`เดินทางครบระยะทางแล้ว เข้าสู่บท 1-${G.node+1}`)}
-    // Random Encounter (เพิ่มโอกาสเจอมอนขึ้นเล็กน้อย)
-    const rollE=Math.random(),monP=nt?.65:.46,npcP=nt?.12:.20,evP=nt?.16:.20;
+    // เพิ่มโอกาสเจอมอนระหว่างเดิน (กลางวัน 62% / กลางคืน 76%)
+    const rollE=Math.random(),monP=nt?.76:.62,npcP=nt?.09:.15,evP=nt?.11:.15;
     if(rollE<monP)return enterFight(nd.boss?'ruins':G.route);
     if(rollE<monP+npcP)return startNpc();
     if(rollE<monP+npcP+evP)return vEvent(shouldForceAiEv());
@@ -622,7 +768,9 @@ function pickEvent(forced){
   return src[Math.floor(Math.random()*src.length)];
 }
 function vEvent(forced){
-  const ev=pickEvent(forced);G.ev=ev;G.evv=G.players.map(()=>0);
+  const ev=pickEvent(forced);G.ev=ev;G.evv=G.players.map(()=>0);vEventRender();}
+function vEventRender(){
+  const ev=G.ev;
   set(`<div class=scr><div class=hdr><h1>เหตุการณ์ · ${BIO[G.route]?BIO[G.route].n:'ระหว่างทาง'}${ev.ai?' · เรื่องราวของตัวละคร':''}</h1>${clkBadge()}</div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p></div>
@@ -837,7 +985,7 @@ const doCamp=once(async()=>{
   if(G.campKits<1)return;
   G.campKits--;
   const gs=new Set(G.campGuards||[]),ambush=Math.random()<campAmbushProb();
-  G.players.forEach((p,i)=>{if(!gs.has(i)){p.hp=p.hp>0?p.max:Math.ceil(p.max/2);p.sta=p.staMax;p.st={};p.cds=p.abs.map(()=>0)}});
+  G.players.forEach((p,i)=>{if(!gs.has(i)&&p.hp>0){p.hp=p.max;p.sta=p.staMax;p.st={};p.cds=p.abs.map(()=>0)}});
   G.campGuards=[];
   if(ambush){
     if(gs.size===0)G.players.filter(p=>p.hp>0).forEach(p=>p.hp=Math.max(1,p.hp-2));
@@ -893,8 +1041,8 @@ function vVillage(){
   <button onclick="openCraft('vVillage')">คราฟของ & วัตถุดิบ (มี ${totalMats()} ชิ้น)</button>
   <button onclick="openSheet('vVillage',0,'gear')">ตัวละคร / จัดอุปกรณ์ & สกิล</button>
   <button onclick=vFarm()${G.node===0||(G.used.farm||0)>=TUNE.farmMax?' disabled':''}>${G.node===0?'ออกล่าฟาร์ม (เปิดหลังออกเดินทาง)':'ออกล่ามอนฟาร์ม EXP (เหลือ '+(TUNE.farmMax-(G.used.farm||0))+' ครั้ง)'}</button>
+  <button onclick=vChurch() style="background:#2d2642;color:#f3d8ff">โบสถ์ (ชุบเพื่อน / ซื้อขนนกฟีนิกซ์)${G.players.some(p=>p.hp<=0)?' ⚠':''}</button>
   <button onclick=vAsk()${u.ask?' disabled':''}>ถามข่าวจากชาวบ้าน</button>
-  <button onclick="openTrade('vVillage')">แลกของ / ส่งเงินในปาร์ตี้</button>
   <button onclick=vLeave() style="background:var(--warn);color:#1d1605">ออกเดินทางต่อ ▶</button></div></div></div>`);
 }
 function vShop(){
@@ -912,9 +1060,51 @@ function vShop(){
 function buyPot(){const b=G.players[G.buyer];if(b.gold<price(TUNE.potCost))return;b.gold-=price(TUNE.potCost);b.pots++;vShop()}
 function buyCamp(){const b=G.players[G.buyer];if(b.gold<price(TUNE.campCost))return;b.gold-=price(TUNE.campCost);G.campKits++;vShop()}
 function buyIt(id){const b=G.players[G.buyer],c=price((EQUIP[id]||BOOKS[id]).cost);if(b.gold<c)return;b.gold-=c;b.bag.push(id);G.stock=G.stock.filter(x=>x!==id);vShop()}
-function vRest(){addPartyGold(-price(TUNE.restCost));G.used.rest=1;G.players.forEach(p=>{p.hp=p.hp>0?p.max:Math.ceil(p.max/2);p.sta=p.staMax;p.st={};p.cds=p.abs.map(()=>0)});restToMorning();G.msg='พักโรงเตี๊ยมเต็มอิ่ม ตื่นมาตอน 10:00 พร้อมลุย!';vVillage()}
+function vRest(){addPartyGold(-price(TUNE.restCost));G.used.rest=1;G.players.forEach(p=>{if(p.hp>0){p.hp=p.max;p.sta=p.staMax;p.st={};p.cds=p.abs.map(()=>0)}});restToMorning();G.msg='พักโรงเตี๊ยมเต็มอิ่ม ตื่นมาตอน 10:00 (คนที่หมดสภาพต้องไปฟื้นฟูที่โบสถ์)';vVillage()}
 async function vAsk(){G.used.ask=1;loading('กำลังฟังข่าวลือ…');const r=await rumor();G.msg='ถามข่าวจากชาวบ้านแล้ว';vVillage();vnShow(r,null,'ชาวบ้าน')}
 function vLeave(){G.node++;enterNode()}
+
+/* ---------- โบสถ์ (ชุบชีวิตเพื่อนที่หมดสภาพ + ซื้อขนนกฟีนิกซ์ราคาสูง) ---------- */
+function vChurch(){
+  const b=G.players[G.buyer]||G.players[0],down=G.players.map((p,i)=>[p,i]).filter(([p])=>p.hp<=0);
+  const rc=price(TUNE.churchRevive),fc=price(TUNE.reviveCost);
+  set(`<div class=scr><div class=hdr><h1>โบสถ์ศักดิ์สิทธิ์</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vVillage()>กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
+  <div class=tabs>${G.players.map((q,j)=>`<button${j===G.buyer?' disabled':''} onclick="G.buyer=${j};vChurch()">ผู้จ่าย: ${esc(q.name)} (${q.gold}G)</button>`).join('')}</div>
+  <div class=g2>
+    <div class=card><h2>พิธีชุบชีวิต (${rc} ทอง/คน)</h2>
+      ${down.length?down.map(([p,i])=>`<div class=row><b>${esc(p.name)}</b><span class=mu style="flex:1">หมดสภาพ (0/${p.max} HP)</span><button style="margin:0" onclick="churchRevive(${i})"${totalGold()<rc?' disabled':''}>ชุบชีวิต (${rc}G)</button></div>`).join(''):'<p class=mu>สมาชิกทุกคนยังแข็งแรงดี ไม่มีใครหมดสภาพ</p>'}</div>
+    <div class=card><h2>ไอเทมชุบชีวิตพกพา</h2>
+      <div class=row><b>ขนนกฟีนิกซ์</b><span class=mu style="flex:1">ชุบเพื่อนที่หมดสภาพกลางทางหรือในฉากต่อสู้ (${esc(b.name)} มี ${b.revives||0} ชิ้น)</span><button style="margin:0" onclick=buyRevive()${b.gold<fc?' disabled':''}>${fc} ทอง</button></div></div>
+  </div></div>`);
+}
+function churchRevive(i){const rc=price(TUNE.churchRevive),p=G.players[i];if(!p||p.hp>0||totalGold()<rc)return;addPartyGold(-rc);p.hp=p.max;p.sta=p.staMax;p.st={};vChurch()}
+function buyRevive(){const b=G.players[G.buyer],fc=price(TUNE.reviveCost);if(b.gold<fc)return;b.gold-=fc;b.revives=(b.revives||0)+1;vChurch()}
+
+/* ---------- ใช้ไอเทมบริโภค (Consumable) ระหว่างเดินทาง ---------- */
+function openUseItem(r){G.uRet=r;G.uMsg='';vUseItem()}
+function useRoadPot(i,ti){
+  const u=G.players[i],t=G.players[ti];if(!u||u.pots<1||!t||t.hp<=0)return;
+  u.pots--;const h=Math.min(TUNE.potHeal,t.max-t.hp),g=Math.min(TUNE.potSta,t.staMax-t.sta);
+  t.hp+=h;t.sta+=g;G.uMsg=`${u.name} ใช้ยาให้ ${t.name} (HP +${h}, ST +${g})`;vUseItem();
+}
+function useRoadRevive(i,ti){
+  const u=G.players[i],t=G.players[ti];if(!u||(u.revives||0)<1||!t||t.hp>0)return;
+  u.revives--;t.hp=Math.ceil(t.max*.6);t.sta=Math.ceil(t.staMax*.5);t.st={};
+  G.uMsg=`${u.name} ใช้ขนนกฟีนิกซ์ชุบชีวิต ${t.name} สำเร็จ!`;vUseItem();
+}
+function vUseItem(){
+  const down=G.players.map((p,i)=>[p,i]).filter(([p])=>p.hp<=0);
+  const alive=G.players.map((p,i)=>[p,i]).filter(([p])=>p.hp>0);
+  set(`<div class=scr><div class=hdr><h1>ใช้ไอเทมระหว่างเดินทาง</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="RET[G.uRet]()">กลับ</button></div></div>${bar()}${warn()}
+  ${G.uMsg?`<div class=card style="color:var(--ac)">${esc(G.uMsg)}</div>`:''}
+  <div class=g2>
+    <div class=card><h2>ยาฟื้นฟู (HP +${TUNE.potHeal} · ST +${TUNE.potSta})</h2>
+      ${G.players.map((p,i)=>p.pots>0?`<div class=row><b>${esc(p.name)} (×${p.pots})</b><select id="pt_${i}">${alive.map(([t,ti])=>`<option value=${ti}>${esc(t.name)} (${t.hp}/${t.max} HP)</option>`).join('')}</select><button style="margin:0" onclick="useRoadPot(${i},+$('#pt_${i}').value)">ใช้</button></div>`:'').join('')||'<p class=mu>ไม่มียาฟื้นฟูในปาร์ตี้</p>'}</div>
+    <div class=card><h2>ขนนกฟีนิกซ์ (ชุบชีวิต)</h2>
+      ${down.length?(G.players.map((p,i)=>(p.revives||0)>0?`<div class=row><b>${esc(p.name)} (×${p.revives})</b><select id="rv_${i}">${down.map(([t,ti])=>`<option value=${ti}>${esc(t.name)} (หมดสภาพ)</option>`).join('')}</select><button style="margin:0" onclick="useRoadRevive(${i},+$('#rv_${i}').value)">ชุบ</button></div>`:'').join('')||'<p class=mu>ไม่มีขนนกฟีนิกซ์ (ซื้อได้ที่โบสถ์ในหมู่บ้าน)</p>'):'<p class=mu>ยังไม่มีเพื่อนที่หมดสภาพ</p>'}</div>
+  </div></div>`);
+}
+
 
 /* ---------- 8) ต่อสู้เทิร์นเบส (รองรับมอนหลายตัว + แสดงเป็นเลเวล Lv + บอทช่วยเล่นอัตโนมัติ) ---------- */
 async function enterFight(k,rate,farm,campAmbush,customFoe){
@@ -1060,7 +1250,7 @@ function intentIcon(e){
   const k=m.block?'guard':m.nodmg?(m.self?'rage':'curse'):'atk',col={atk:(m.dt||e.dt)==='magic'?'#a97bf0':'#e08a3c',guard:'#5aa8f0',rage:'#4fd18b',curse:'#f08a8a'}[k];
   return`<span class=ico style="color:${col}" title="${esc(m.lab)}${m.aoe?' (โจมตีหมู่)':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${INT_ICON[k]}</svg>${m.nodmg||m.block?'':`<b>${e.atk+(m.add||0)}${m.aoe?'×all':''}</b>`}</span>`;
 }
-function choiceLabel(i){const p=G.players[i],c=G.choice[i],j=abIdx(c),t=c==='atk'?'โจมตีธรรมดา':c==='grd'?'ป้องกัน':c==='chg'?'ชาร์จ':c==='pot'?'ดื่มยา':c==='flee'?'หลบหนี':j>=0&&p.abs[j]?'สกิล: '+p.abs[j].name:'';return t+(G.ui.picked[i]?'':' (ยังไม่ได้เลือก)')}
+function choiceLabel(i){const p=G.players[i],c=G.choice[i],j=abIdx(c),t=c==='atk'?'โจมตีธรรมดา':c==='grd'?'ป้องกัน':c==='chg'?'ชาร์จ':c==='pot'?'ดื่มยา':c==='rev'?'ขนนกฟีนิกซ์':c==='flee'?'หลบหนี':j>=0&&p.abs[j]?'สกิล: '+p.abs[j].name:'';return t+(G.ui.picked[i]?'':' (ยังไม่ได้เลือก)')}
 function abDesc(p,a){
   const tags=abTags(a),cond=a.src==='custom'?condTxt(a.cond||a.fx):fxTxt(a.fx);
   return`${a.prio?'<b style="color:var(--warn)">⚡ Priority Skill (ออกก่อน)</b><br>':''}${typeLbl(a)} ≈ ${amt(p,a)}${a.crit?' · คริได้':''}${a.st?` · ${STATUS[a.st].n}`:''}${tags?' · '+tags:''}<br>${esc(a.desc)}<br><span class=mu>ตัวคูณ ${scTxt(a.sc)} · เงื่อนไข: ${cond}</span>`;
@@ -1091,10 +1281,14 @@ function panelHtml(){
     ${rows.map((x,j)=>`<div class="it${U.pick===j?' on':''}${x[3]?' off':''}" onclick="pickRow(${j})"><span class="ic ${x[0]==='atk'?(dt==='magic'?'m':'p'):x[0]==='grd'?'s':'g'}"></span><b>${x[1]}</b><span>${x[2]}</span></div>`).join('')}
     <div class=desc>${r[4]}</div>${foot(r[3])}</div></div>`;
   }
+  const hasDown=G.players.some(x=>x.hp<=0);
+  const iRows=[['pot','ยาฟื้นฟู',p.pots,!p.pots,`ฟื้น HP ${TUNE.potHeal} ให้เพื่อนที่เจ็บที่สุด · ผู้ใช้ฟื้น ST ${TUNE.potSta}`],
+    ['rev','ขนนกฟีนิกซ์',p.revives||0,!(p.revives&&hasDown),'ชุบเพื่อนที่หมดสภาพกลับมาสู้ด้วย HP 60%']];
+  const ir=iRows[U.pick]||iRows[0];
   return`<div class=ovl><div class=pnl><h3>ไอเทม · ${esc(p.name)}</h3>
   <div class=sec><span>ไอเทมส่วนตัว</span><span>จำนวน</span></div>
-  <div class="it on${p.pots?'':' off'}"><span class="ic h"></span><b>ยาฟื้นฟู</b><span>×${p.pots}</span></div>
-  <div class=desc>[เป้าหมาย: เพื่อนที่เจ็บที่สุด]<br>ฟื้น HP ${TUNE.potHeal} · ผู้ใช้ฟื้นสตามินา ${TUNE.potSta}</div>${foot(!p.pots)}</div></div>`;
+  ${iRows.map((x,j)=>`<div class="it${U.pick===j?' on':''}${x[3]?' off':''}" onclick="pickRow(${j})"><span class="ic h"></span><b>${x[1]}</b><span>×${x[2]}</span></div>`).join('')}
+  <div class=desc>${ir[4]}</div>${foot(ir[3])}</div></div>`;
 }
 function popHtml(){
   const U=G.ui,P=G.players,fl=P.filter((p,i)=>p.hp>0&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length,on=G.choice[U.sel]==='flee';
@@ -1172,7 +1366,7 @@ function doAct(k){
   vCombat();
 }
 function pickRow(j){G.ui.pick=j;vCombat()}
-function confirmPanel(){const U=G.ui;U.panel==='skill'?setPick('a'+U.pick):U.panel==='item'?setPick('pot'):setPick(['atk','grd','chg'][U.pick])}
+function confirmPanel(){const U=G.ui;U.panel==='skill'?setPick('a'+U.pick):U.panel==='item'?setPick(U.pick===1?'rev':'pot'):setPick(['atk','grd','chg'][U.pick])}
 function closePanel(){G.ui.panel=null;vCombat()}
 function showFoe(idx){G.ui.foeIdx=idx;G.ui.pop='foe';G.ui.panel=null;vCombat()}
 function openFlee(){if(G.enemies.some(e=>e.boss))return;G.ui.pop='flee';G.ui.panel=null;vCombat()}
@@ -1214,7 +1408,8 @@ async function useAbility(p,a,j){
       const tgts=a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean);
       for(const e of tgts){
         let dealt=0,cr=false;
-        if(a.pierce){
+        if(a.instakill){const dm=e.boss?Math.max(1,Math.round(e.max*.4)):e.hp;e.hp=Math.max(0,e.hp-dm);dealt=dm;notes.push(e.boss?'สร้างความเสียหายสั่งตาย 40%':'สั่งตายทันที!')}
+        else if(a.pierce){
           const D=der(p);let dm=Math.max(1,dmgTo(p,e,A));cr=!!a.crit&&Math.random()*100<D.crit;if(cr)dm=Math.round(dm*D.critDmg/100);
           e.hp=Math.max(0,e.hp-dm);dealt=dm;
         }else{const r=hitFoe(p,e,A,a.dt||'phys',!!a.crit);dealt=r.dealt;cr=r.cr}
@@ -1275,12 +1470,13 @@ async function turn(){
       if(c==='grd'){p.block+=3;p.sta=Math.min(p.staMax,p.sta+TUNE.guardSta);msg=`⚡ ${p.name} ตั้งการ์ด → โล่ +3 · ฟื้น ST +${TUNE.guardSta}`;lg(msg)}
       else if(c==='chg'){p.sta=Math.min(p.staMax,p.sta+TUNE.chargeSta);msg=`⚡ ${p.name} ชาร์จพลัง → ฟื้น ST +${TUNE.chargeSta}`;lg(msg)}
       else if(c==='pot'){msg=`${p.name} ${usePot(p)}`;lg(msg)}
+      else if(c==='rev'){const dn=P.find(x=>x.hp<=0);if(dn&&(p.revives||0)>0){p.revives--;dn.hp=Math.ceil(dn.max*.6);dn.sta=Math.ceil(dn.staMax*.5);dn.st={};msg=`${p.name} ใช้ขนนกฟีนิกซ์ชุบชีวิต ${dn.name}!`}else msg=`${p.name} ใช้ขนนกฟีนิกซ์ไม่ได้`;lg(msg)}
       else if(a){msg=await useAbility(p,a,j)}
       else{
         const e=aliveTgt();p.sta-=TUNE.staAtk;let hit=true;
         if(e.dodge){const r=await roll(`${p.name} โจมตี · ${e.name} หลบหลีก (ต้อง ≥ ${e.dodge})`),v=r+mod(sv(p,'DEX'))+sumSt(p,'hitMod');hit=v>=e.dodge;
           if(!hit){msg=`${p.name} โจมตี แต่ ${e.name} หลบได้!`;lg(msg)}}
-        if(hit){const W=EQUIP[p.eq.weapon]||{},dt=W.dt||'phys',D=der(p),raw=d(6)+bonus(p,'atk'),r=hitFoe(p,e,dt==='magic'?Math.round(raw*(1+D.magAmp/100)):raw+D.physBase,dt,true);msg=`${p.name} โจมตี${dt==='magic'?'เวทย์':''} ${e.name} → เสีย ${r.dealt}${r.cr?' (คริติคอล!)':''}${e.hp===0?' ล้มลง!':''}`;lg(msg+rsTxt(r))}
+        if(hit){const W=EQUIP[p.eq.weapon]||{},dt=W.dt||'phys',D=der(p),d6v=p.isBot?d(6):await roll(`${p.name} ทอยดาเมจ`,6),raw=d6v+bonus(p,'atk'),r=hitFoe(p,e,dt==='magic'?Math.round(raw*(1+D.magAmp/100)):raw+D.physBase,dt,true);msg=`${p.name} โจมตี${dt==='magic'?'เวทย์':''} ${e.name} → เสีย ${r.dealt}${r.cr?' (คริติคอล!)':''}${e.hp===0?' ล้มลง!':''}`;lg(msg+rsTxt(r))}
       }
       G.actMsg=msg;vCombat();await waitStep(900);
     }else{
