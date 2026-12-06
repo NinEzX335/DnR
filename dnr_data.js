@@ -1,14 +1,11 @@
-/* ===== DnR ชีทข้อมูลเกม v5 =====
-   เพิ่ม/แก้รายการในนี้ได้เลย ไม่ต้องแตะโค้ดเกม (วางไฟล์นี้ไว้โฟลเดอร์เดียวกับ index.html)
-   - TUNE        ค่าสมดุลเกม, เวลา, แคมป์, สเกลความยากตามจำนวนผู้เล่น
-   - MATS        วัตถุดิบสำหรับคราฟ (12 ชนิด)   - RECIPES สูตรคราฟของ (12 สูตร)
-   - EQUIP       อุปกรณ์แยกตามช่อง (~10 ชิ้นต่อช่อง · อาวุธมี wt จำกัดตามคลาส)
-   - BOOKS       คัมภีร์สกิล (12 เล่ม)
-   - BIO         พื้นที่ 6 แบบ (ป่า ถ้ำ แม่น้ำ เหมือง หนองน้ำ ซากปรักหัก)
-   - EVENTS      เหตุการณ์สอดคล้องตามสถานที่ (18 เหตุการณ์)
-   - SIDE_QUESTS ต้นแบบเควสรอง (hunt ปราบมอนตามเส้นทาง / puzzle ปริศนาคำใบ้)
-   - CLASSES     คลาสพื้นฐาน 10 คลาส (สุ่ม 7 ต่อรอบ · wt อาวุธที่ใช้ได้ · bonus · grow)
-   - RACES       เผ่าคงที่ 6 เผ่า */
+/* ===== DnR ชีทข้อมูลเกม v6 =====
+   - TUNE          ค่าสมดุลเกม, เวลา, แคมป์, สเกลความยากตามจำนวนผู้เล่น
+   - STATUS        สถานะบัฟ/ดีบัฟ (slow ลด SPD -5, focus เพิ่ม SPD +5)
+   - CONDITIONS    เงื่อนไขสำหรับ UNIQUE Skill (ไม่มีข้อเสีย มีแต่เงื่อนไข ยิ่งแกร่งยิ่งใช้ยาก)
+   - RANDOM_UNIQUE คลัง Unique Skill ตัวอย่างสำหรับตอนสุ่มออฟไลน์
+   - MOVES         ท่าและสกิลของศัตรู (prio:1 = ออกก่อน, skill:1 = ต้องเคยโดนหรือ INT ถึง)
+   - BIO           พื้นที่ 6 แบบ (เพิ่ม spd ของมอนแต่ละพื้นที่)
+   - CLASSES/RACES เพิ่ม prio:1 ให้สกิลสายบัฟ/โล่/สร้างสถานะ */
 window.DNR_DATA={
 TUNE:{potHeal:7,potSta:5,potCost:8,restCost:5,campCost:12,fleeDC:12,hitDC:8,staAtk:1,staAbl:2,guardSta:2,chargeSta:5,eHit:6,
   classPick:7, intSense:16,
@@ -19,7 +16,7 @@ TUNE:{potHeal:7,potSta:5,potCost:8,restCost:5,campCost:12,fleeDC:12,hitDC:8,staA
   partyAtk:n=>[0,.78,.92,1.0,1.08,1.15][n]||1,
   maxLv:99, maxSkills:5, bookDrop:.14, matDrop:.75, expNeed:lv=>Math.round(15+lv*lv*2+lv*8), evDcStep:1.3, farmMax:3, scUnit:.012,
   MON:{hp:r=>14+r*6.2,atk:r=>3+r*.85,exp:r=>12+r*9,gold:r=>1+(r-1)*.3,bossHp:1.65,bossAtk:1.2},
-  boss:{dodge:7,edt:'phys',res:{phys:10,magic:10},
+  boss:{dodge:7,spd:26,edt:'phys',res:{phys:10,magic:10},
     trait:{id:'boss_aura',n:'อำนาจผู้ครองดินแดน',desc:'เริ่มต่อสู้พร้อมโล่ 6 และมีสกิลกวาดล้างทั้งปาร์ตี้',startBlock:6},
     mv:['atk','heavy','rend','burn','curse','rage','sweep','drain','guard']}},
 
@@ -28,41 +25,49 @@ STATUS:{
  burn:{n:'ไหม้',k:'debuff',dot:3,dur:2,cost:3},
  weak:{n:'อ่อนแรง',k:'debuff',dmgDealt:-2,dur:3,cost:2},
  vulnerable:{n:'เปราะบาง',k:'debuff',dmgTaken:2,dur:3,cost:2},
- slow:{n:'ช้าลง',k:'debuff',hitMod:-4,dur:3,cost:2},
+ slow:{n:'ช้าลง',k:'debuff',hitMod:-4,spdMod:-6,dur:3,cost:2},
  stun:{n:'มึนงง',k:'debuff',skip:1,dur:1,cost:4},
  strong:{n:'ฮึกเหิม',k:'buff',dmgDealt:2,dur:3,cost:2},
  regen:{n:'ฟื้นฟู',k:'buff',regen:2,dur:3,cost:2},
- focus:{n:'จดจ่อ',k:'buff',hitMod:4,dur:3,cost:1},
+ focus:{n:'จดจ่อ',k:'buff',hitMod:4,spdMod:5,dur:3,cost:1},
  fortify:{n:'แกร่ง',k:'buff',dmgTaken:-2,dur:3,cost:2}
 },
 
-DRAWBACKS:{
- hp:{n:'เลือดไหล',f:dp=>({hp:Math.ceil(dp/2)})},
- sta:{n:'อ่อนล้า',f:dp=>({sta:Math.ceil(dp/2)})},
- cd:{n:'ต้องพักฟื้น',f:dp=>({cd:1+Math.floor(dp/3)})},
- backfire:{n:'พลังตีกลับ',f:dp=>({fail:Math.min(.6,dp*.08)})},
- weak:{n:'หมดแรง',f:dp=>({self:{weak:1+Math.floor(dp/4)}})},
- vuln:{n:'เปราะบาง',f:dp=>({self:{vulnerable:1+Math.floor(dp/3)}})},
- stun:{n:'มึนงง',min:5,fb:'weak',f:dp=>({self:{stun:1}})},
- coin:{n:'ทอยหัวก้อย',cond:1,val:5,f:()=>({coin:1})},
- dice:{n:'ทอยเต๋า d20',cond:1,val:4,f:()=>({dc:12})}
+/* เงื่อนไขสำหรับ UNIQUE Skill เท่านั้น (ไม่มีข้อเสีย ยิ่งแกร่งยิ่งใช้ยาก) */
+CONDITIONS:{
+ dc:{n:'ทอยเต๋า d20'},
+ coin:{n:'ทอยหัวก้อย'},
+ doubleCoin:{n:'ทอยหัวก้อย 2 ครั้งติด'},
+ hpBelow:{n:'เลือดต่ำกว่าเกณฑ์'},
+ minTurn:{n:'ต้องรอถึงเทิร์นที่กำหนด'},
+ needBuff:{n:'ต้องมีบัฟติดตัวอยู่'},
+ cd:{n:'คูลดาวน์'}
 },
+
+/* คลัง UNIQUE Skill สุ่ม (โหมดออฟไลน์เมื่อผู้เล่นเว้นว่าง — มีแต่เงื่อนไข ไม่มีข้อเสีย) */
+RANDOM_UNIQUE:[
+ {name:'คลื่นดาบผ่ามิติ',desc:'ฟันคลื่นพลังกวาดศัตรูทุกตัวพร้อมกันอย่างรุนแรง',type:'damage',dt:'phys',aoe:true,power:9,crit:true,cost:2,sc:{STR:.03,DEX:.02},cond:{dc:14,cd:2}},
+ {name:'คำอวยพรแห่งรุ่งอรุณ',desc:'ฟื้นฟู HP และล้างดีบัฟให้ทั้งปาร์ตี้พร้อมออกก่อนใคร',type:'heal',aoe:true,cleanse:true,prio:true,power:7,cost:2,sc:{WIS:.035},cond:{minTurn:2,cd:2}},
+ {name:'คมเขี้ยวสูบวิญญาณ',desc:'โจมตีทะลุเกราะและดูดเลือดกลับมาฟื้นฟูตัวเอง 60%',type:'damage',dt:'magic',pierce:true,lifesteal:.6,power:8,cost:2,sc:{INT:.035},cond:{coin:true,cd:1}},
+ {name:'พายุหมัดต่อเนื่อง',desc:'กระหน่ำโจมตีเป้าหมาย 3 ครั้งติดกันอย่างรวดเร็ว',type:'damage',dt:'phys',hits:3,power:4,crit:true,cost:2,sc:{DEX:.03,STR:.02},cond:{dc:13,cd:1}},
+ {name:'ปราการแสงนิรันดร์',desc:'กางโล่ให้เพื่อนทุกคนและมอบสถานะแกร่งก่อนศัตรูลงมือ',type:'shield',aoe:true,prio:true,power:6,st:'fortify',cost:2,sc:{CON:.03,WIS:.02},cond:{cd:2}},
+ {name:'เสียงเรียกแห่งชีวิต',desc:'ปลุกเพื่อนที่ล้มลงกลับมาสู้พร้อมฟื้นฟู HP อย่างมาก',type:'revive',power:10,cost:3,sc:{WIS:.04},cond:{minTurn:2,cd:3}}
+],
 
 MOVES:{
  atk:{lab:'โจมตี',w:38},
  heavy:{lab:'โจมตีหนัก',w:18,add:3,skill:1},
- guard:{lab:'ตั้งป้องกัน',w:12,block:5},
+ guard:{lab:'ตั้งป้องกัน',w:12,block:5,prio:1},
  bite:{lab:'กัดพิษ',w:22,skill:1,st:{poison:3}},
  rend:{lab:'ฉีกกระชาก',w:20,add:1,skill:1,st:{vulnerable:2}},
  burn:{lab:'พ่นไฟ',w:20,add:2,dt:'magic',skill:1,st:{burn:2}},
- curse:{lab:'สาปให้อ่อนแรง',w:18,nodmg:1,skill:1,st:{weak:3}},
- rage:{lab:'คำรามฮึกเหิม',w:15,nodmg:1,skill:1,self:{strong:3}},
+ curse:{lab:'สาปให้อ่อนแรง',w:18,nodmg:1,skill:1,prio:1,st:{weak:3}},
+ rage:{lab:'คำรามฮึกเหิม',w:15,nodmg:1,skill:1,prio:1,self:{strong:3}},
  sweep:{lab:'กวาดล้าง',w:16,add:1,aoe:1,skill:1},
  drain:{lab:'ดูดพลังชีวิต',w:16,dt:'magic',drain:.5,skill:1},
  shock:{lab:'คลื่นกระแทก',w:14,add:1,dt:'magic',skill:1,st:{stun:1}}
 },
 
-/* วัตถุดิบสำหรับคราฟ (12 ชนิด) */
 MATS:{
  herb:{n:'สมุนไพรป่า',desc:'ใบไม้และรากสมุนไพรใช้ปรุงยา'},
  wood:{n:'ไม้เนื้อแข็ง',desc:'ไม้คุณภาพดีสำหรับทำคันธนู หอก และด้ามอาวุธ'},
@@ -78,7 +83,6 @@ MATS:{
  essence:{n:'แก่นพลัง',desc:'พลังงานเข้มข้นจากซากโบราณและมอนระดับสูง'}
 },
 
-/* สูตรคราฟของ (12 สูตร) out: {pot:1} | {camp:1} | {item:'equip_or_book_id'} */
 RECIPES:[
  {id:'rc_pot',n:'ยาฟื้นฟู ×2',desc:'ปรุงยาฟื้นฟู HP/ST 2 ขวด',need:{herb:2,oil:1},out:{pot:2}},
  {id:'rc_camp',n:'อุปกรณ์ตั้งแคมป์ ×1',desc:'เย็บเต็นท์และชุดก่อไฟสำหรับตั้งแคมป์',need:{wood:2,cloth:2,oil:1},out:{camp:1}},
@@ -94,19 +98,18 @@ RECIPES:[
  {id:'rc_luckyring',n:'แหวนอัญมณีนำโชค',desc:'เครื่องประดับเพิ่มโชคและพลัง (CHA+2, DEX+1)',need:{gem:2,iron:1},out:{item:'luckyring'}}
 ],
 
-/* 6 พื้นที่ (เพิ่ม แม่น้ำ river) + วัตถุดิบที่ดรอปในพื้นที่นั้น (mats) */
 BIO:{
- forest:{dodge:6,edt:'phys',res:{phys:0,magic:10},n:'ป่า',hint:'ศัตรูคล่องตัว มีพิษ ดรอปสมุนไพร/ไม้',hp:.95,ab:0,g:[6,11],pot:.3,mats:['herb','wood','hide','fang'],
+ forest:{dodge:6,spd:24,edt:'phys',res:{phys:0,magic:10},n:'ป่า',hint:'ศัตรูคล่องตัว มีพิษ ดรอปสมุนไพร/ไม้',hp:.95,ab:0,g:[6,11],pot:.3,mats:['herb','wood','hide','fang'],
   trait:{id:'shadow_hide',n:'พรางตัวในเงาไม้',desc:'หลบหลีกเก่ง และมักเปิดฉากด้วยพิษ'},mv:['atk','heavy','bite','guard']},
- cave:{dodge:8,edt:'phys',res:{phys:10,magic:0},n:'ถ้ำ',hint:'ศัตรูอึด มีคลื่นกระแทก ดรอปแร่/กระดูก',hp:1.12,ab:0,g:[10,16],pot:.2,mats:['iron','bone','crystal','fang'],
+ cave:{dodge:8,spd:26,edt:'phys',res:{phys:10,magic:0},n:'ถ้ำ',hint:'ศัตรูอึด มีคลื่นกระแทก ดรอปแร่/กระดูก',hp:1.12,ab:0,g:[10,16],pot:.2,mats:['iron','bone','crystal','fang'],
   trait:{id:'echo_call',n:'คลื่นเสียงสะท้อน',desc:'มีโอกาสใช้คลื่นกระแทกทำให้มึนงง',startBlock:2},mv:['atk','heavy','curse','shock','guard']},
- river:{dodge:5,edt:'magic',res:{phys:10,magic:10},n:'แม่น้ำ',hint:'ศัตรูว่องไว ใช้คลื่นน้ำเวทย์ ดรอปสมุนไพร/อัญมณี',hp:1.0,ab:0,g:[8,14],pot:.35,mats:['herb','gem','crystal','cloth'],
+ river:{dodge:5,spd:25,edt:'magic',res:{phys:10,magic:10},n:'แม่น้ำ',hint:'ศัตรูว่องไว ใช้คลื่นน้ำเวทย์ ดรอปสมุนไพร/อัญมณี',hp:1.0,ab:0,g:[8,14],pot:.35,mats:['herb','gem','crystal','cloth'],
   trait:{id:'water_veil',n:'ม่านน้ำไหล',desc:'เริ่มต่อสู้พร้อมโล่ 2 และโจมตีเป็นเวทย์',startBlock:2},mv:['atk','shock','drain','guard']},
- mine:{dodge:0,edt:'phys',res:{phys:30,magic:-10},n:'เหมือง',hint:'ศัตรูเกราะหนา ต้านกายภาพ ดรอปแร่เหล็ก/น้ำมัน',hp:1.05,ab:0,g:[13,21],pot:.15,mats:['iron','oil','gem','crystal'],
+ mine:{dodge:0,spd:17,edt:'phys',res:{phys:30,magic:-10},n:'เหมือง',hint:'ศัตรูเกราะหนา ต้านกายภาพ ดรอปแร่เหล็ก/น้ำมัน',hp:1.05,ab:0,g:[13,21],pot:.15,mats:['iron','oil','gem','crystal'],
   trait:{id:'stone_shell',n:'เกราะศิลา',desc:'เริ่มต่อสู้พร้อมโล่ 4 และต้านกายภาพ 30%',startBlock:4},mv:['atk','heavy','rage','sweep','guard']},
- swamp:{dodge:0,edt:'phys',res:{phys:0,magic:0},n:'หนองน้ำ',hint:'ศัตรูอึด โต้กลับเป็นพิษ ดรอปถุงพิษ/สมุนไพร',hp:1.12,ab:0,g:[7,13],pot:.45,mats:['venom','herb','hide','oil'],
+ swamp:{dodge:0,spd:19,edt:'phys',res:{phys:0,magic:0},n:'หนองน้ำ',hint:'ศัตรูอึด โต้กลับเป็นพิษ ดรอปถุงพิษ/สมุนไพร',hp:1.12,ab:0,g:[7,13],pot:.45,mats:['venom','herb','hide','oil'],
   trait:{id:'toxic_skin',n:'ผิวอาบพิษ',desc:'เมื่อโดนโจมตีกายภาพ มีโอกาส 25% ทำให้ผู้โจมตีติดพิษ',thornsPoison:.25},mv:['atk','bite','curse','drain','guard']},
- ruins:{dodge:7,edt:'magic',res:{phys:30,magic:-20},n:'ซากปรักหัก',hint:'ศัตรูใช้เวทย์แรงและดูดพลัง ดรอปแก่นพลัง/กระดูก',hp:1.05,ab:1,g:[12,18],pot:.25,mats:['essence','bone','crystal','cloth'],
+ ruins:{dodge:7,spd:23,edt:'magic',res:{phys:30,magic:-20},n:'ซากปรักหัก',hint:'ศัตรูใช้เวทย์แรงและดูดพลัง ดรอปแก่นพลัง/กระดูก',hp:1.05,ab:1,g:[12,18],pot:.25,mats:['essence','bone','crystal','cloth'],
   trait:{id:'cursed_ward',n:'อาคมต้องสาป',desc:'โจมตีเป็นเวทย์ และเริ่มต่อสู้พร้อมโล่ 3',startBlock:3},mv:['atk','rend','burn','drain','curse']}
 },
 
@@ -121,7 +124,6 @@ NODES:[
  {t:'road',rate:8,dist:2,boss:true}
 ],
 
-/* เหตุการณ์หลากหลาย 18 แบบ สอดคล้องกับสถานที่ (bio: array ของพื้นที่ที่เจอได้) */
 EVENTS:[
  {bio:['forest'],title:'ต้นไม้กลวงเรืองแสง',text:'โพรงต้นไม้เก่ากลางป่ามีแสงสีเขียวอ่อนลอดออกมาพร้อมกลิ่นสมุนไพรฉุน',opts:[
   {label:'ล้วงเก็บสมุนไพรด้านใน',check:{stat:'DEX',dc:17},ok:{mat:'herb',matN:2,hp:2},okTxt:'ได้สมุนไพรหายากโดยไม่โดนหนามเกี่ยว',fail:{hp:-3,st:{poison:2}},failTxt:'เถาวัลย์หนามพิษดีดรัดข้อมือ!'},
@@ -173,7 +175,6 @@ EVENTS:[
   {label:'นั่งพักหายใจสั้น ๆ',ok:{hp:2,sta:2},okTxt:'ได้พักขาครู่หนึ่งก่อนออกเดินทางต่อ'}]}
 ],
 
-/* NPC ระหว่างทาง (ให้ได้แค่เงินเล็กน้อยหรือวัตถุดิบ · บางคนมีปัญหาให้รับ Side Quest) */
 NPCS:[
  {name:'พ่อค้าพเนจร',role:'พ่อค้าลากเกวียน',greet:'เฮ้ นักเดินทาง! แถวนี้ชักจะอันตรายขึ้นทุกวัน พวกเจ้ากำลังจะไปไหนกัน?'},
  {name:'พรานเฒ่า',role:'นักล่าเจ้าถิ่น',greet:'ชู่ว... เบาเสียงหน่อย แถวนี้มีรอยเท้าแปลก ๆ เพิ่งผ่านไปเมื่อเช้ามืด'},
@@ -182,7 +183,6 @@ NPCS:[
  {name:'นักเก็บสมุนไพร',role:'ชาวบ้านหาของป่า',greet:'ตกใจหมดเลย นึกว่ามอนสเตอร์เสียอีก พวกท่านจะผ่านไปทางไหนกันเหรอ?'}
 ],
 
-/* ต้นแบบ Side Quest (hunt = ปราบมอนในพื้นที่เป้าหมาย / puzzle = ปริศนาคำใบ้จาก NPC และบทบรรยาย) */
 SIDE_QUESTS:[
  {type:'hunt',title:'ล่าอสูรจ่าฝูงในป่า',bio:'forest',target:'หมาป่าจ่าฝูงตาเพลิง',desc:'อสูรจ่าฝูงคอยดักปล้นชาวบ้านในเขตป่า ลองมุ่งหน้าเข้าเส้นทาง "ป่า" เพื่อกำจัดมัน',
   hint:'ข้าเห็นมันซุ่มอยู่ลึกเข้าไปในทาง "ป่า" ถ้าพวกเจ้าเลือกเดินเข้าป่าต้องเจอมันแน่',reward:{gold:18,mat:'fang',matN:2,fame:15}},
@@ -213,13 +213,9 @@ SEEDS:{
 },
 
 SLOTS:[['weapon','อาวุธ'],['head','หมวก'],['body','ชุด/เกราะ/ผ้าคลุม'],['legs','กางเกง'],['feet','รองเท้า'],['acc1','ประดับ 1'],['acc2','ประดับ 2']],
-
-/* ชื่อประเภทอาวุธ (จำกัดให้แต่ละคลาสใส่ได้เฉพาะอาวุธสายตัวเอง) */
 WTN:{sword:'ดาบ',spear:'หอก',knuckles:'สนับมือ',bow:'ธนู',dagger:'กริช',staff:'ไม้เท้าเวท',mace:'กระบอง/คทา',lute:'เครื่องดนตรี'},
 
-/* อุปกรณ์หลากหลาย (~10+ ชิ้นต่อหมวดหมู่) · อาวุธทุกชิ้นมี wt ระบุสายคลาส */
 EQUIP:{
- /* --- อาวุธเริ่มต้น (tier 0) --- */
  sword:{n:'ดาบสั้น',s:'weapon',wt:'sword',tier:0,atk:1,dt:'phys'},
  spear:{n:'หอกฝึกหัด',s:'weapon',wt:'spear',tier:0,atk:1,dt:'phys'},
  knuckles:{n:'สนับมือหนัง',s:'weapon',wt:'knuckles',tier:0,atk:1,dt:'phys'},
@@ -228,7 +224,6 @@ EQUIP:{
  staff:{n:'ไม้เท้าเวท',s:'weapon',wt:'staff',tier:0,atk:1,dt:'magic'},
  mace:{n:'กระบองศักดิ์สิทธิ์',s:'weapon',wt:'mace',tier:0,atk:1,dt:'phys'},
  lute:{n:'พิณไม้',s:'weapon',wt:'lute',tier:0,atk:1,dt:'magic'},
- /* --- อาวุธขาย/คราฟ (tier 1-2 & craft tier 0) --- */
  longsword:{n:'ดาบยาว',s:'weapon',wt:'sword',tier:1,cost:28,atk:3,dt:'phys'},
  greatsword:{n:'ดาบใหญ่เหล็กกล้า',s:'weapon',wt:'sword',tier:2,cost:46,atk:5,STR:1,dt:'phys'},
  fangsword:{n:'ดาบเขี้ยวอสูร',s:'weapon',wt:'sword',tier:0,atk:4,STR:1,dt:'phys'},
@@ -253,7 +248,6 @@ EQUIP:{
  oaklute:{n:'พิณไม้โอ๊ค',s:'weapon',wt:'lute',tier:1,cost:26,atk:3,CHA:1,dt:'magic'},
  grandharp:{n:'พิณทองคำ',s:'weapon',wt:'lute',tier:2,cost:46,atk:5,CHA:2,dt:'magic'},
  silverlute:{n:'พิณเงิน',s:'weapon',wt:'lute',tier:0,atk:4,CHA:1,dt:'magic'},
- /* --- หมวก (10 ชิ้น) --- */
  cap:{n:'หมวกหนัง',s:'head',tier:1,cost:12,def:1},
  hood:{n:'ฮู้ดนักเวท',s:'head',tier:1,cost:14,INT:1,sta:1,mdef:1},
  bandana:{n:'ผ้าคาดหน้าผาก',s:'head',tier:1,cost:12,DEX:1,sta:1},
@@ -264,7 +258,6 @@ EQUIP:{
  circlet:{n:'รัดเกล้าอาคม',s:'head',tier:2,cost:28,INT:2,mdef:2},
  crownlet:{n:'รัดเกล้าศักดิ์สิทธิ์',s:'head',tier:2,cost:28,WIS:2,hp:2},
  shadowmask:{n:'หน้ากากเงา',s:'head',tier:2,cost:26,DEX:2,def:1},
- /* --- ชุด/เกราะ/ผ้าคลุม (12 ชิ้น) --- */
  leather:{n:'เกราะหนัง',s:'body',tier:0,def:1},
  robe:{n:'ผ้าคลุมเวท',s:'body',tier:0,sta:2,mdef:1},
  tunic:{n:'เสื้อนักเดินทาง',s:'body',tier:1,cost:18,hp:2,sta:2},
@@ -277,7 +270,6 @@ EQUIP:{
  mystic:{n:'เสื้อคลุมมนตรา',s:'body',tier:2,cost:48,mdef:4,INT:2},
  rangervest:{n:'เสื้อเกราะพราน',s:'body',tier:2,cost:44,def:3,DEX:2},
  paladinmail:{n:'เกราะแสงศักดิ์สิทธิ์',s:'body',tier:2,cost:50,def:4,mdef:2,WIS:1},
- /* --- กางเกง (10 ชิ้น) --- */
  trousers:{n:'กางเกงหนัง',s:'legs',tier:1,cost:12,def:1},
  clothpants:{n:'กางเกงผ้าเวท',s:'legs',tier:1,cost:13,mdef:1,sta:1},
  swiftpants:{n:'กางเกงว่องไว',s:'legs',tier:1,cost:16,DEX:1,sta:1},
@@ -288,7 +280,6 @@ EQUIP:{
  shadowgreaves:{n:'สนับแข้งเงา',s:'legs',tier:2,cost:26,def:1,DEX:2},
  holycuisses:{n:'เกราะขาแสง',s:'legs',tier:2,cost:28,def:2,WIS:1,mdef:1},
  brawlerwraps:{n:'ผ้าพันขานักสู้',s:'legs',tier:2,cost:24,STR:1,CON:1,sta:2},
- /* --- รองเท้า (10 ชิ้น) --- */
  boots:{n:'รองเท้าเดินทาง',s:'feet',tier:0,sta:1},
  sandals:{n:'รองเท้าสานเบา',s:'feet',tier:1,cost:12,sta:2},
  swiftboots:{n:'รองเท้าว่องไว',s:'feet',tier:1,cost:20,DEX:1,sta:1},
@@ -299,7 +290,6 @@ EQUIP:{
  windboots:{n:'รองเท้าสายลม',s:'feet',tier:2,cost:28,DEX:2,sta:2},
  arcaneboots:{n:'บูทอาคม',s:'feet',tier:2,cost:28,INT:1,mdef:2},
  nobleboots:{n:'บูทขุนนาง',s:'feet',tier:2,cost:26,CHA:2,sta:1},
- /* --- เครื่องประดับ (11 ชิ้น) --- */
  charm:{n:'เครื่องรางสุขภาพ',s:'acc',tier:1,cost:16,hp:3},
  ring:{n:'แหวนพลัง',s:'acc',tier:1,cost:20,STR:1},
  wardring:{n:'แหวนต้านเวทย์',s:'acc',tier:1,cost:20,mdef:2},
@@ -313,23 +303,22 @@ EQUIP:{
  luckyring:{n:'แหวนอัญมณีนำโชค',s:'acc',tier:0,CHA:2,DEX:1}
 },
 
-/* คัมภีร์สกิล (12 เล่ม · มี cost สตามินาเหมาะสมกับแต่ละสกิล) */
+/* คัมภีร์สกิล (prio:1 = Priority Skill ออกก่อนสกิลทั่วไป) */
 BOOKS:{
  bk_cleave:{n:'คัมภีร์ฟาดวงกว้าง',tier:1,cost:34,ab:{name:'ฟาดวงกว้าง',desc:'ฟาดอาวุธแรงและมีโอกาสคริ',type:'damage',dt:'phys',power:6,cost:2,sc:{STR:.03},crit:1,fx:{cd:1}}},
  bk_pierce:{n:'คัมภีร์ศรทะลวง',tier:1,cost:34,ab:{name:'ศรทะลวง',desc:'ยิงเข้าจุดสำคัญ',type:'damage',dt:'phys',power:6,cost:2,sc:{DEX:.035},crit:1,fx:{cd:1}}},
  bk_venom:{n:'คัมภีร์พิษงู',tier:1,cost:28,ab:{name:'ใบมีดอาบพิษ',desc:'ฟันแล้วทำให้ศัตรูติดพิษ',type:'damage',dt:'phys',power:3,cost:1,sc:{DEX:.02},st:'poison',fx:{cd:1}}},
  bk_frost:{n:'คัมภีร์ลมหนาว',tier:1,cost:32,ab:{name:'ลมหนาวเยือก',desc:'เวทเยือกแข็งทำให้ศัตรูช้าลง',type:'damage',dt:'magic',power:5,cost:2,sc:{INT:.03},st:'slow',fx:{cd:1}}},
  bk_heal:{n:'คัมภีร์น้ำพุบำบัด',tier:1,cost:30,ab:{name:'น้ำพุบำบัด',desc:'ฟื้น HP ให้คนที่เจ็บที่สุด',type:'heal',power:5,cost:2,sc:{WIS:.03},fx:{cd:1}}},
- bk_focus:{n:'คัมภีร์สมาธินิ่ง',tier:1,cost:26,ab:{name:'รวมสมาธิ',desc:'ตั้งจิตนิ่ง ได้โล่และจดจ่อ',type:'shield',power:3,cost:1,sc:{WIS:.02},st:'focus',fx:{cd:1}}},
+ bk_focus:{n:'คัมภีร์สมาธินิ่ง',tier:1,cost:26,ab:{name:'รวมสมาธิ',desc:'ตั้งจิตนิ่ง ได้โล่และจดจ่อ',type:'shield',prio:1,power:3,cost:1,sc:{WIS:.02},st:'focus',fx:{cd:1}}},
  bk_bash:{n:'คัมภีร์กระแทกโล่',tier:1,cost:30,ab:{name:'กระแทกโล่',desc:'กระแทกศัตรูให้อ่อนแรง',type:'damage',dt:'phys',power:4,cost:1,sc:{CON:.03},st:'weak',fx:{cd:1}}},
  bk_spark:{n:'คัมภีร์ประกายไฟ',tier:1,cost:28,ab:{name:'ประกายเวท',desc:'ยิงลูกเวทเร็ว ใช้สตามินาน้อย',type:'damage',dt:'magic',power:4,cost:1,sc:{INT:.025},fx:{}}},
  bk_bolt:{n:'คัมภีร์สายฟ้า',tier:2,cost:50,ab:{name:'สายฟ้าฟาด',desc:'ฟ้าผ่าจนศัตรูมึนงง',type:'damage',dt:'magic',power:6,cost:3,sc:{INT:.035},st:'stun',fx:{cd:2}}},
- bk_ward:{n:'คัมภีร์โล่แสง',tier:2,cost:46,ab:{name:'โล่แสง',desc:'โล่ศักดิ์สิทธิ์และเกราะแกร่ง',type:'shield',power:6,cost:2,sc:{WIS:.03},st:'fortify',fx:{cd:2}}},
+ bk_ward:{n:'คัมภีร์โล่แสง',tier:2,cost:46,ab:{name:'โล่แสง',desc:'โล่ศักดิ์สิทธิ์และเกราะแกร่ง',type:'shield',prio:1,power:6,cost:2,sc:{WIS:.03},st:'fortify',fx:{cd:2}}},
  bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'เปลวไฟรุนแรง แต่ต้องลุ้นหัวก้อย',type:'damage',dt:'magic',power:10,cost:3,sc:{INT:.04},st:'burn',fx:{coin:1}}},
  bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',dt:'phys',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}}
 },
 
-/* คลาสพื้นฐาน 10 คลาส (wt = ประเภทอาวุธที่ใส่ได้เฉพาะคลาสตัวเอง) */
 CLASSES:{
  fighter:{name:'นักสู้ฝึกหัด',desc:'สายประชิด เน้นพลังโจมตีกายภาพล้วน',main:'STR',wt:'sword',
   bonus:{atk:1,STR:1},grow:{STR:2},
@@ -338,7 +327,7 @@ CLASSES:{
  guard:{name:'ทหารยาม',desc:'สายแนวหน้า เกราะหนา อึดทน และตั้งโล่เก่ง',main:'CON',wt:'spear',
   bonus:{def:2,hp:2},grow:{CON:1,STR:1},
   icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'spear',body:'leather',feet:'boots'},
-  ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่และสถานะแกร่ง',type:'shield',power:5,cost:1,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
+  ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่และสถานะแกร่ง',type:'shield',prio:1,power:5,cost:1,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
  brawler:{name:'นักมวยข้างถนน',desc:'สายหมัดมวย อึด สตามินาเยอะ และชกตัดกำลัง',main:'STR',wt:'knuckles',
   bonus:{hp:2,sta:2},grow:{STR:1,CON:1},
   icon:'<path d="M6 12V8a2 2 0 0 1 4 0v2m0-2a2 2 0 0 1 4 0v2m0-1a2 2 0 0 1 4 0v5a6 6 0 0 1-12 0z"/>',gear:{weapon:'knuckles',body:'leather',feet:'boots'},
@@ -354,7 +343,7 @@ CLASSES:{
  scout:{name:'คนนำทาง',desc:'สายสำรวจ ว่องไว ต้านสถานะดี และชี้จุดอ่อนเก่ง',main:'DEX',wt:'bow',
   bonus:{DEX:1,WIS:1},grow:{DEX:1,WIS:1},
   icon:'<circle cx="12" cy="12" r="8"/><path d="M12 8l3 4-3 4-3-4z"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},
-  ab:{name:'ยิงเปิดจุดอ่อน',desc:'เล็งจุดเปราะบางให้เพื่อนตีแรงขึ้น',type:'damage',dt:'phys',crit:1,power:4,cost:1,sc:{DEX:.025,WIS:.015},st:'vulnerable',fx:{cd:1}}},
+  ab:{name:'ยิงเปิดจุดอ่อน',desc:'เล็งจุดเปราะบางให้เพื่อนตีแรงขึ้น',type:'damage',dt:'phys',prio:1,crit:1,power:4,cost:1,sc:{DEX:.025,WIS:.015},st:'vulnerable',fx:{cd:1}}},
  apprentice:{name:'ศิษย์เวท',desc:'สายเวทมนตร์ ร่ายคาถาธาตุแรงและต้านเวทย์สูง',main:'INT',wt:'staff',
   bonus:{INT:2},grow:{INT:2},
   icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},
@@ -370,41 +359,42 @@ CLASSES:{
  bard:{name:'นักดนตรีพเนจร',desc:'สายสนับสนุน โชคสูง ซื้อของถูก และปลุกใจเก่ง',main:'CHA',wt:'lute',
   bonus:{CHA:2,sta:1},grow:{CHA:1,WIS:1},
   icon:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',gear:{weapon:'lute',body:'robe',feet:'boots'},
-  ab:{name:'เพลงปลุกใจ',desc:'บรรเลงเพลงให้ได้โล่และติดสถานะฮึกเหิม',type:'shield',power:4,cost:1,sc:{CHA:.025,WIS:.015},st:'strong',fx:{cd:1}}}
+  ab:{name:'เพลงปลุกใจ',desc:'บรรเลงเพลงให้ได้โล่และติดสถานะฮึกเหิม',type:'shield',prio:1,power:4,cost:1,sc:{CHA:.025,WIS:.015},st:'strong',fx:{cd:1}}}
 },
 
 RACES:{
  human:{name:'มนุษย์',desc:'ปรับตัวเก่ง สมดุลและอึดในการเดินทางไกล',bonus:{sta:2},ab:{name:'สู้ไม่ถอย',desc:'รวบรวมกำลังใจ ฟื้น HP',type:'heal',power:3,cost:1,sc:{CON:.02},fx:{cd:2}}},
- dwarf:{name:'คนแคระ',desc:'ร่างกายแข็งแกร่ง ทนทานต่อการโจมตี',bonus:{hp:3,def:1},ab:{name:'ยืนหยัด',desc:'ตั้งหลักมั่น ได้โล่',type:'shield',power:4,cost:1,sc:{CON:.03},fx:{cd:1}}},
- elf:{name:'เอลฟ์',desc:'ว่องไว ปราดเปรียว และแม่นยำ',bonus:{sta:1,DEX:1},ab:{name:'ก้าวพริ้ว',desc:'ก้าวเบา ๆ จนจดจ่อและได้โล่เล็กน้อย',type:'shield',power:2,cost:1,sc:{DEX:.02},st:'focus',fx:{cd:1}}},
- gnome:{name:'โนม',desc:'ฉลาดหลักแหลม ถนัดเวทมนตร์และช่างสังเกต',bonus:{INT:1,WIS:1,mdef:1},ab:{name:'ตาเห็นจุดอ่อน',desc:'จับจุดอ่อนศัตรูให้เปราะบาง',type:'damage',dt:'magic',power:2,cost:1,sc:{INT:.03},st:'vulnerable',fx:{cd:1}}},
- beastkin:{name:'เผ่าครึ่งสัตว์',desc:'พละกำลังสูงและมีสัญชาตญาณนักล่า',bonus:{hp:2,STR:1},ab:{name:'คำรามป่า',desc:'คำรามจนศัตรูอ่อนแรง',type:'damage',dt:'phys',power:4,cost:1,sc:{STR:.03},st:'weak',fx:{cd:1}}},
- halfling:{name:'ฮาล์ฟลิง',desc:'ตัวเล็ก คล่องตัว และโชคดีเป็นพิเศษ',bonus:{DEX:1,CHA:1},ab:{name:'ไหวตัวทัน',desc:'หลบจังหวะฉับไว ได้โล่และจดจ่อ',type:'shield',power:2,cost:1,sc:{CHA:.02,DEX:.02},st:'focus',fx:{cd:1}}}
+ dwarf:{name:'คนแคระ',desc:'ร่างกายแข็งแกร่ง ทนทานต่อการโจมตี',bonus:{hp:3,def:1},ab:{name:'ยืนหยัด',desc:'ตั้งหลักมั่น ได้โล่',type:'shield',prio:1,power:4,cost:1,sc:{CON:.03},fx:{cd:1}}},
+ elf:{name:'เอลฟ์',desc:'ว่องไว ปราดเปรียว และแม่นยำ',bonus:{sta:1,DEX:1},ab:{name:'ก้าวพริ้ว',desc:'ก้าวเบา ๆ จนจดจ่อและได้โล่เล็กน้อย',type:'shield',prio:1,power:2,cost:1,sc:{DEX:.02},st:'focus',fx:{cd:1}}},
+ gnome:{name:'โนม',desc:'ฉลาดหลักแหลม ถนัดเวทมนตร์และช่างสังเกต',bonus:{INT:1,WIS:1,mdef:1},ab:{name:'ตาเห็นจุดอ่อน',desc:'จับจุดอ่อนศัตรูให้เปราะบาง',type:'damage',dt:'magic',prio:1,power:2,cost:1,sc:{INT:.03},st:'vulnerable',fx:{cd:1}}},
+ beastkin:{name:'เผ่าครึ่งสัตว์',desc:'พละกำลังสูงและมีสัญชาตญาณนักล่า',bonus:{hp:2,STR:1},ab:{name:'คำรามป่า',desc:'คำรามจนศัตรูอ่อนแรง',type:'damage',dt:'phys',prio:1,power:4,cost:1,sc:{STR:.03},st:'weak',fx:{cd:1}}},
+ halfling:{name:'ฮาล์ฟลิง',desc:'ตัวเล็ก คล่องตัว และโชคดีเป็นพิเศษ',bonus:{DEX:1,CHA:1},ab:{name:'ไหวตัวทัน',desc:'หลบจังหวะฉับไว ได้โล่และจดจ่อ',type:'shield',prio:1,power:2,cost:1,sc:{CHA:.02,DEX:.02},st:'focus',fx:{cd:1}}}
 },
 
 BOT_NAMES:['เรน','ไค','ลูน่า','ธอร์น','มิรา','โซระ','ฟินน์','เอลล่า'],
 
+/* พาสซีฟมีผลในอีเว้นท์/สถานที่ที่เกี่ยวข้องทั้งดี (goodBio +3) และเสีย (badBio -3) */
 PASSIVE:{base:2,
  keys:{hp:{n:'HP',c:.5,max:4},sta:{n:'สตามินา',c:.5,max:3},def:{n:'ป้องกันกายภาพ',c:1,max:2},mdef:{n:'ป้องกันเวทย์',c:1,max:2},atk:{n:'โจมตีธรรมดา',c:1,max:2},
   STR:{n:'STR',c:1,max:3},DEX:{n:'DEX',c:1,max:3},CON:{n:'CON',c:1,max:3},INT:{n:'INT',c:1,max:3},WIS:{n:'WIS',c:1,max:3},CHA:{n:'CHA',c:1,max:3}},
  fallback:[
-  {name:'ใจเด็ดแต่ร่างกายบอบบาง',desc:'ความมุ่งมั่นสูงแต่ร่างกายไม่แข็งแรงนัก',pb:{WIS:2,hp:-2}},
-  {name:'ชำนาญทางแต่ขี้เซา',desc:'เดินทางเก่งแต่ล้าง่าย',pb:{DEX:2,sta:-1}},
-  {name:'ความทรงจำเลือนราง',desc:'ร่างกายจดจำได้ดีกว่าสมอง',pb:{STR:1,INT:-1}},
-  {name:'ผู้รอดชีวิตจอมดื้อ',desc:'อึดทนผิดมนุษย์ แต่พูดไม่เข้าหู',pb:{hp:3,CHA:-1}}]},
+  {name:'พรานแห่งพงไพร',desc:'ชำนาญป่าและแม่น้ำ แต่ไม่คุ้นกับที่อับทึบใต้ดิน',pb:{DEX:2,hp:-2},goodBio:['forest','river'],badBio:['cave','mine']},
+  {name:'ลูกหลานคนงานเหมือง',desc:'คุ้นเคยกับถ้ำและเหมืองมืด แต่ว่ายน้ำไม่เป็น',pb:{STR:2,DEX:-1},goodBio:['cave','mine'],badBio:['river','swamp']},
+  {name:'นักวิชาการซากโบราณ',desc:'อ่านอักขระและกลไกโบราณคล่อง แต่แพ้ป่าดิบชื้น',pb:{INT:2,CON:-1},goodBio:['ruins','night'],badBio:['swamp','forest']},
+  {name:'นักเดินเรือพเนจร',desc:'คล่องแคล่วริมสายน้ำและยามค่ำคืน แต่กลัวที่แคบ',pb:{WIS:2,def:-1},goodBio:['river','night'],badBio:['cave','mine']}]},
 
 RANDOM_INTRO:[
- 'เติบโตมาในหมู่บ้านเล็ก ๆ ริมทาง ออกเดินทางเพราะอยากพิสูจน์ตัวเอง',
- 'เคยเป็นลูกจ้างในกองคาราวานที่ถูกปล้น รอดมาได้เพียงลำพัง',
- 'ได้รับจดหมายปริศนาให้ไปยังดินแดนแห่งนี้ โดยไม่รู้ว่าใครส่งมา',
- 'หนีจากอดีตบางอย่างที่ไม่อยากพูดถึง และหวังจะเริ่มต้นใหม่'],
+ 'เติบโตมาในหมู่บ้านกลางป่าลึก ชำนาญการแกะรอยริมแม่น้ำแต่ไม่เคยลงถ้ำมืดมาก่อน',
+ 'เคยเป็นช่างขุดแร่ในเหมืองเก่า รอดจากอุโมงค์ถล่มมาได้แต่หวาดกลัวสายน้ำเชี่ยว',
+ 'ศึกษาซากปรักหักพังโบราณมาตั้งแต่เด็ก ชอบออกสำรวจตอนกลางคืนแต่ไม่ถูกกับหนองน้ำชื้นแฉะ',
+ 'เคยเป็นลูกเรือล่องแม่น้ำส่งสินค้า อ่านทางน้ำและดวงดาวยามค่ำคืนแม่นยำ แต่ไม่ถนัดพื้นที่แคบ'],
 
-/* ปรับบาลานซ์สเตตัสให้สมดุลขึ้นตั้งแต่เลเวล 1 */
 DER:{hpBase:10,hpPerLv:3,hpPerCon:.8,staBase:9,staPerCon:.25,staPerLv:.4,
+ spdBase:10,spdPerDex:1.5,
  physBase:.3,pdef:.3,mdef:.3,defCap:55,
  crit:.6,critLuck:.8,critCap:70,critDmg:150,critDmgDex:1.2,
  luck:.5,skill:.6,heal:1,res:1.2,resCap:60,disc:.8,discCap:30,goldLuck:1.2},
 
-STAT_HINT:{STR:'ดาเมจต้นกายภาพ +0.3/แต้ม · ป้องกันกายภาพ +0.3%/แต้ม',DEX:'คริเรท +0.6%/แต้ม · คริเดม +1.2%/แต้ม · ออกสกิลก่อน',CON:'HP +0.8/แต้ม · สตามินา +0.25/แต้ม',
+STAT_HINT:{STR:'ดาเมจต้นกายภาพ +0.3/แต้ม · ป้องกันกายภาพ +0.3%/แต้ม',DEX:'SPD +1.5/แต้ม · คริเรท +0.6%/แต้ม · คริเดม +1.2%/แต้ม',CON:'HP +0.8/แต้ม · สตามินา +0.25/แต้ม',
  INT:'ดาเมจสกิลเวทย์ +0.6%/แต้ม · ป้องกันเวทย์ +0.3%/แต้ม',WIS:'ฟื้นฟู/โล่ +1%/แต้ม · ต้านสถานะ 1.2%/แต้ม',CHA:'ส่วนลดร้านค้า 0.8%/แต้ม · โชค +0.5/แต้ม (1 โชค = คริ +0.8%)'}
 };
