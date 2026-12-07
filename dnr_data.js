@@ -7,14 +7,24 @@ TUNE:{potHeal:7,potSta:5,potMp:10,potCost:8,restCost:5,campCost:12,churchRevive:
   classPick:7, intSense:16, weakSense:15,
   travelMin:45, exploreMin:30, nightStart:18, nightEnd:6,
   nightHp:1.15, nightAtk:1.2, nightDc:2, campAmbushDay:.20, campAmbushNight:.45, guardDrop:.15,
-  multiHit:n=>n<=2?1:n<=4?2:3,
-  partyHp:n=>[0,.62,.92,1.22,1.52,1.82][n]||1,
-  partyAtk:n=>[0,.78,.92,1.0,1.08,1.15][n]||1,
+  multiHit:n=>n<=2?1:n<=3?2:n<=4?3:4,
+  partyHp:n=>[0,.52,1.20,1.78,2.52,3.30][n]||1,
+  partyAtk:n=>[0,.73,1.02,1.14,1.28,1.42][n]||1,
   maxLv:99, maxSkills:5, maxRelics:3, bookDrop:.14, matDrop:.75, expNeed:lv=>Math.round(15+lv*lv*2+lv*8), evDcStep:1.3, farmMax:3, scUnit:.012,
-  MON:{hp:r=>14+r*6.2,atk:r=>3+r*.85,exp:r=>12+r*9,gold:r=>1+(r-1)*.3,bossHp:1.65,bossAtk:1.2},
-  boss:{dodge:7,spd:26,tough:6,weak:['light','fire','wind'],edt:'phys',res:{phys:10,magic:10},
-    trait:{id:'boss_aura',n:'อาณาเขตจักรพรรดิ',desc:'เริ่มต่อสู้พร้อมโล่ 6 และมีสกิลกวาดล้างทั้งปาร์ตี้',startBlock:6},
+  MON:{hp:r=>15+r*7.1,atk:r=>3.4+r*1.02,exp:r=>12+r*9,gold:r=>1+(r-1)*.3,bossHp:2.15,bossAtk:1.28},
+  boss:{dodge:8,spd:30,tough:8,weak:['light','fire','wind'],edt:'phys',res:{phys:15,magic:15},
+    trait:{id:'boss_aura',n:'อาณาเขตจักรพรรดิ',desc:'เริ่มต่อสู้พร้อมโล่ 8 และมีเมคานิกเฉพาะตัวสุดโหดประจำบอส',startBlock:8},
     mv:['atk','heavy','rend','burn','curse','rage','sweep','drain','guard']}},
+
+/* เมคานิกเฉพาะตัวของบอส (6 รูปแบบไม่ซ้ำ — AI สามารถตั้งชื่อและปรับคำอธิบายให้เข้ากับบอสแต่ละรอบ) */
+BOSS_MECHS:[
+  {id:'phase_enrage',ic:'🔥',n:'ปลุกพลังเฟส 2',desc:'เมื่อ HP ต่ำกว่า 50% จะล้างดีบัฟทั้งหมด กางโล่ +12 และเพิ่ม ATK +30% / SPD +6 ตลอดการต่อสู้'},
+  {id:'elem_shift',ic:'🌀',n:'เกราะสลับธาตุ',desc:'ทุก 2 เทิร์นจะสลับจุดอ่อนธาตุใหม่ 2 ธาตุ พร้อมลดดาเมจจากธาตุที่ไม่ใช่จุดอ่อน 35%'},
+  {id:'charge_nuke',ic:'☄️',n:'ชาร์จมหาเวทล้างกระดาน',desc:'ทุก 3 เทิร์นจะประกาศชาร์จท่าไม้ตาย! หากไม่ทำ Break ให้ทันก่อนเทิร์นถัดไป จะยิงท่าหมู่สุดแรงใส่ทั้งปาร์ตี้'},
+  {id:'summon_adds',ic:'👥',n:'อัญเชิญองครักษ์',desc:'เมื่อ HP ต่ำกว่า 75% หรือทุก 4 เทิร์น จะอัญเชิญลูกน้องลงสนาม และระหว่างที่มีลูกน้อง บอสจะรับดาเมจลดลง 35%'},
+  {id:'curse_drain',ic:'🩸',n:'คำสาปสูบวิญญาณ',desc:'ทุกจบเทิร์น บอสจะดูดเลือด +4 HP ต่อทุกสถานะดีบัฟที่ติดอยู่บนตัวปาร์ตี้ และสุ่มสาปผู้เล่น 1 คน'},
+  {id:'counter_stance',ic:'🪞',n:'ท่วงท่าสวนกลับ',desc:'ทุก 3 เทิร์นจะกางม่านสะท้อน 1 เทิร์น ใครโจมตีกายภาพใส่จะโดนสวนกลับทันที (ต้องใช้เวทย์ บัฟ หรือ Break แทน)'}
+],
 
 /* 6 ธาตุพื้นฐาน */
 ELEM:{
