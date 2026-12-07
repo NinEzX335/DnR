@@ -598,37 +598,72 @@ function chatBoxHtml(){
 const AI_DEFAULT_MODEL='gemini-4-hydrogen';
 const AI_FALLBACKS=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const AI_MODELS=[AI_DEFAULT_MODEL,...AI_FALLBACKS];
+const AI_COOLDOWN={},AI_DEAD={};
+let AI_LAST_KEY='';
 async function ai(prompt,check){
   if(!G.key){G.warn='โหมดออฟไลน์: ไม่มี API key จึงใช้ข้อความสำเร็จรูป';return null}
+  if(G.key!==AI_LAST_KEY){AI_LAST_KEY=G.key;Object.keys(AI_COOLDOWN).forEach(k=>delete AI_COOLDOWN[k])}
   const models=[...new Set([G.model,...AI_FALLBACKS])];
   G.warn='';
+  const tryModel=async mdl=>{
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent`,{method:'POST',
+        headers:{'Content-Type':'application/json','x-goog-api-key':G.key},
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1}})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){
+        const msg=(j.error&&j.error.message)||String(r.status);
+        if(r.status===401||r.status===403||/api key not valid|invalid api key/i.test(msg)){
+          G.err=`[${mdl}] ${msg}`;
+          return{authFail:true};
+        }
+        if(r.status===404||/not found|no longer available|deprecated|not supported/i.test(msg)){
+          AI_DEAD[mdl]=true;G.err=`[${mdl}] ${msg}`;
+          return{ok:false};
+        }
+        if(r.status===429||/quota|rate.?limit|resource.?exhausted/i.test(msg)){
+          AI_COOLDOWN[mdl]=Date.now()+45000;G.err=`[${mdl}] ${msg}`;
+          return{ok:false};
+        }
+        if(r.status===503||/high demand|overloaded|unavailable/i.test(msg)){
+          AI_COOLDOWN[mdl]=Date.now()+15000;G.err=`[${mdl}] ${msg}`;
+          return{ok:false};
+        }
+        G.err=`[${mdl}] ${msg}`;
+        return{ok:false};
+      }
+      const t=j.candidates[0].content.parts.map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();
+      const o=JSON.parse(t);
+      if(check(o)){delete AI_COOLDOWN[mdl];return{ok:true,data:o}}
+      G.err=`[${mdl}] JSON ไม่ตรง schema`;
+      return{ok:false};
+    }catch(e){
+      G.err=e instanceof TypeError?'เชื่อมต่อ Google ไม่ได้ (เครือข่ายหรือส่วนเสริมของเบราว์เซอร์บล็อก)':`[${mdl}] ${e.message}`;
+      return{ok:false};
+    }
+  };
+  // Pass 1: ลองเฉพาะโมเดลที่ยังไม่พังถาวรและพ้น cooldown แล้ว
+  const now=Date.now();
   for(let mi=0;mi<models.length;mi++){
     const mdl=models[mi];
-    for(let i=0;i<2;i++){
-      try{
-        const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent`,{method:'POST',
-          headers:{'Content-Type':'application/json','x-goog-api-key':G.key},
-          body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1}})});
-        const j=await r.json();
-        if(!r.ok){
-          const msg=(j.error&&j.error.message)||String(r.status);
-          if(r.status===404||/not found|no longer available|deprecated|not supported/i.test(msg)){
-            G.err=`[${mdl}] ${msg}`;
-            break;
-          }
-          if(r.status===503||r.status===429||/high demand|overloaded|quota/i.test(msg)){
-            G.err=`[${mdl}] ${msg}`;
-            if(i===0)await new Promise(res=>setTimeout(res,700));
-            continue;
-          }
-          throw new Error(msg);
-        }
-        const t=j.candidates[0].content.parts.map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();
-        const o=JSON.parse(t); if(check(o)) return o; G.err='JSON ไม่ตรง schema';
-      }catch(e){G.err=e instanceof TypeError?'เชื่อมต่อ Google ไม่ได้ (เครือข่ายหรือส่วนเสริมของเบราว์เซอร์บล็อก)':e.message}
+    if(AI_DEAD[mdl]||now<(AI_COOLDOWN[mdl]||0))continue;
+    const res=await tryModel(mdl);
+    if(res.authFail){G.warn='API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน: '+G.err;return null}
+    if(res.ok)return res.data;
+  }
+  // Pass 2 (Re-sweep): ถ้ารอบแรกไม่ผ่านเลย (หรือติด cooldown ทุกตัว) รอ 1500ms แล้วไล่เช็กทุกตัวที่ยังไม่ตายใหม่อีก 1 รอบ
+  const live=models.filter(m=>!AI_DEAD[m]);
+  if(live.length){
+    await new Promise(res=>setTimeout(res,1500));
+    for(let mi=0;mi<live.length;mi++){
+      const mdl=live[mi];
+      if(AI_DEAD[mdl])continue;
+      const res=await tryModel(mdl);
+      if(res.authFail){G.warn='API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน: '+G.err;return null}
+      if(res.ok)return res.data;
     }
   }
-  G.warn='AI ตอบไม่สำเร็จ ใช้ข้อความสำเร็จรูปแทน: '+G.err; return null;
+  G.warn='AI ตอบไม่สำเร็จ ใช้ข้อความสำเร็จรูปแทน: '+(G.err||'ทุกโมเดลไม่พร้อมใช้งาน'); return null;
 }
 
 /* ---------- 1) ห้อง + ธีม + โครงเรื่อง ---------- */
