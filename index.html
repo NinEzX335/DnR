@@ -190,13 +190,13 @@ input[type=checkbox]{width:auto;margin-right:8px}
 <script>
 const $=s=>document.querySelector(s),app=$('#app');
 if(!window.DNR_DATA){app.innerHTML='<p style="padding:20px">ไม่พบไฟล์ dnr_data.js กรุณาวางไว้ในโฟลเดอร์เดียวกับ index.html</p>';throw new Error('dnr_data.js missing')}
-const {TUNE,ELEM,REACTIONS,RELICS,BOSS_MECHS,FINAL_CHOICES,ENDINGS,STATUS,CONDITIONS,RANDOM_UNIQUE,MOVES,MATS,RECIPES,BIO,BIO_MOBS,NODES,EVENTS,NPCS,SIDE_QUESTS,SEEDS,SLOTS,WTN,EQUIP,CLASSES,RACES,BOT_NAMES,PASSIVE,RANDOM_INTRO,DER,STAT_HINT,BOOKS}=window.DNR_DATA;
+const {TUNE,ELEM,REACTIONS,RELICS,BOSS_MECHS,CLASSES_T2,ACT2_CONSEQ,FINAL_CHOICES,ENDINGS,STATUS,CONDITIONS,RANDOM_UNIQUE,MOVES,MATS,RECIPES,BIO,BIO_MOBS,NODES,EVENTS,NPCS,SIDE_QUESTS,SEEDS,SLOTS,WTN,EQUIP,CLASSES,RACES,BOT_NAMES,PASSIVE,RANDOM_INTRO,DER,STAT_HINT,BOOKS}=window.DNR_DATA;
 const d=n=>1+Math.floor(Math.random()*n),mod=v=>Math.floor((v-10)/2),sg=m=>m>=0?'+'+m:''+m;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const set=h=>app.innerHTML=h, warn=()=>G.warn?`<div class=warn>${esc(G.warn)}</div>`:'';
 const STATS=['STR','DEX','CON','INT','WIS','CHA'],BUDGET=4;
-const G={key:'',model:'gemini-flash-lite-latest',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null};
+const G={key:'',model:'gemini-flash-lite-latest',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{}};
 
 /* ---------- ระบบเวลา กลางวัน–กลางคืน (1 วินาทีจริง = 1 นาทีในเกม) ---------- */
 let CLK_IV=null;
@@ -213,6 +213,26 @@ function addTime(mins){G.min+=mins;while(G.min>=1440){G.min-=1440;G.day++}update
 function restToMorning(){if(G.min>=600)G.day++;G.min=600;updateClkUI()}
 function startClock(){if(CLK_IV)return;CLK_IV=setInterval(()=>{if(!G.clkOn)return;addTime(1)},1000)}
 const clkBadge=()=>`<span id=clk class="clk${isNight()?' night':''}">${timeTxt()}</span>`;
+const chLbl=idx=>{const nd=NODES[idx!=null?idx:G.node]||{act:1,ch:(idx!=null?idx:G.node)+1};return`${nd.act||1}-${nd.ch||((idx!=null?idx:G.node)+1)}`};
+const elemBtn=()=>`<button class=mini onclick="openElemGuide()">⚡ ธาตุ</button>`;
+function openElemGuide(){
+  if(typeof document==='undefined'||!document.body)return;
+  const old=document.getElementById('elemOvl');if(old){old.remove();return}
+  const o=document.createElement('div');o.id='elemOvl';o.className='ovl';o.style.justifyContent='center';o.style.zIndex='120';
+  const els=Object.entries(ELEM).map(([k,e])=>`<span class=wk style="color:${e.col};font-size:13px;padding:2px 8px">${e.ic} ${e.n}</span>`).join(' ');
+  const rxs=Object.entries(REACTIONS).map(([k,r])=>{
+    const [a,b]=k.split('+');
+    return`<div class=abmini style="margin-bottom:5px;border-color:${r.col}55"><b>${ELEM[a].ic}${ELEM[a].n} + ${ELEM[b].ic}${ELEM[b].n} → <span style="color:${r.col}">${r.n}</span></b><br><span class=mu>${esc(r.desc)} · ลดเกราะ Break -2</span></div>`;
+  }).join('');
+  o.innerHTML=`<div class=pnl style="width:min(520px,96vw)"><h3 style="display:flex;justify-content:space-between;align-items:center"><span>⚡ คู่มือธาตุ & ปฏิกิริยาธาตุ</span><button class=mini onclick="document.getElementById('elemOvl').remove()">ปิด</button></h3>
+  <div class=desc style="max-height:74vh;overflow:auto">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${els}</div>
+    <div class=abmini style="margin-bottom:10px;border-color:var(--ac)"><b>วิธีทำให้ศัตรูติด BREAK ได้ไวขึ้น:</b><br>• ตีตรงจุดอ่อนธาตุ: <b>ลดเกราะ -2 ถึง -3</b><br>• ผสม 2 ธาตุเกิดปฏิกิริยา: <b>ลดเกราะ -2</b> (ไม่ต้องตรงจุดอ่อนก็ลด!)<br>• โจมตีติดคริติคอล: <b>ลดเกราะ -1</b> (ทุกประเภทการโจมตี)</div>
+    ${rxs}
+  </div></div>`;
+  o.onclick=e=>{if(e.target===o)o.remove()};
+  document.body.appendChild(o);
+}
 
 /* ---------- ระบบ Save / Load + สารานุกรม (Bestiary & Endings Gallery) + สถิติ MVP ---------- */
 const SAVE_KEY='dnr_save_v1',CODEX_KEY='dnr_codex_v1';
@@ -356,7 +376,7 @@ function netSync(scr){
     turn:G.turn,choice:G.choice,ui:G.ui,playing:G.playing,actNow:G.actNow,actMsg:G.actMsg,next:G.next,
     lvl:G.lvl,qWin:G.qWin,msg:G.msg,i:G.i,cur:G.cur,relics:G.relics,finalVotes:G.finalVotes,
     farmCrew:G.farmCrew,story:G.story,chatLog:G.chatLog,cBiome:G.cBiome,cRate:G.cRate,farm:G.farm,
-    campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes
+    campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes,rPick:G.rPick?{offers:G.rPick.offers,done:G.rPick.done}:null,act1Choice:G.act1Choice,promoDone:G.promoDone
   }));
   netBroadcast({type:'state',screen:NET.screen,snap,lobby:NET.lobby});
 }
@@ -452,6 +472,7 @@ function onReadyTrigger(scope){
   else if(scope==='turn')endTurn();
   else if(scope==='win'){if(G.offerRelic){G.offerRelic=false;openRelicPick(window._afterWin)}else if(window._afterWin)window._afterWin()}
   else if(scope==='final')resolveFinalChoice();
+  else if(scope==='npcEnd'){G.npc=null;G.msg='แยกทางกับ NPC แล้ว';vNode()}
 }
 function markReady(scope,aliveOnly,payload){
   if(!isOnline()){onReadyTrigger(scope);return}
@@ -473,7 +494,8 @@ function applyReadyFrom(from,scope,aliveOnly,payload){
   G.ready[scope][from]=true;
   const info=readyInfo(scope,aliveOnly);
   if(info.allDone){onReadyTrigger(scope);return}
-  const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice};
+  const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice,npcEnd:vNpc};
+  if(SUB_VIEWS.has(NET.localView)){if(isHost())netSync();return}
   if(rMap[scope])rMap[scope]();
 }
 function handleGuestAct(msg){
@@ -482,15 +504,18 @@ function handleGuestAct(msg){
   else if(kind==='nextChar'&&from===G.i){nextChar()}
   else if(kind==='ready'){applyReadyFrom(from,payload.scope,payload.aliveOnly,payload.payload)}
   else if(kind==='diceRoll'){if(ACTIVE_DICE&&ACTIVE_DICE.id===payload.id&&(ACTIVE_DICE.ownerIdx==null||ACTIVE_DICE.ownerIdx===from)){netBroadcast({type:'diceSpin',id:ACTIVE_DICE.id,r:ACTIVE_DICE.r});ACTIVE_DICE.startSpin()}}
-  else if(kind==='vote'){G.votes[from]=payload;vNode()}
-  else if(kind==='evv'){G.evv[from]=payload;vEventRender()}
+  else if(kind==='vote'){G.votes[from]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vNode()}
+  else if(kind==='evv'){G.evv[from]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vEventRender()}
   else if(kind==='pick'){const ti=idxByPid(from);if(G.players[ti]){G.choice[ti]=payload;if(G.ui)G.ui.picked[ti]=true;vCombat()}}
   else if(kind==='finalVote'){if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[from]=payload;vFinalChoice()}
   else if(kind==='vAct'){if(payload==='rest')vRest();else if(payload==='ask')vAsk()}
   else if(kind==='shop'){if(payload.t==='pot')buyPot(from);else if(payload.t==='camp')buyCamp(from);else if(payload.t==='it')buyIt(payload.idx,from);else if(payload.t==='rev')buyRevive(from);else if(payload.t==='chRev')churchRevive(payload.i,true)}
   else if(kind==='sheet'){if(payload.t==='stat')addStat(from,payload.s,true);else if(payload.t==='eq')equip(from,payload.sl,payload.val,true);else if(payload.t==='learn')learn(from,payload.id,true);else if(payload.t==='forget')forget(from,payload.j,true)}
   else if(kind==='useItem'){if(payload.t==='pot')useRoadPot(from,payload.ti,true);else if(payload.t==='rev')useRoadRevive(from,payload.ti,true)}
-  else if(kind==='npc'&&G.npc){G.npc.spk=from;const el=$('#nin');if(el)el.value=payload;sendNpc()}
+  else if(kind==='npc'&&G.npc&&G.npc.spk===from){sendNpc(payload)}
+  else if(kind==='npcQ'&&G.npc&&G.npc.spk===from){if(payload==='accept')acceptNpcQuest();else declineNpcQuest()}
+  else if(kind==='relicPick'&&G.rPick){applyRelicPick(from,payload.id,payload.swapIdx,payload.skip)}
+  else if(kind==='promo'){applyPromo(from,payload)}
   else if(kind==='chat'){pushChat(G.players[from]?G.players[from].name:'เพื่อน',payload);netSync()}
 }
 function applyHostSnap(scr,snap){
@@ -499,7 +524,7 @@ function applyHostSnap(scr,snap){
   if(!keepSub){vnClose();if(typeof document!=='undefined'&&document.querySelectorAll)document.querySelectorAll('.prol').forEach(el=>el.remove())}
   Object.assign(G,snap);
   if(scr==='vCombat'&&G.ui){const mi=myCombatIdx();if(mi>=0&&G.players[mi]&&G.players[mi].hp>0)G.ui.sel=mi}
-  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:NET.myIdx),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vFinalChoice,finish:renderFinishGuest};
+  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:NET.myIdx),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,finish:renderFinishGuest};
   if(keepSub&&views[NET.localView]){views[NET.localView]();return}
   NET.localView=scr;
   if(scr==='vVillage'||scr==='vNode')NET.parentView=scr;
@@ -595,7 +620,7 @@ const okTheme=o=>o&&o.theme&&o.intro&&o.enemies&&o.boss&&o.boss.name&&Array.isAr
 const shufArr=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r};
 const pickRoundClasses=()=>shufArr(Object.keys(CLASSES)).slice(0,TUNE.classPick||7).map(k=>({arch:k,name:CLASSES[k].name,desc:CLASSES[k].desc}));
 const fixedRaces=()=>Object.keys(RACES).map(k=>({arch:k,name:RACES[k].name,desc:RACES[k].desc}));
-const storyCtx=()=>`เรื่อง "${G.theme.theme}" · ที่มา: ${G.theme.premise} · เป้าหมาย: ${G.theme.goal} · บทนี้ (1-${G.node+1}): ${(G.theme.chapters&&G.theme.chapters[G.node])||''} · พื้นที่: ${BIO[G.route]?BIO[G.route].n:'หมู่บ้าน'} · เวลา: ${timeTxt()} · ชื่อเสียงปาร์ตี้: ${G.fame}`;
+const storyCtx=()=>`เรื่อง "${G.theme.theme}" · ที่มา: ${G.theme.premise} · เป้าหมาย: ${G.theme.goal} · บทนี้ (${chLbl(G.node)}): ${(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||''} · พื้นที่: ${BIO[G.route]?BIO[G.route].n:'หมู่บ้าน'} · เวลา: ${timeTxt()} · ชื่อเสียงปาร์ตี้: ${G.fame}`;
 
 function vSetup(){
   G.clkOn=false;BGM.play('main');const m=G.setupMode||'local';
@@ -632,8 +657,8 @@ function vSetup(){
     ${NET.status?`<p class=mu style="margin-top:6px">${esc(NET.status)}</p>`:''}`;
   }
   const sv=getSaveMeta();
-  const svBox=sv?`<div class=card style="margin-top:8px;border-color:var(--ac)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b>📂 เซฟล่าสุด: บท 1-${sv.node+1} · วันที่ ${sv.day}</b><div class=mu style="font-size:12px">${esc(sv.theme)} (${sv.names.map(esc).join(', ')})${sv.savedAt?' · '+esc(sv.savedAt):''}</div></div><div class=row style="margin:0"><button style="margin:0;background:var(--ac);color:#09180f" onclick=loadGame()>เล่นต่อจากเซฟ ▶</button><button class=mini style="margin:0" onclick=deleteSave()>ลบเซฟ</button></div></div></div>`:'';
-  set(`<div class=center-wrap><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h1 style="margin:0">DnR <small>ต้นแบบ v10 (Demo 1-1 ถึง 1-8)</small></h1><button class=mini onclick="openCodex('vSetup','bestiary')">📖 สารานุกรม</button></div>
+  const svBox=sv?`<div class=card style="margin-top:8px;border-color:var(--ac)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b>📂 เซฟล่าสุด: บท ${chLbl(sv.node)} · วันที่ ${sv.day}</b><div class=mu style="font-size:12px">${esc(sv.theme)} (${sv.names.map(esc).join(', ')})${sv.savedAt?' · '+esc(sv.savedAt):''}</div></div><div class=row style="margin:0"><button style="margin:0;background:var(--ac);color:#09180f" onclick=loadGame()>เล่นต่อจากเซฟ ▶</button><button class=mini style="margin:0" onclick=deleteSave()>ลบเซฟ</button></div></div></div>`:'';
+  set(`<div class=center-wrap><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h1 style="margin:0">DnR <small>v11 (องก์ 1–2 · บท 1-1 ถึง 2-8)</small></h1><button class=mini onclick="openCodex('vSetup','bestiary')">📖 สารานุกรม</button></div>
   <div class=subtabs>
     <button class="${m==='local'?'on':''}" onclick="G.setupMode='local';netReset();vSetup()">เล่นเครื่องเดียว</button>
     <button class="${m==='host'?'on':''}" onclick="G.setupMode='host';vSetup()">สร้างห้องออนไลน์ (Host)</button>
@@ -706,7 +731,7 @@ function recalc(p,fill){
 const mkAb=(a,src)=>({...a,src,sc:{...(a.sc||{})},fx:{...(a.fx||{})},st:a.st||null,dk:null,dp:0,dtx:''});
 function mkPlayer(c){
   const ca=CLASSES[c.carch],ra=RACES[c.rarch];
-  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,carch:c.carch,isBot:!!c.isBot,lv:1,exp:0,sp:0,gold:15,pots:1,revives:0,bag:[],block:0,seenMoves:{},seenWeak:{},rec:{dmg:0,heal:0,brk:0,kills:0,react:0},st:{},cb:ca.bonus||{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
+  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,carch:c.carch,isBot:!!c.isBot,lv:1,exp:0,sp:0,gold:15,pots:1,revives:0,bag:[],block:0,seenMoves:{},seenWeak:{},rec:{dmg:0,heal:0,brk:0,kills:0,react:0},relics:[],st:{},cb:ca.bonus||{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
     abs:[c.ability,mkAb(ca.ab,'class'),mkAb(ra.ab,'race')],cds:[0,0,0]};
   Object.assign(p.eq,ca.gear);recalc(p,true);return p;
 }
@@ -747,7 +772,7 @@ function addPartyPots(amt){
 const DTN={phys:'กายภาพ',magic:'เวทย์'},rt=(n,v)=>v?`${n} ${v>0?'ต้าน':'แพ้'} ${Math.abs(v)}%`:'';
 function der(p){
   const D=DER,S=s=>sv(p,s),r1=x=>Math.round(x*10)/10,luck=r1(S('CHA')*D.luck);
-  const spd=Math.max(1,Math.round((D.spdBase||10)+S('DEX')*(D.spdPerDex||1.5)+sumSt(p,'spdMod')+(hasRelic('r_spdboost')?6:0)));
+  const spd=Math.max(1,Math.round((D.spdBase||10)+S('DEX')*(D.spdPerDex||1.5)+sumSt(p,'spdMod')+(hasRelic('r_spdboost',p)?6:0)));
   return{luck,spd,atk:bonus(p,'atk'),physBase:Math.floor(S('STR')*D.physBase),pdefP:Math.min(D.defCap,r1(S('STR')*D.pdef)),mdefP:Math.min(D.defCap,r1(S('INT')*D.mdef)),
     crit:S('DEX')<=0?0:Math.min(D.critCap,r1(S('DEX')*D.crit+luck*D.critLuck)),critDmg:D.critDmg+Math.round(S('DEX')*D.critDmgDex),
     magAmp:r1(S('INT')*D.skill),heal:r1(S('WIS')*D.heal),res:Math.min(D.resCap,Math.round(S('WIS')*D.res)),disc:Math.min(D.discCap,Math.round(S('CHA')*D.disc)),pdef:bonus(p,'def'),mdef:bonus(p,'mdef')};
@@ -781,7 +806,7 @@ function uniqueGateErr(p,a){
   return'';
 }
 function amt(p,a){const D=der(p);let v=a.power;Object.keys(a.sc||{}).forEach(s=>v+=a.power*a.sc[s]*sv(p,s));
-  if(a.type==='damage')v=a.dt==='magic'?v*(1+D.magAmp/100):v+D.physBase;else v*=(1+D.heal/100)*(hasRelic('r_healaura')?1.25:1);return Math.max(1,Math.round(v))}
+  const cqM=G.act1Choice==='claim'&&G.node>=8&&(a.dt==='magic'||a.el==='dark')?1.15:1;if(a.type==='damage')v=(a.dt==='magic'?v*(1+D.magAmp/100):v+D.physBase)*cqM;else v*=(1+D.heal/100)*(hasRelic('r_healaura')?1.25:1);return Math.max(1,Math.round(v))}
 /* คอสสกิล: เวทย์/ฮีล/ชุบชีวิตใช้ MP · กายภาพ/โล่/บัฟกายภาพใช้ ST */
 const usesMp=a=>!!a&&(a.res==='mp'||(a.res!=='sta'&&(a.dt==='magic'||a.type==='heal'||a.type==='revive')));
 const abResLbl=a=>usesMp(a)?'MP':'ST';
@@ -802,7 +827,7 @@ function afterFxTxt(af){
 const bkTxt=b=>`${{damage:'โจมตี'+(b.ab.dt==='magic'?'เวทย์':'กายภาพ'),heal:'ฟื้นฟู',shield:'โล่'}[b.ab.type]}${b.ab.crit?' · คริได้':''} พลัง ${b.ab.power} · ใช้ ${abCost(b.ab)} ${abResLbl(b.ab)}${b.ab.st?' + '+STATUS[b.ab.st].n:''}`;
 const scTxt=sc=>Object.entries(sc||{}).map(([s,v])=>`${s} ×${v}/แต้ม`).join(' · ')||'-';
 const mkSc=(w,main)=>{w=w&&typeof w==='object'?w:{};const sc={};let tot=0;STATS.forEach(s=>{const v=clamp(Math.round(+w[s])||0,0,3),u=Math.min(v,5-tot);if(u>0){sc[s]=+(u*TUNE.scUnit).toFixed(3);tot+=u}});if(!tot)sc[main]=+(3*TUNE.scUnit).toFixed(3);return sc};
-const price=c=>Math.max(1,Math.round(c*(1-Math.max(...G.players.map(p=>der(p).disc))/100)));
+const price=c=>{const cq=G.act1Choice&&G.node>=8&&ACT2_CONSEQ[G.act1Choice];const extra=(cq&&cq.shopDisc)||0;return Math.max(1,Math.round(c*(1-(Math.max(...G.players.map(p=>der(p).disc))+extra)/100)))};
 const SRC={custom:'UNIQUE',class:'คลาส',race:'เผ่า',book:'คัมภีร์'};
 const typeLbl=x=>({damage:'โจมตี'+(x.dt==='magic'?'เวทย์':'กายภาพ'),heal:'ฟื้นฟู',shield:'โล่',buff:'บัฟ',debuff:'ดีบัฟ',revive:'ชุบชีวิต',drain:'ดูดพลัง',hybrid:'ผสม'}[x.type]||'พิเศษ');
 function abTags(x){
@@ -877,7 +902,7 @@ UNIQUE Skill: ${gS?c.skill:'(เว้นว่าง ให้สุ่ม UNIQ
 สถานะ: ${Object.keys(STATUS).join(', ')} · สถานที่สำหรับพาสซีฟ: forest, cave, river, mine, swamp, ruins, night
 ค่าพาสซีฟ: ${Object.entries(PASSIVE.keys).map(([k,v])=>`${k} ±${v.max}`).join(', ')}
 ตอบ JSON เท่านั้น ภาษาไทย:
-{"intro":"${gI?'':'บทนำที่สุ่ม'}","name":"ชื่อ UNIQUE Skill ตามที่ผู้เล่นเขียน","desc":"อธิบายผลตรงตามไอเดียผู้เล่น","type":"damage|heal|shield|buff|debuff|revive|drain|hybrid","dt":"phys|magic","el":"earth|water|wind|fire|light|dark หรือ null","power":1-20,"crit":false,"aoe":false,"hits":1,"lifesteal":0,"pierce":false,"cleanse":false,"revive":false,"instakill":false,"staGain":0,"prio":false,"status":null,"selfStatus":null,"cond":{"dc":0,"coin":false,"doubleCoin":false,"hpBelow":0,"minTurn":0,"needBuff":false,"cd":0},"afterFx":{"hpLoss":0,"mpLoss":0,"staLoss":0,"selfSt":null,"selfStDur":2,"exhaust":false},"scale":{"STR":0,"DEX":0,"CON":0,"INT":0,"WIS":0,"CHA":0},"passive":{"name":"","desc":"","pb":{"key":0},"goodBio":["forest"],"badBio":["cave"]}}`;
+{"intro":"${gI?'':'บทนำที่สุ่ม'}","name":"ชื่อ UNIQUE Skill ตามที่ผู้เล่นเขียน","desc":"อธิบายผลตรงตามไอเดียผู้เล่น","type":"damage|heal|shield|buff|debuff|revive|drain|hybrid","dt":"phys|magic","el":"earth|water|wind|fire|light|dark หรือ null","power":1-20,"crit":false,"aoe":false,"hits":1,"lifesteal":0,"pierce":false,"cleanse":false,"revive":false,"instakill":false,"staGain":0,"prio":false,"status":null,"selfStatus":null,"cond":{"dc":0,"coin":false,"doubleCoin":false,"hpBelow":0,"minTurn":0,"needBuff":false,"cd":0} (หมายเหตุ: ค่า dc ถ้ามีใช้ได้ 1-13 และถ้าสกิลโกงมากให้ตั้ง cd หรือ afterFx เช่น ดีบัฟ/ข้ามเทิร์น 1 เทิร์น),"afterFx":{"hpLoss":0,"mpLoss":0,"staLoss":0,"selfSt":null,"selfStDur":2,"exhaust":false},"scale":{"STR":0,"DEX":0,"CON":0,"INT":0,"WIS":0,"CHA":0},"passive":{"name":"","desc":"","pb":{"key":0},"goodBio":["forest"],"badBio":["cave"]}}`;
 async function submitChar(remote){
   const c=G.cur,t=G.theme,pk=a=>a[Math.floor(Math.random()*a.length)];
   if(remote&&typeof remote==='object'&&remote.cls){
@@ -933,7 +958,7 @@ function vet(a,main){
   const prio=!!a.prio||type==='buff'||type==='shield'||(type==='debuff'&&power<=4);
   const eff=power+(aoe?4:0)+(hits>1?(hits-1)*2.5:0)+(lifesteal>0?3:0)+(pierce?3:0)+(revive?5:0)+(cleanse?2:0)+(staGain>0?2:0)+(st?STATUS[st].cost:0)+(selfSt?STATUS[selfSt].cost:0)+(prio?1.5:0);
   const rawC=a.cond||{},cond={},rawA=a.afterFx||{},afterFx={};let note='';
-  if(rawC.dc>=6)cond.dc=clamp(Math.round(+rawC.dc),6,19);
+  if(rawC.dc>=2)cond.dc=clamp(Math.round(+rawC.dc),2,13);
   if(rawC.coin)cond.coin=true;
   if(rawC.doubleCoin)cond.doubleCoin=true;
   if(rawC.hpBelow>=15)cond.hpBelow=clamp(Math.round(+rawC.hpBelow),15,75);
@@ -942,29 +967,29 @@ function vet(a,main){
   if(rawC.cd>=1)cond.cd=clamp(Math.round(+rawC.cd),1,4);
   const instakill=!!a.instakill||/สั่งตาย|ตายทันที|สังหารทันที|ดับชีพทันที/.test((a.name||'')+(a.desc||''));
   const eff2=eff+(instakill?10:0),need=Math.max(0,eff2-11);
-  // จำกัดผลหลังใช้ไม่ให้ซ้อนกันจนหนักเกินเหตุ (ปกติไม่เกิน 1 อย่าง · ยกเว้นสั่งตายไม่เกิน 2 อย่าง)
-  if(instakill&&rawA.exhaust)afterFx.exhaust=true;
-  else if(rawA.hpLoss>0)afterFx.hpLoss=clamp(Math.round(+rawA.hpLoss),1,4);
+  // จำกัดผลหลังใช้ไม่ให้ซ้อนเกิน 1 อย่าง (ดีบัฟเบา หรือ ข้ามเทิร์น 1 เทิร์นสำหรับสกิลโกงมาก)
+  if((instakill||eff2>=19)&&rawA.exhaust)afterFx.exhaust=true;
   else if(rawA.selfSt&&STATUS[rawA.selfSt]&&STATUS[rawA.selfSt].k==='debuff'&&rawA.selfSt!=='stun'){afterFx.selfSt=rawA.selfSt;afterFx.selfStDur=clamp(Math.round(+rawA.selfStDur)||1,1,2)}
-  else if(rawA.mpLoss>0)afterFx.mpLoss=clamp(Math.round(+rawA.mpLoss),1,3);
-  else if(rawA.staLoss>0)afterFx.staLoss=clamp(Math.round(+rawA.staLoss),1,3);
+  else if(rawA.hpLoss>0)afterFx.hpLoss=clamp(Math.round(+rawA.hpLoss),1,4);
   const cScore=()=>(cond.dc?Math.max(1,(cond.dc-7)*.9):0)+(cond.doubleCoin?8:cond.coin?4:0)+(cond.hpBelow?(cond.hpBelow<=35?7:4):0)+(cond.minTurn?cond.minTurn*2:0)+(cond.needBuff?3:0)+(cond.cd?cond.cd*1.5:0);
-  const aScore=()=>(afterFx.hpLoss||0)*.8+(afterFx.mpLoss||0)*.6+(afterFx.staLoss||0)*.7+(afterFx.exhaust?5:0)+(afterFx.selfSt?2.5:0);
+  const aScore=()=>(afterFx.hpLoss||0)*.8+(afterFx.exhaust?5:0)+(afterFx.selfSt?2.5:0);
   if(cScore()+aScore()<need){
     if(instakill||eff2>=23){
-      cond.dc=Math.max(cond.dc||0,17);cond.minTurn=Math.max(cond.minTurn||0,3);cond.cd=Math.max(cond.cd||0,3);
-      if(!Object.keys(afterFx).length)afterFx.hpLoss=3;
-      note='คงไอเดียสกิลระดับสูงครบถ้วน และเพิ่มเงื่อนไข + ผลหลังใช้เพื่อความสมดุล';
-    }else if(eff2>=17){
-      cond.dc=Math.max(cond.dc||0,13);cond.cd=Math.max(cond.cd||0,2);
-      if(!Object.keys(afterFx).length){afterFx.hpLoss=2}
-      note='คงไอเดียสกิลพลังสูง และเพิ่มเงื่อนไข + ผลหลังใช้เล็กน้อย';
-    }else if(eff2>=12){
+      cond.dc=Math.max(cond.dc||0,12);cond.minTurn=Math.max(cond.minTurn||0,3);cond.cd=Math.max(cond.cd||0,3);
+      afterFx.exhaust=true;
+      note='สกิลระดับโกงพิเศษ: คงไอเดียครบถ้วน โดยปรับเพิ่มค่า ST/MP + คูลดาวน์ + เหนื่อยล้าข้าม 1 เทิร์น';
+    }else if(eff2>=18){
+      cond.dc=Math.max(cond.dc||0,11);cond.cd=Math.max(cond.cd||0,2);
+      if(!Object.keys(afterFx).length)afterFx.exhaust=true;
+      note='สกิลพลังสูงมาก: ปรับเพิ่มค่า ST/MP + คูลดาวน์ + ผลหลังใช้เพื่อความสมดุล';
+    }else if(eff2>=13){
       if(!cond.coin&&!cond.dc)cond.dc=10;cond.cd=Math.max(cond.cd||0,1);
-      note='คงไอเดียสกิล และตั้งเงื่อนไขการใช้งานตามความแกร่ง';
+      if(!Object.keys(afterFx).length){afterFx.selfSt='vulnerable';afterFx.selfStDur=1}
+      note='สกิลพลังสูง: ปรับเพิ่มค่า ST/MP และเงื่อนไขตามความแกร่ง';
     }
   }
-  const cost=eff<=6?2:eff<=11?3:eff<=16?4:5;
+  const isMag=dt0==='magic'||type==='heal'||type==='revive';
+  const cost=isMag?(eff2<=7?3:eff2<=12?5:eff2<=17?8:eff2<=22?12:16):(eff2<=7?2:eff2<=12?4:eff2<=17?6:eff2<=22?9:12);
   return{name:String(a.name).slice(0,40),desc:String(a.desc||'').slice(0,180),type,dt:dt0,crit:(type==='damage'||type==='drain'||type==='hybrid')&&(a.crit===true||a.crit==='true'),
     el,power,cost,aoe,hits,lifesteal,pierce,cleanse,revive,instakill,staGain,prio,st,selfSt,sc,src:'custom',cond,afterFx,fx:cond,note};
 }
@@ -1004,7 +1029,7 @@ function enemyOf(k){
 const once=f=>async(...a)=>{if(G.busy)return;G.busy=true;try{await f(...a)}finally{G.busy=false}};
 const sumSt=(x,key)=>Object.keys(x.st).reduce((s,id)=>s+(x.st[id]>0&&STATUS[id][key]||0),0);
 const dmgTo=(src,tgt,dm)=>Math.max(1,dm+sumSt(src,'dmgDealt')+sumSt(tgt,'dmgTaken'));
-const bar=()=>`<div class=barline><span>บท 1-${G.node+1}/${NODES.length} · ทองรวม ${totalGold()} · ยา ${totalPots()} · แคมป์ ${G.campKits} · วัตถุดิบ ${totalMats()} · ชื่อเสียง ${G.fame}</span><span>${G.players.map(p=>`${esc(p.name)}${p.isBot?'[บอท]':''} Lv${p.lv} (${p.hp}/${p.max} HP · ${p.sta}/${p.staMax} ST · ${p.mp??0}/${p.mpMax??0} MP · ${p.gold}G)`).join(' · ')}</span></div>`;
+const bar=()=>`<div class=barline><span>บท ${chLbl(G.node)} (${G.node+1}/${NODES.length}) · ทองรวม ${totalGold()} · ยา ${totalPots()} · แคมป์ ${G.campKits} · วัตถุดิบ ${totalMats()} · ชื่อเสียง ${G.fame}</span><span>${G.players.map(p=>`${esc(p.name)}${p.isBot?'[บอท]':''} Lv${p.lv} (${p.hp}/${p.max} HP · ${p.sta}/${p.staMax} ST · ${p.mp??0}/${p.mpMax??0} MP · ${p.gold}G)`).join(' · ')}</span></div>`;
 const loading=t=>set(`<div class=center-wrap><div class=card style="text-align:center">${t}</div></div>`);
 const fxTxt=fx=>{const t=[];if(fx.hp)t.push(`เสีย HP ${fx.hp}`);if(fx.sta)t.push(`เสียสตามินาเพิ่ม ${fx.sta}`);if(fx.cd)t.push(`พัก ${fx.cd} เทิร์น`);
   if(fx.coin)t.push('ทอยหัวก้อย');if(fx.dc)t.push(`ทอย d20 ≥ ${fx.dc}`);if(fx.fail)t.push(`พลาดได้ ${Math.round(fx.fail*100)}%`);if(fx.self)t.push('ติด '+Object.entries(fx.self).map(([k,v])=>STATUS[k].n+' '+v+' เทิร์น').join(', '));return t.join(' · ')||'ไม่มี'};
@@ -1097,10 +1122,10 @@ function roadOpts(nd){
 function enterNode(msg,noVn){
   const nd=NODES[G.node];clearReady();G.farm=false;G.campAmbush=false;G.used={};G.log=[];G.story='';G.msg=msg||'';G.prog=0;G.stepsSinceFork=0;G.forkNow=false;
   G.route=nd.boss?'boss':((nd.routes&&nd.routes[0])||'forest');
-  if(nd.t==='village'){G.stock=genStock(nd.shop||1);saveGame(true);vVillage()}
+  if(nd.t==='village'){G.stock=genStock(nd.shop||1);saveGame(true);if(nd.promo&&G.players.some(p=>!p.t2)){openPromo();return}vVillage()}
   else{const opts=roadOpts(nd);G.votes=G.players.map(()=>opts[0][0]);saveGame(true);vNode()}
-  const beat=(G.theme.chapters&&G.theme.chapters[G.node])||'';
-  if(!noVn&&beat&&!G.seenNode[G.node]){G.seenNode[G.node]=1;vnShow(beat,null,`บท 1-${G.node+1}`)}
+  const beat=(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||'';
+  if(!noVn&&beat&&!G.seenNode[G.node]){G.seenNode[G.node]=1;vnShow(beat,null,`บท ${chLbl(G.node)}`)}
 }
 function vNode(){
   const nd=NODES[G.node];if(nd.t==='village')return vVillage();
@@ -1108,10 +1133,10 @@ function vNode(){
   BGM.play(nd.boss?'boss':(G.route||'forest'));
   const opts=roadOpts(nd);
   G.players.forEach((p,i)=>{if(!opts.some(o=>o[0]===G.votes[i]))G.votes[i]=opts[0][0]});
-  const beat=(G.theme.chapters&&G.theme.chapters[G.node])||'เส้นทางข้างหน้ายังอีกไกล';
+  const beat=(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||'เส้นทางข้างหน้ายังอีกไกล';
   const where=nd.boss?'เส้นทางสู่ห้องบอส':BIO[G.route].n;
-  set(`<div class=scr><div class=hdr><h1>บท 1-${G.node+1} · ${esc(where)} <small>ระยะทาง ${G.prog}/${nd.dist}</small></h1>
-    <div class=hdr-r>${clkBadge()}${saveBtn()}${codexBtn('vNode')}<button class=mini onclick="openUseItem('vNode')">ใช้ไอเทม (${totalPots()+totalRevives()})</button><button id=campBtn class=mini onclick=vCamp()${G.campKits<1?' disabled':''}>ตั้งแคมป์ (${G.campKits})</button>${relicBtn('vNode')}${questBtn('vNode')}${craftBtn('vNode')}${tradeBtn('vNode')}${sheetBtn('vNode')}</div></div>
+  set(`<div class=scr><div class=hdr><h1>บท ${chLbl(G.node)} · ${esc(where)} <small>ระยะทาง ${G.prog}/${nd.dist}</small></h1>
+    <div class=hdr-r>${clkBadge()}${elemBtn()}${saveBtn()}${codexBtn('vNode')}<button class=mini onclick="openUseItem('vNode')">ใช้ไอเทม (${totalPots()+totalRevives()})</button><button id=campBtn class=mini onclick=vCamp()${G.campKits<1?' disabled':''}>ตั้งแคมป์ (${G.campKits})</button>${relicBtn('vNode')}${questBtn('vNode')}${craftBtn('vNode')}${tradeBtn('vNode')}${sheetBtn('vNode')}</div></div>
   ${bar()}${warn()}
   <div class=card><div class=bar style="margin:0 0 6px"><i style="width:${Math.min(100,G.prog/nd.dist*100)}%;background:var(--ac)"></i></div>
     <p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:6px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
@@ -1142,7 +1167,7 @@ const tally=once(async()=>{
       G.activeQuestFight=hq.id;
       return enterFight(dest,nd.rate||1,false,false,{name:hq.target,desc:`เป้าหมายเควสรอง "${hq.title}"`,isQuest:true});
     }
-    if(G.prog>=nd.dist){G.node++;return enterNode(`เดินทางครบระยะทางแล้ว เข้าสู่บท 1-${G.node+1}`)}
+    if(G.prog>=nd.dist){if(nd.miniboss&&!G.used.mbDone){G.used.mbDone=1;return enterFight(G.route,nd.rate||11,false,false,{name:'ขุนพลเฝ้าด่านองก์ 2',desc:'มินิบอสผู้เฝ้าประตูสู่เขตลึก (ชนะรับพรส่วนตัวแน่นอน!)',isMiniBoss:true})}G.node++;return enterNode(`เดินทางครบระยะทางแล้ว เข้าสู่บท ${chLbl(G.node)}`)}
     // เพิ่มโอกาสเจอมอนระหว่างเดิน (กลางวัน 62% / กลางคืน 76%)
     const rollE=Math.random(),monP=nt?.76:.62,npcP=nt?.09:.15,evP=nt?.11:.15;
     if(rollE<monP)return enterFight(nd.boss?'ruins':G.route);
@@ -1255,21 +1280,32 @@ async function startNpc(){
   vNpc();
 }
 function vNpc(){
-  const N=G.npc;
+  const N=G.npc;if(!N)return vNode();
+  NET.localView='vNpc';
+  const spkP=G.players[N.spk]||G.players[0];
+  const canTalk=!isOnline()||N.spk===NET.myIdx;
+  const rEnd=readyInfo('npcEnd',false);
+  const spkCtrl=!isOnline()||isHost()
+    ?`<label for=nspk>ผู้พูด ${isHost()?'<small class=mu>(ผู้สร้างห้องเลือกคนคุย)</small>':''}</label><select id=nspk onchange="G.npc.spk=+this.value;vNpc()"${N.done?' disabled':''}>${G.players.map((p,i)=>`<option value=${i}${i===N.spk?' selected':''}${p.hp<=0||p.isBot?' disabled':''}>${esc(p.name)} (CHA ${sv(p,'CHA')})</option>`).join('')}</select>`
+    :`<div class=abmini style="margin-bottom:8px"><b>ผู้พูดปัจจุบัน:</b> ${esc(spkP.name)} (CHA ${sv(spkP,'CHA')})</div>`;
+  const talkUI=N.done
+    ?`<div class=abmini style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mu)">บทสนทนาจบลงแล้ว กดเดินทางต่อได้เลย</div>`
+    :canTalk
+    ?`<label for=nin>ข้อความของคุณ</label><textarea id=nin style="flex:1" maxlength=240 placeholder="พิมพ์ข้อความโต้ตอบ..."></textarea>
+      ${N.qOffered&&!N.qGiven&&N.quest?`<div class=abmini style="margin-top:6px;border-color:var(--warn)"><b>ข้อเสนอ Side Quest:</b> ${esc(N.quest.title)}<div class=row style="margin:6px 0 0"><button style="margin:0;flex:1" onclick="if(isGuest())netSend('npcQ','accept');else acceptNpcQuest()">รับเควสนี้</button><button class=mini style="margin:0" onclick="if(isGuest())netSend('npcQ','decline');else declineNpcQuest()">ปฏิเสธ</button></div></div>`:''}`
+    :`<div class=abmini style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mu)">⏳ กำลังฟัง <b>${esc(spkP.name)}</b> สนทนากับ ${esc(N.name)}…<br>(ช่องพิมพ์จะขึ้นเฉพาะคนที่ผู้สร้างห้องเลือกให้คุย)</div>`;
   set(`<div class=scr><div class=hdr><h1>พบ NPC · ${esc(N.name)} <small>${esc(N.role)}</small></h1>${clkBadge()}</div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>บทสนทนา</h2><div class=chat id=nchat>${N.msgs.map(m=>`<div class="msg ${m.k}">${m.who?`<b>${esc(m.who)}:</b> `:''}${esc(m.txt)}</div>`).join('')}</div></div>
     <div class=card><h2>โต้ตอบกับ ${esc(N.name)}</h2>
-
-      <label for=nspk>ผู้พูด</label><select id=nspk onchange="G.npc.spk=+this.value"${N.done?' disabled':''}>${G.players.map((p,i)=>`<option value=${i}${i===N.spk?' selected':''}${p.hp<=0?' disabled':''}>${esc(p.name)} (CHA ${sv(p,'CHA')})</option>`).join('')}</select>
-      <label for=nin>ข้อความของคุณ</label><textarea id=nin style="flex:1" maxlength=240 placeholder="พิมพ์ข้อความโต้ตอบ..."${N.done?' disabled':''}></textarea>
-      ${N.qOffered&&!N.qGiven&&N.quest?`<div class=abmini style="margin-top:6px;border-color:var(--warn)"><b>ข้อเสนอ Side Quest:</b> ${esc(N.quest.title)}<div class=row style="margin:6px 0 0"><button style="margin:0;flex:1" onclick=acceptNpcQuest()>รับเควสนี้</button><button class=mini style="margin:0" onclick=declineNpcQuest()>ปฏิเสธ</button></div></div>`:''}
+      ${spkCtrl}${talkUI}
       <div class=row style="margin:6px 0 0">
-        <button style="margin:0;flex:1" onclick=sendNpc()${N.done?' disabled':''}>ส่งข้อความ</button>
-        <button class=mini style="margin:0" onclick="G.npc=null;G.msg='แยกทางกับ NPC แล้ว';vNode()">บอกลา / เดินทางต่อ</button>
+        ${canTalk&&!N.done?`<button style="margin:0;flex:1" onclick=sendNpc()>ส่งข้อความ</button>`:''}
+        <button class=mini style="margin:0${!canTalk||N.done?';flex:1':''}" onclick="markReady('npcEnd',false)">${isOnline()?(rEnd.mine?`✓ พร้อมออกแล้ว (${rEnd.cnt}/${rEnd.total})`:`บอกลา / เดินทางต่อ (${rEnd.cnt}/${rEnd.total})`):'บอกลา / เดินทางต่อ'}</button>
       </div></div>
   </div></div>`);
   const ch=$('#nchat');if(ch)ch.scrollTop=ch.scrollHeight;
+  if(isHost())netSync('vNpc');
 }
 function acceptNpcQuest(){
   const N=G.npc;if(!N||!N.quest||N.qGiven)return;
@@ -1284,9 +1320,12 @@ function declineNpcQuest(){
   N.msgs.push({k:'npc',who:N.name,txt:'ไม่เป็นไร ข้าเข้าใจ ยังไงก็เดินทางระวังตัวกันด้วยล่ะ'});
   vNpc();
 }
-const sendNpc=once(async()=>{
-  const N=G.npc,p=G.players[N.spk]||G.players[0],txt=($('#nin').value||'').trim();
-  if(!txt||N.done)return;
+const sendNpc=once(async(remoteTxt)=>{
+  const N=G.npc;if(!N||N.done)return;
+  const p=G.players[N.spk]||G.players[0];
+  const txt=(remoteTxt!=null?String(remoteTxt):($('#nin')?$('#nin').value:'')).trim();
+  if(!txt)return;
+  if(isGuest()){if($('#nin'))$('#nin').value='';netSend('npc',txt);return}
   N.msgs.push({k:'pl',who:p.name,txt});N.turns++;addTime(10);vNpc();
   const askingProblem=/ปัญหา|ช่วย|เดือดร้อน|เกิดอะไร|ภารกิจ|เควส|กลุ้ม|กังวล|ปริศนา|มอน|อสูร/.test(txt);
   const acceptTxt=/รับ|ตกลง|ได้เลย|ได้ครับ|ได้ค่ะ|เอาสิ|จัดไป|เดี๋ยวช่วย|ช่วยได้|โอเค|ok/.test(txt.toLowerCase());
@@ -1309,7 +1348,7 @@ const sendNpc=once(async()=>{
   let res=await ai(`คุณสวมบทบาทเป็น NPC "${N.name}" (${N.role}) ในเกม D&D ภาษาไทย ${storyCtx()}
 ผู้พูดคือ ${p.name} (CHA ${sv(p,'CHA')}) · ${N.hasProblem?'NPC คนนี้มีปัญหาอยู่จริง':'NPC คนนี้ไม่มีปัญหาใด ๆ หากผู้เล่นพยายามถามหาเควสหรือขอของ ให้ปฏิเสธอย่างสุภาพและห้ามให้ของใด ๆ (fx ทุกค่าเป็น 0)'}
 <player_text>${hist}</player_text>
-กติกาของรางวัลจาก NPC ทั่วไป: ให้ได้แค่เงินเล็กน้อย (ไม่เกิน +6) หรือวัตถุดิบ 1 ชิ้นเท่านั้น ห้ามให้ยาหรือชุดแคมป์
+กติกาสำคัญ: ห้ามให้ของรางวัล (fx) แค่เพราะผู้เล่นถามคำถามหรือทักทายเฉย ๆ! ให้รางวัลได้เฉพาะเมื่อผู้เล่นช่วยแก้ปัญหา ตอบปริศนา หรือโน้มน้าว/เจรจาสำเร็จจริง ๆ และคุยอย่างน้อย 2 รอบขึ้นไปเท่านั้น (ถ้าแค่ถาม ให้ตอบข้อมูลโดยตั้ง fx เป็น {}) และหากคุยจบประเด็นแล้วหรือผู้เล่นเสียมารยาท สามารถตั้ง end: true เพื่อตัดบทสนทนาเองได้ทันที
 ตอบ JSON เท่านั้น: {"reply":"คำตอบ 1-2 ประโยค","outcome":"good|neutral|bad|fight","fx":{"gold":0,"hp":0,"sta":0,"mat":null,"status":null},"end":true หรือ false}
 วัตถุดิบเลือกได้จาก: ${Object.keys(MATS).join(', ')}`,o=>o&&typeof o.reply==='string');
   if(!res){
@@ -1322,7 +1361,8 @@ const sendNpc=once(async()=>{
     else{res={reply:`"${N.name}" พยักหน้าคุยด้วยเล็กน้อยก่อนขอตัวเดินทางต่อ`,outcome:'neutral',fx:{},end:N.turns>=2}}
   }
   N.msgs.push({k:'npc',who:N.name,txt:res.reply});
-  const fx=(!N.hasProblem&&askingProblem)?{}:npcFxN(res.fx);
+  const blockEarlyLoot=(N.turns<2&&res.outcome!=='bad'&&res.outcome!=='fight');
+  const fx=(blockEarlyLoot||(!N.hasProblem&&askingProblem))?{}:npcFxN(res.fx);
   const ft=applyFx(fx,p);
   if(ft!=='ไม่มีผลเพิ่มเติม')N.msgs.push({k:'sys',txt:`ผลลัพธ์: ${ft}`});
   if(res.outcome==='fight'){
@@ -1330,56 +1370,107 @@ const sendNpc=once(async()=>{
     setTimeout(()=>{G.npc=null;startCombat(G.route||'forest',NODES[G.node].rate||1,false,false,{name:N.name,desc:N.role})},800);
     return;
   }
-  if(res.end||N.turns>=3)N.done=true;
+  if(res.end||N.turns>=4){N.done=true;N.msgs.push({k:'sys',txt:`${N.name} ตัดบทสนทนาและขอตัวแยกทาง`})}
   vNpc();
 });
 
 /* ---------- หน้า Side Quests & ตอบปริศนา ---------- */
 
-/* ---------- ระบบพร / Relic ประจำรอบ (จำกัดสูงสุด 3 ช่อง) ---------- */
-const hasRelic=id=>Array.isArray(G.relics)&&G.relics.includes(id);
-const relicBtn=r=>`<button class=mini onclick="openRelics('${r}')">✨ พร (${G.relics.length}/${TUNE.maxRelics||3})</button>`;
-function openRelics(r){G.rRet=r;vRelics()}
+/* ---------- ระบบพร / Relic แยกรายคน (จำกัดสูงสุด 3 ช่องต่อคน) ---------- */
+function pRelics(p){if(!p)return[];if(!Array.isArray(p.relics))p.relics=[];return p.relics}
+function hasRelic(id,p){
+  if(p)return pRelics(p).includes(id);
+  return (G.players||[]).some(x=>pRelics(x).includes(id))||(Array.isArray(G.relics)&&G.relics.includes(id));
+}
+const relicBtn=r=>{const me=G.players[isOnline()?NET.myIdx:0];const cnt=me?pRelics(me).length:0;return`<button class=mini onclick="openRelics('${r}',${isOnline()?NET.myIdx:0})">✨ พร (${cnt}/${TUNE.maxRelics||3})</button>`};
+function openRelics(r,idx){G.rRet=r;G.rViewIdx=idx!=null?idx:(isOnline()?NET.myIdx:0);vRelics()}
 function vRelics(){
   NET.localView='vRelics';
-  const max=TUNE.maxRelics||3;
-  set(`<div class=scr><div class=hdr><h1>พรประจำรอบ (${G.relics.length}/${max})</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="RET[G.rRet]()">กลับ</button></div></div>${bar()}${warn()}
-  <div class=card style="flex:1;overflow:auto">${G.relics.length?G.relics.map((id,idx)=>`<div class=abmini style="margin-bottom:6px"><b>${RELICS[id].ic} ${esc(RELICS[id].n)}</b> (ช่องที่ ${idx+1}/${max})<br><span class=mu>${esc(RELICS[id].desc)}</span></div>`).join(''):'<p class=mu>ยังไม่มีพรประจำรอบ (ได้รับจากการทำ Side Quest สำเร็จ หรือชนะศึกหนัก)</p>'}</div></div>`);
+  const max=TUNE.maxRelics||3,vi=G.rViewIdx!=null?G.rViewIdx:(isOnline()?NET.myIdx:0),p=G.players[vi]||G.players[0],rs=pRelics(p);
+  set(`<div class=scr><div class=hdr><h1>✨ พรของ ${esc(p.name)} (${rs.length}/${max})</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="RET[G.rRet]()">กลับ</button></div></div>${bar()}${warn()}
+  <div class=tabs>${G.players.map((q,j)=>`<button${j===vi?' disabled':''} onclick="G.rViewIdx=${j};vRelics()">${esc(q.name)} (${pRelics(q).length}/${max})</button>`).join('')}</div>
+  <div class=card style="flex:1;overflow:auto">${rs.length?rs.map((id,idx)=>`<div class=abmini style="margin-bottom:6px"><b>${RELICS[id].ic} ${esc(RELICS[id].n)}</b> (ช่องที่ ${idx+1}/${max})<br><span class=mu>${esc(RELICS[id].desc)}</span></div>`).join(''):'<p class=mu>ยังไม่มีพรส่วนตัว (ได้รับจากการทำ Side Quest สำเร็จ หรือชนะศึกหนัก)</p>'}</div></div>`);
 }
 function openRelicPick(afterFn){
-  const pool=shufArr(Object.keys(RELICS).filter(id=>!G.relics.includes(id))).slice(0,3);
-  if(!pool.length){afterFn&&afterFn();return}
-  G.rPick={pool,chosen:null,after:afterFn};
+  const offers={},done={};
+  const max=TUNE.maxRelics||3;
+  G.players.forEach((p,i)=>{
+    const own=pRelics(p),pool=shufArr(Object.keys(RELICS).filter(id=>!own.includes(id))).slice(0,3);
+    if(p.isBot){
+      if(pool.length&&own.length<max)own.push(pool[0]);
+      done[i]=true;
+    }else if(pool.length){offers[i]=pool}else{done[i]=true}
+  });
+  const pending=G.players.some((p,i)=>!p.isBot&&!done[i]);
+  if(!pending){afterFn&&afterFn();return}
+  G.rPick={offers,done,chosen:null,localIdx:0,after:afterFn};
   vRelicPick();
 }
+function curRelicPickerIdx(){
+  if(isOnline())return NET.myIdx;
+  const rp=G.rPick;if(!rp)return 0;
+  const next=G.players.findIndex((p,i)=>!p.isBot&&!rp.done[i]);
+  return next>=0?next:0;
+}
 function vRelicPick(){
-  const rp=G.rPick,max=TUNE.maxRelics||3,full=G.relics.length>=max;
-  if(rp.chosen&&full){
-    const nw=RELICS[rp.chosen];
-    set(`<div class=scr><div class=hdr><h1>พรเต็มแล้ว (${max}/${max}) — เลือกช่องที่จะสลับ</h1><button class=mini onclick="G.rPick.chosen=null;vRelicPick()">ย้อนกลับ</button></div>
-    <div class=card><h2>พรใหม่ที่เลือก: ${nw.ic} ${esc(nw.n)}</h2><p class=mu>${esc(nw.desc)}</p></div>
-    <div class=card style="flex:1;overflow:auto"><h2>เลือกพรเดิมที่จะถอดออกเพื่อใส่พรใหม่</h2>
-      ${G.relics.map((id,idx)=>`<div class=row><b>${RELICS[id].ic} ${esc(RELICS[id].n)}</b><span class=mu style="flex:1">${esc(RELICS[id].desc)}</span><button style="margin:0" onclick="swapRelic(${idx})">สลับแทนช่องนี้</button></div>`).join('')}
-      <button class=mini style="margin-top:10px" onclick=skipRelic()>ไม่รับพรใหม่ เก็บชุดเดิมไว้</button></div></div>`);
+  const rp=G.rPick;if(!rp)return;
+  NET.localView='vRelicPick';
+  const pi=curRelicPickerIdx(),p=G.players[pi]||G.players[0],max=TUNE.maxRelics||3,own=pRelics(p),full=own.length>=max;
+  const hs=humanIdxs(false),doneCnt=hs.filter(i=>rp.done[i]).length;
+  if(rp.done[pi]){
+    set(`<div class=scr><div class=hdr><h1>✨ เลือกพรส่วนตัวสำเร็จ! <small>รอเพื่อน (${doneCnt}/${hs.length})</small></h1></div>
+    <div class=center-wrap><div class=card style="text-align:center"><h2>✓ ${esc(p.name)} เลือกพรเรียบร้อยแล้ว</h2><p class=mu>กำลังรอเพื่อนคนอื่นเลือกพรส่วนตัว (${doneCnt}/${hs.length})…</p></div></div></div>`);
+    if(isHost())netSync('vRelicPick');
     return;
   }
-  set(`<div class=scr><div class=hdr><h1>✨ ได้รับพรประจำรอบ! <small>เลือก 1 อย่าง (มีแล้ว ${G.relics.length}/${max})</small></h1><button class=mini onclick=skipRelic()>ข้าม</button></div>
+  const pool=rp.offers[pi]||[];
+  if(rp.chosen&&full){
+    const nw=RELICS[rp.chosen];
+    set(`<div class=scr><div class=hdr><h1>พรของ ${esc(p.name)} เต็มแล้ว (${max}/${max}) — เลือกช่องที่จะสลับ</h1><button class=mini onclick="G.rPick.chosen=null;vRelicPick()">ย้อนกลับ</button></div>
+    <div class=card><h2>พรใหม่ที่เลือก: ${nw.ic} ${esc(nw.n)}</h2><p class=mu>${esc(nw.desc)}</p></div>
+    <div class=card style="flex:1;overflow:auto"><h2>เลือกพรเดิมของ ${esc(p.name)} ที่จะถอดออก</h2>
+      ${own.map((id,idx)=>`<div class=row><b>${RELICS[id].ic} ${esc(RELICS[id].n)}</b><span class=mu style="flex:1">${esc(RELICS[id].desc)}</span><button style="margin:0" onclick="swapRelic(${idx})">สลับแทนช่องนี้</button></div>`).join('')}
+      <button class=mini style="margin-top:10px" onclick=skipRelic()>ไม่รับพรใหม่ เก็บชุดเดิมไว้</button></div></div>`);
+    if(isHost())netSync('vRelicPick');
+    return;
+  }
+  set(`<div class=scr><div class=hdr><h1>✨ พรส่วนตัวของ ${esc(p.name)}! <small>เลือก 1 อย่าง (มีแล้ว ${own.length}/${max}${isOnline()?` · เสร็จแล้ว ${doneCnt}/${hs.length}`:''})</small></h1><button class=mini onclick=skipRelic()>ข้าม</button></div>
   <div class=card style="flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-content:center">
-    ${rp.pool.map(id=>{const r=RELICS[id];return`<div class=abmini style="display:flex;flex-direction:column;gap:6px;padding:12px">
+    ${pool.map(id=>{const r=RELICS[id];return`<div class=abmini style="display:flex;flex-direction:column;gap:6px;padding:12px">
       <div style="font-size:26px">${r.ic}</div><b>${esc(r.n)}</b><span class=mu style="flex:1">${esc(r.desc)}</span>
       <button style="margin:0;width:100%" onclick="chooseRelic('${id}')">${full?'เลือกสลับแทนพรเดิม':'รับพรนี้'}</button></div>`}).join('')}
   </div></div>`);
+  if(isHost())netSync('vRelicPick');
+}
+function applyRelicPick(pi,id,swapIdx,skip){
+  const rp=G.rPick;if(!rp||rp.done[pi])return;
+  const p=G.players[pi],own=pRelics(p),max=TUNE.maxRelics||3;
+  if(!skip&&id&&RELICS[id]){
+    if(own.length<max)own.push(id);
+    else if(swapIdx!=null&&swapIdx>=0&&swapIdx<own.length)own[swapIdx]=id;
+    SFX.play('quest');
+  }
+  rp.done[pi]=true;rp.chosen=null;
+  const allDone=humanIdxs(false).every(i=>rp.done[i]);
+  if(allDone){const fn=rp.after;G.rPick=null;fn&&fn()}
+  else vRelicPick();
 }
 function chooseRelic(id){
-  const max=TUNE.maxRelics||3;
-  if(G.relics.length<max){G.relics.push(id);SFX.play('quest');const fn=G.rPick.after;G.rPick=null;fn&&fn()}
-  else{G.rPick.chosen=id;vRelicPick()}
+  const pi=curRelicPickerIdx(),own=pRelics(G.players[pi]),max=TUNE.maxRelics||3;
+  if(own.length>=max){G.rPick.chosen=id;vRelicPick();return}
+  if(isGuest()){G.rPick.done[pi]=true;netSend('relicPick',{id,swapIdx:null,skip:false});vRelicPick();return}
+  applyRelicPick(pi,id,null,false);
 }
 function swapRelic(idx){
-  const id=G.rPick.chosen;if(!id)return;
-  G.relics[idx]=id;SFX.play('quest');const fn=G.rPick.after;G.rPick=null;fn&&fn();
+  const pi=curRelicPickerIdx(),id=G.rPick&&G.rPick.chosen;if(!id)return;
+  if(isGuest()){G.rPick.done[pi]=true;G.rPick.chosen=null;netSend('relicPick',{id,swapIdx:idx,skip:false});vRelicPick();return}
+  applyRelicPick(pi,id,idx,false);
 }
-function skipRelic(){const fn=G.rPick&&G.rPick.after;G.rPick=null;fn&&fn()}
+function skipRelic(){
+  const pi=curRelicPickerIdx();
+  if(isGuest()){G.rPick.done[pi]=true;G.rPick.chosen=null;netSend('relicPick',{skip:true});vRelicPick();return}
+  applyRelicPick(pi,null,null,true);
+}
 
 const questBtn=r=>{const act=G.quests.filter(q=>!q.done).length;return`<button class=mini onclick="openQuests('${r}')">เควส${act?` (${act})`:''}</button>`};
 function openQuests(r){G.qRet=r;vQuests()}
@@ -1519,15 +1610,15 @@ function genStock(sh){
   return{pot:2+d(4),camp:1+d(2),items:[...wps,...arm,...bks].map(id=>({id,qty:1+d(2)}))};
 }
 function vVillage(){
-  NET.localView='vVillage';NET.parentView='vVillage';BGM.play('village');const vIdx=G.node===0?0:G.node<5?1:2,nm=(G.theme.villages||[])[vIdx]||'หมู่บ้านริมทาง',u=G.used||{};
-  const beat=(G.theme.chapters&&G.theme.chapters[G.node])||'หมู่บ้านที่นักเดินทางแวะพัก เตรียมตัวให้พร้อมก่อนออกเดินทางต่อ';
-  set(`<div class=scr><div class=hdr><h1>บท 1-${G.node+1} · ${esc(nm)}</h1><div class=hdr-r>${clkBadge()}${saveBtn()}${codexBtn('vVillage')}${relicBtn('vVillage')}${questBtn('vVillage')}${tradeBtn('vVillage')}${sheetBtn('vVillage')}</div></div>${bar()}${warn()}
+  NET.localView='vVillage';NET.parentView='vVillage';BGM.play('village');const localN=G.node>=8?G.node-8:G.node,vIdx=localN===0?0:localN<5?1:2,nm=(G.theme.villages||[])[vIdx]||'เมืองแห่งการผจญภัย',u=G.used||{};
+  const beat=(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||'หมู่บ้านที่นักเดินทางแวะพัก เตรียมตัวให้พร้อมก่อนออกเดินทางต่อ';
+  set(`<div class=scr><div class=hdr><h1>บท ${chLbl(G.node)} · ${esc(nm)}</h1><div class=hdr-r>${clkBadge()}${elemBtn()}${saveBtn()}${codexBtn('vVillage')}${relicBtn('vVillage')}${questBtn('vVillage')}${tradeBtn('vVillage')}${sheetBtn('vVillage')}</div></div>${bar()}${warn()}
   <div class=card><p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:6px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
   <div class=card style="flex:1;display:flex;flex-direction:column;justify-content:center"><h2>เตรียมตัวในหมู่บ้าน</h2><div class=btn-grid>
   <button onclick="if(isGuest())netSend('vAct','rest');else vRest()"${totalGold()<price(TUNE.restCost)||u.rest?' disabled':''}>พักโรงเตี๊ยม (${price(TUNE.restCost)} ทอง · ฟื้นเต็ม ตื่น 10:00)</button>
   <button onclick=vShop()>ร้านค้า (อาวุธ / เกราะ / คัมภีร์ / ยา / แคมป์)</button>
   <button onclick="openCraft('vVillage')">คราฟของ & วัตถุดิบ (มี ${totalMats()} ชิ้น)</button>
-  <button onclick="openSheet('vVillage',0,'gear')">ตัวละคร / จัดอุปกรณ์ & สกิล</button>
+  <button onclick="openSheet('vVillage',0,'gear')">ตัวละคร / จัดอุปกรณ์ & สกิล</button>${G.node>=8&&G.players.some(p=>!p.t2)?`<button onclick=openPromo() style="background:var(--ac);color:#09180f">✦ พิธีเปลี่ยนคลาสขั้น 2</button>`:''}
   <button onclick=vFarm()${G.node===0||(G.used.farm||0)>=TUNE.farmMax?' disabled':''}>${G.node===0?'ออกล่าฟาร์ม (เปิดหลังออกเดินทาง)':'ออกล่ามอนฟาร์ม EXP (เหลือ '+(TUNE.farmMax-(G.used.farm||0))+' ครั้ง)'}</button>
   <button onclick=vChurch() style="background:#2d2642;color:#f3d8ff">โบสถ์ (ชุบเพื่อน / ซื้อขนนกฟีนิกซ์)${G.players.some(p=>p.hp<=0)?' ⚠':''}</button>
   <button onclick="if(isGuest())netSend('vAct','ask');else vAsk()"${u.ask?' disabled':''}>ถามข่าวจากชาวบ้าน</button>
@@ -1633,7 +1724,7 @@ function applyElem(p,e,el,dm,toughHit=1){
   const isWeak=Array.isArray(e.weakEl)&&e.weakEl.includes(el);
   if(isWeak){
     markWeakSeen(p,e,el);
-    if(!e.broken&&e.tough>0){e.tough=Math.max(0,e.tough-(toughHit+(hasRelic('r_toughbreak')?1:0)));if(e.tough===0)triggerBreak(e,p)}
+    if(!e.broken&&e.tough>0){e.tough=Math.max(0,e.tough-(toughHit+1+(hasRelic('r_toughbreak',p)?1:0)));if(e.tough===0)triggerBreak(e,p)}
   }
   let extra=0,react=null;
   if(e.aura&&e.aura!==el){
@@ -1642,12 +1733,12 @@ function applyElem(p,e,el,dm,toughHit=1){
       react=rx;e.aura=null;if(p)ensureRec(p).react++;
       spawnFloat(`${ELEM[el].ic} ${rx.n}`,'react',rx.col,0,-58);spawnBurst(rx.col);shakeStage();SFX.play('magic');
       lg(`✦ ปฏิกิริยาธาตุ [${rx.n}] บน ${e.name}! (${rx.desc})`);
-      const rAmp=hasRelic('r_reactamp')?1.4:1;
+      const rAmp=hasRelic('r_reactamp',p)?1.4:1;
       if(rx.mult)extra+=Math.round(dm*(rx.mult-1)*rAmp);
       if(rx.bonus)extra+=Math.round(rx.bonus*rAmp);
       if(rx.shred){e.block=0}
       if(rx.trueDmg){e.hp=Math.max(0,e.hp-rx.trueDmg);extra+=rx.trueDmg}
-      if(rx.tough&&!e.broken&&e.tough>0){e.tough=Math.max(0,e.tough-rx.tough);if(e.tough===0)triggerBreak(e,p)}
+      if(!e.broken&&e.tough>0){e.tough=Math.max(0,e.tough-Math.max(2,rx.tough||0));if(e.tough===0)triggerBreak(e,p)}
       if(rx.st&&e.hp>0)addSt(e,rx.st,2);
       if(rx.aoeSplash){const sp=Math.max(2,Math.round(dm*rx.aoeSplash));G.enemies.forEach(o=>{if(o!==e&&o.hp>0){o.hp=Math.max(0,o.hp-sp);if(rx.st)addSt(o,rx.st,2)}})}
     }else e.aura=el;
@@ -1660,8 +1751,8 @@ function hitFoe(p,e,raw,dt,canCrit,el=null,toughHit=1){
     if(e.mech.id==='elem_shift'&&(!el||!(e.weakEl||[]).includes(el)))modM*=0.65;
     if(e.mech.id==='summon_adds'&&G.enemies.some(o=>o!==e&&o.hp>0))modM*=0.65;
   }
-  let dm=Math.max(1,Math.round(dmgTo(p,e,raw)*(1-rs/100)*modM*(e.broken?(hasRelic('r_breakdmg')?1.6:1.3):1)));
-  const cr=canCrit&&((hasRelic('r_turn3crit')&&G.turn%3===0)||Math.random()*100<D.crit);if(cr)dm=Math.round(dm*D.critDmg/100);
+  let dm=Math.max(1,Math.round(dmgTo(p,e,raw)*(1-rs/100)*modM*(e.broken?(hasRelic('r_breakdmg',p)?1.6:1.3):1)));
+  const cr=canCrit&&((hasRelic('r_turn3crit',p)&&G.turn%3===0)||Math.random()*100<D.crit);if(cr){dm=Math.round(dm*D.critDmg/100);if(!e.broken&&e.tough>0){e.tough=Math.max(0,e.tough-1);if(e.tough===0)triggerBreak(e,p)}}
   const elRes=applyElem(p,e,el,dm,toughHit);
   const wasAlive=e.hp>0;
   const b=Math.min(e.block,dm);e.block-=b;dm-=b;e.hp=Math.max(0,e.hp-dm);
@@ -1680,7 +1771,7 @@ function mkEnemy(k,rate,boss,customFoe,cnt,idx){
   const nt=isDeepNight(),bm=boss?M.bossHp:1,ba=boss?M.bossAtk:1;
   const splitHp=cnt===1?1:cnt===2?.64:.48;
   const hp=Math.max(6,Math.round(M.hp(rate)*(boss?bm:bi.hp)*TUNE.partyHp(n)*(nt?TUNE.nightHp:1)*splitHp));
-  const atk=Math.max(2,Math.round((M.atk(rate)*ba+(bi.ab||0))*TUNE.partyAtk(n)*(nt?TUNE.nightAtk:1)*(cnt>1?.85:1)));
+  const cqA=G.act1Choice==='destroy'&&G.node>=8?1.1:1;const atk=Math.max(2,Math.round((M.atk(rate)*ba+(bi.ab||0))*TUNE.partyAtk(n)*(nt?TUNE.nightAtk:1)*(cnt>1?.85:1)*cqA));
   const lv=boss?Math.max(3,rate*2):Math.max(1,Math.round(rate*1.5)+d(2)-1);
   const tr=boss?B.trait:(bi.trait||{n:'สัญชาตญาณป่า',desc:'มอนสเตอร์ทั่วไป'});
   const pP=G.players.filter(p=>p.hp>0).reduce((s,p)=>s+p.hp,0)+n*16;
@@ -1688,7 +1779,7 @@ function mkEnemy(k,rate,boss,customFoe,cnt,idx){
   const baseSpd=(boss?B.spd:(bi.spd||20))+Math.floor(lv*.7);
   const toughMax=boss?(B.tough||6):(bi.tough||3),weakEl=boss?(B.weak||['light','fire']):(bi.weak||['fire','wind']);
   const bMech=boss?(e0.mech||BOSS_MECHS[Math.floor(Math.random()*BOSS_MECHS.length)]):null;
-  return{k,boss,mech:bMech,phase2:false,charging:false,countering:false,rate,lv,baseSpd,tough:toughMax,toughMax,weakEl:weakEl.slice(),aura:null,broken:false,baseName:String(e0.name).slice(0,34),night:nt,isQuest:!!(customFoe&&customFoe.isQuest),name:(String(e0.name).slice(0,34)+suffix),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:tr.startBlock||0,st:{},mv:bi.mv||B.mv,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',trait:tr,weak:hp+atk*6<pP*.85};
+  return{k,boss,mech:bMech,phase2:false,charging:false,countering:false,rate,lv,baseSpd,tough:toughMax,toughMax,weakEl:weakEl.slice(),aura:null,broken:false,baseName:String(e0.name).slice(0,34),night:nt,isQuest:!!(customFoe&&customFoe.isQuest),isMiniBoss:!!(customFoe&&customFoe.isMiniBoss),name:(String(e0.name).slice(0,34)+suffix),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:tr.startBlock||0,st:{},mv:bi.mv||B.mv,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',trait:tr,weak:hp+atk*6<pP*.85};
 }
 function startCombat(k,rate,farm,campAmbush,customFoe){
   const boss=k==='boss';
@@ -1703,7 +1794,7 @@ function startCombat(k,rate,farm,campAmbush,customFoe){
   G.farm=!!farm;G.campAmbush=!!campAmbush;G.cRate=rate;G.cBiome=k;
   G.enemies=Array.from({length:cnt},(_,idx)=>mkEnemy(k,rate,boss,customFoe,cnt,idx));
   recordBestiary(G.enemies,false);
-  G.turn=1;G.players.forEach(p=>{p.block=hasRelic('r_startshield')?4:0;p.cds=p.abs.map(()=>0)});G.choice=G.players.map(()=>'atk');
+  G.turn=1;G.players.forEach(p=>{p.block=hasRelic('r_startshield',p)?4:0;p.cds=p.abs.map(()=>0)});G.choice=G.players.map(()=>'atk');
   pickAll();newTurnUI(!!campAmbush);vCombat();
 }
 function pickOne(e){
@@ -1860,7 +1951,7 @@ function vCombat(){
   const fl=P.filter((p,i)=>p.hp>0&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length;
   aliveTgt();
   set(`<div class="stage${isNt?' night':''}">
-  <div class=top><div class=tl><span class=mu>เทิร์น ${G.turn}${G.farm?' · ฟาร์ม':G.campAmbush?' · บุกแคมป์':''}</span>${clkBadge()}<button class=mini onclick=toggleLog()>บันทึก</button><button class=mini onclick=toggleChat()>💬 แชท/ปิง</button><button class=mini onclick=toggleFS()>เต็มจอ</button></div>
+  <div class=top><div class=tl><span class=mu>เทิร์น ${G.turn}${G.farm?' · ฟาร์ม':G.campAmbush?' · บุกแคมป์':''}</span>${clkBadge()}<button class=mini onclick=toggleLog()>บันทึก</button>${elemBtn()}<button class=mini onclick=toggleChat()>💬 แชท/ปิง</button><button class=mini onclick=toggleFS()>เต็มจอ</button></div>
    <button class=fleeb onclick=openFlee()${isBoss?' disabled title="บอสหนีไม่ได้"':''}>หลบหนี${isBoss?'':` (${fl}/${Math.ceil(al/2)})`}</button></div>
   ${G.warn?`<div class=warn style="margin:0">${esc(G.warn)}</div>`:''}
   <div class=mid>
@@ -2009,7 +2100,7 @@ async function useAbility(p,a,j){
     notes.push(applied.length?`สร้างสถานะ (${applied.join(', ')})`:'สร้างสถานะผิดปกติ');
   }
   if(a.selfSt)addSt(p,a.selfSt,STATUS[a.selfSt].dur);
-  if(a.prio&&hasRelic('r_priosta'))p.sta=Math.min(p.staMax,p.sta+1);
+  if(a.prio&&hasRelic('r_priosta',p))p.sta=Math.min(p.staMax,p.sta+1);
   if(!usesMp(a)){const mg=gainMp(p,TUNE.nonMpRegen||2);if(mg>0)notes.push(`ฟื้น MP +${mg}`)}
   if(a.afterFx){
     const af=a.afterFx,an=[];
@@ -2151,7 +2242,7 @@ async function turn(){
 const endTurn=once(turn);
 function gainExp(p,x){
   let n=0;const gained={};if(p.lv>=TUNE.maxLv)return{n:0,gained};p.exp+=x;
-  const gr=(CLASSES[p.carch]&&CLASSES[p.carch].grow)||{};
+  const gr=p.grow||(CLASSES[p.carch]&&CLASSES[p.carch].grow)||{};
   while(p.lv<TUNE.maxLv&&p.exp>=TUNE.expNeed(p.lv)){
     p.exp-=TUNE.expNeed(p.lv);p.lv++;p.sp++;n++;
     Object.entries(gr).forEach(([s,v])=>{p.stats[s]=(p.stats[s]||0)+v;gained[s]=(gained[s]||0)+v});
@@ -2168,16 +2259,16 @@ function won(){
   addPartyGold(g);if(pt)addPartyPots(1);
   // ดรอปวัตถุดิบตามพื้นที่
   let matTxt='';
-  if(hasRelic('r_matfinder')||Math.random()<TUNE.matDrop+lk){const ms=b.mats||Object.keys(MATS),mid=ms[Math.floor(Math.random()*ms.length)],q=(cnt>1?d(2):1)+(hasRelic('r_matfinder')?1:0);addMat(mid,q);matTxt=` · ${MATS[mid].n} ×${q}`}
+  if(hasRelic('r_matfinder')||Math.random()<TUNE.matDrop+lk){const ms=b.mats||Object.keys(MATS),mid=ms[Math.floor(Math.random()*ms.length)],cqMat=G.act1Choice==='destroy'&&G.node>=8?2:1,q=((cnt>1?d(2):1)+(hasRelic('r_matfinder')?1:0))*cqMat;addMat(mid,q);matTxt=` · ${MATS[mid].n} ×${q}`}
   const bks=Object.keys(BOOKS).filter(k=>BOOKS[k].tier<=(rate>=4?2:1)),bkid=(!G.farm&&Math.random()<TUNE.bookDrop+lk)?bks[Math.floor(Math.random()*bks.length)]:null;
   if(bkid){const lucky=al.filter(p=>p.hp>0)[0]||al[0];lucky.bag.push(bkid)}
   // เช็ก Side Quest ปราบมอนสำเร็จ!
   let qTxt='';
   if(G.activeQuestFight){const q=G.quests.find(x=>x.id===G.activeQuestFight);if(q&&!q.done)qTxt=completeQuest(q);G.activeQuestFight=null}
-  G.players.forEach(p=>{p.st={};p.cds=p.abs.map(()=>0);if(p.hp>0&&hasRelic('r_lifesteal')){p.hp=Math.min(p.max,p.hp+4);p.sta=Math.min(p.staMax,p.sta+3)}});
+  G.players.forEach(p=>{p.st={};p.cds=p.abs.map(()=>0);if(p.hp>0&&hasRelic('r_lifesteal',p)){p.hp=Math.min(p.max,p.hp+4);p.sta=Math.min(p.staMax,p.sta+3)}});
   if(G.campAmbush)restToMorning();
   G.next=`ชนะศัตรู (${cnt} ตัว)! ได้ EXP +${xp} · ทองรวม +${g}${matTxt}${pt?' · ยา +1':''}${bkid?' · '+BOOKS[bkid].n:''}${G.campAmbush?' · รุ่งเช้า 10:00 แล้ว':''}`;
-  if(G.lvl&&G.lvl.length)SFX.play('levelup');else SFX.play('quest');G.qWin=qTxt;G.offerRelic=!!(qTxt||(!G.farm&&(cnt>=2||rate>=4)&&Math.random()<.45));restoreFarmParty();vWin();
+  if(G.lvl&&G.lvl.length)SFX.play('levelup');else SFX.play('quest');G.qWin=qTxt;const beatMini=G.enemies.some(e=>e.isMiniBoss);G.offerRelic=!!(beatMini||qTxt||(!G.farm&&(cnt>=2||rate>=4)&&Math.random()<.45));restoreFarmParty();vWin();
 }
 function vWin(){
   const afterWin=()=>G.farm?(G.msg=G.next,vVillage()):(G.msg=G.next,G.campAmbush=false,vNode());
@@ -2228,9 +2319,122 @@ function pickEnding(win,choiceId,doneQ){
   if(choiceId==='claim')return ENDINGS.find(e=>e.id==='usurper')||ENDINGS[3];
   return ENDINGS.find(e=>e.id==='liberator')||ENDINGS[1];
 }
+
+/* ---------- ระบบเปลี่ยนคลาสขั้น 2 (บท 2-1 · 2 ทางเลือกต่อคลาสพื้นฐาน แทนที่สกิลคลาสเดิม) ---------- */
+function openPromo(){
+  G.promoDone={};
+  G.players.forEach((p,i)=>{
+    if(p.t2){G.promoDone[i]=true;return}
+    if(p.isBot){
+      const opts=CLASSES_T2[p.carch]||[];
+      if(opts.length)promotePlayer(p,opts[Math.floor(Math.random()*opts.length)]);
+      G.promoDone[i]=true;
+    }
+  });
+  if(humanIdxs(false).every(i=>G.promoDone[i])){vVillage();return}
+  vPromo();
+}
+function promotePlayer(p,t2){
+  if(!p||!t2||p.t2)return;
+  p.t2=t2.id;p.cls=t2.name;p.grow=t2.grow;
+  p.cb=Object.assign({},p.cb||{});
+  Object.entries(t2.bonus||{}).forEach(([k,v])=>{p.cb[k]=(p.cb[k]||0)+v});
+  // แทนที่สกิลคลาสเดิม (abs[1]) ด้วยสกิลคลาสขั้น 2
+  const newAb=mkAb(t2.ab,'class');
+  if(p.abs.length>1){p.abs[1]=newAb;p.cds[1]=0}else{p.abs.push(newAb);p.cds.push(0)}
+  recalc(p,true);
+}
+function curPromoIdx(){
+  if(isOnline())return NET.myIdx;
+  const nx=G.players.findIndex((p,i)=>!p.isBot&&!G.promoDone[i]);
+  return nx>=0?nx:0;
+}
+function vPromo(){
+  NET.localView='vPromo';
+  const pi=curPromoIdx(),p=G.players[pi]||G.players[0],opts=CLASSES_T2[p.carch]||[];
+  const hs=humanIdxs(false),doneCnt=hs.filter(i=>G.promoDone&&G.promoDone[i]).length;
+  if(G.promoDone&&G.promoDone[pi]){
+    set(`<div class=scr><div class=hdr><h1>✦ เปลี่ยนคลาสขั้น 2 สำเร็จ! <small>รอเพื่อน (${doneCnt}/${hs.length})</small></h1></div>
+    <div class=center-wrap><div class=card style="text-align:center"><h2>✨ ${esc(p.name)} เลื่อนขั้นเป็น [${esc(p.cls)}] แล้ว!</h2><p class=mu>กำลังรอเพื่อนคนอื่นเลือกสายคลาสขั้น 2 (${doneCnt}/${hs.length})…</p></div></div></div>`);
+    if(isHost())netSync('vPromo');
+    return;
+  }
+  const oldAb=p.abs[1];
+  set(`<div class=scr><div class=hdr><h1>✦ พิธีเปลี่ยนคลาสขั้น 2 · ${esc(p.name)} <small>${esc(p.cls)} → เลือก 1 สาย${isOnline()?` (${doneCnt}/${hs.length})`:''}</small></h1></div>
+  <div class=card style="margin-bottom:8px"><p style="margin:0">เลือกสายอาชีพขั้น 2 ของคุณ จะได้รับโบนัสสเตตัสใหม่ การเติบโตเป็น <b>+3 แต้ม/เลเวล</b> และ<b>แทนที่สกิลคลาสเดิม (${oldAb?esc(oldAb.name):'-'})</b> ด้วยสกิลขั้น 2 ทันที!</p></div>
+  <div class=g2 style="flex:1">
+    ${opts.map(t2=>`<div class=card style="display:flex;flex-direction:column;gap:8px">
+      <h2 style="color:var(--warn)">✦ ${esc(t2.name)}</h2>
+      <p style="margin:0">${esc(t2.desc)}</p>
+      <div class=abmini><b>โบนัสคลาสเพิ่ม:</b> ${itTxt(t2.bonus)}<br><b>เติบโต/เลเวลใหม่:</b> ${growTxt(t2.grow)}</div>
+      <div class=abmini style="border-color:var(--ac)"><b>สกิลคลาสใหม่: ${esc(t2.ab.name)}</b> (${abCost(t2.ab)} ${abResLbl(t2.ab)})<br><span class=mu>${esc(t2.ab.desc)}</span></div>
+      <button style="margin-top:auto;width:100%" onclick="choosePromo('${t2.id}')">เลือกสาย ${esc(t2.name)} ▶</button>
+    </div>`).join('')}
+  </div></div>`);
+  if(isHost())netSync('vPromo');
+}
+function applyPromo(pi,branchId){
+  const p=G.players[pi],t2=(CLASSES_T2[p.carch]||[]).find(x=>x.id===branchId);
+  if(!p||!t2)return;
+  promotePlayer(p,t2);G.promoDone[pi]=true;SFX.play('levelup');
+  if(humanIdxs(false).every(i=>G.promoDone[i])){G.msg='ปาร์ตี้เลื่อนขั้นสู่คลาสเทียร์ 2 ครบทุกคนแล้ว! พร้อมลุยองก์ 2';vVillage()}
+  else vPromo();
+}
+function choosePromo(branchId){
+  const pi=curPromoIdx();
+  if(isGuest()){G.promoDone[pi]=true;netSend('promo',branchId);vPromo();return}
+  applyPromo(pi,branchId);
+}
+
+/* ---------- เปลี่ยนผ่านจากองก์ 1 (บท 1-8) เข้าสู่องก์ 2 (บท 2-1 ถึง 2-8) ---------- */
+const FB_ACT2={
+ theme:'รอยแยกแห่งสุริยุปราคา (องก์ 2)',
+ premise:'แม้จักรพรรดิเงามายาจะถูกโค่นลงแล้ว แต่แรงสะเทือนจากศึกตัดสินได้ปลุกผนึกโบราณใต้พิภพให้ตื่นขึ้น รอยแยกมิติขนาดมหึมาเปิดออกเหนือภูเขาไฟ ธารน้ำแข็ง และวิหารลอยฟ้า',
+ goal:'ปาร์ตี้ต้องยกระดับพลังสู่คลาสขั้น 2 บุกฝ่าดินแดนธาตุทั้งสี่ และสยบจอมเทพแห่งรอยแยกก่อนที่โลกจะแตกสลาย!',
+ intro:'ประตูเมืองหลวงแห่งองก์ 2 เปิดต้อนรับเหล่าวีรบุรุษที่รอดชีวิตจากม่านหมอก เสียงระฆังฉุกเฉินดังกึกก้องเมื่อท้องฟ้าเปลี่ยนเป็นสีแดงฉาน',
+ chapters:[
+  'ปาร์ตี้มาถึงป้อมปราการหลวงเพื่อทำพิธีเลื่อนขั้นสู่คลาสเทียร์ 2 และเตรียมเสบียงระดับสูงสำหรับองก์ 2',
+  'ก้าวเข้าสู่เขตแดนธาตุอันแปรปรวน ทั้งภูเขาไฟลาวา ธารน้ำแข็ง และวิหารลอยฟ้าต่างเต็มไปด้วยอสูรระดับสูง',
+  'พลังจากรอยแยกเริ่มรุนแรงขึ้น เศษเสี้ยวอสูรแห่งความว่างเปล่าเริ่มปรากฏตัวตามเส้นทาง',
+  'มาถึงเมืองด่านกลางทางแห่งองก์ 2 ช่างตีเหล็กและพ่อค้าพร้อมขายอุปกรณ์ระดับสูงให้ปาร์ตี้',
+  'เบื้องหน้าคือหุบเขาชั้นใน มีขุนพลมินิบอสผู้พิทักษ์เฝ้าทางเข้าสู่เขตต้องห้ามอยู่!',
+  'ผ่านมินิบอสมาได้ อากาศเต็มไปด้วยมานาเข้มข้น ศัตรูทุกตัวล้วนเป็นระดับชั้นยอด',
+  'ถึงป้อมปราการสุดท้ายก่อนวิหารรอยแยก เตรียมยา ขนนกฟีนิกซ์ และอุปกรณ์ Tier 4 ให้พร้อมที่สุด',
+  'ใจกลางรอยแยกมิติเปิดอ้าอยู่เบื้องหน้า ศึกตัดสินสุดท้ายขององก์ 2 เริ่มต้นขึ้นแล้ว!'
+ ],
+ boss:{name:'จอมเทพแห่งรอยแยก โครนอส',desc:'ผู้พิทักษ์มิติที่ตื่นขึ้นจากผลพวงแห่งศึกองก์ 1'},
+ villages:['ป้อมปราการหลวงเอลเดรีย','เมืองด่านคริสตัล','ป้อมปราการแห่งรุ่งอรุณ']
+};
+async function startAct2(choiceId){
+  G.act1Choice=choiceId;
+  const cq=ACT2_CONSEQ[choiceId]||ACT2_CONSEQ.purify;
+  if(cq.fame)G.fame+=cq.fame;
+  loading('กำลังเปิดม่านองก์ 2 (บท 2-1 ถึง 2-8)…');
+  if(isHost())netBroadcast({type:'loading',txt:'ชัยชนะเหนือองก์ 1! กำลังสร้างเรื่องราวและบอสใหม่ขององก์ 2…'});
+  const chObj=FINAL_CHOICES.find(c=>c.id===choiceId);
+  const o=await ai(`คุณคือผู้เล่าเรื่องเกม D&D แนวอนิเมะแฟนตาซี ปาร์ตี้เพิ่งชนะบอสองก์ 1 ("${G.theme.boss.name}") และเลือก "${chObj?chObj.label:choiceId}" จงสร้างเนื้อเรื่อง "องก์ 2 (บท 2-1 ถึง 2-8)" ที่มีปมปัญหาใหม่ต่อเนื่องจากการเลือกนี้ และบอสใหญ่องก์ 2 ตัวใหม่ ตอบ JSON เท่านั้น ภาษาไทย:
+{"theme":"ชื่อเรื่ององก์ 2","premise":"ปมปัญหาใหม่ 2-3 ประโยคที่เกิดจากผลของการเลือกจบองก์ 1","goal":"เป้าหมายองก์ 2 1-2 ประโยค","intro":"ฉากเปิดองก์ 2","chapters":["2-1","2-2","2-3","2-4","2-5","2-6","2-7","2-8"],"boss":{"name":"","desc":"","mechId":"phase_enrage|elem_shift|charge_nuke|summon_adds|curse_drain|counter_stance","mechName":"","mechDesc":""},"villages":["เมือง 2-1","เมือง 2-4","ป้อม 2-7"]}`,x=>x&&x.theme&&x.boss&&x.boss.name);
+  const src=o||FB_ACT2;
+  const bm0=BOSS_MECHS.find(x=>x.id===(src.boss&&src.boss.mechId))||BOSS_MECHS[Math.floor(Math.random()*BOSS_MECHS.length)];
+  G.theme=Object.assign({},G.theme,{
+    theme:String(src.theme||FB_ACT2.theme).slice(0,60),
+    premise:String(src.premise||FB_ACT2.premise).slice(0,450),
+    goal:String(src.goal||FB_ACT2.goal).slice(0,220),
+    intro:String(src.intro||FB_ACT2.intro).slice(0,500),
+    chapters:Array.isArray(src.chapters)&&src.chapters.length>=8?src.chapters.slice(0,8):FB_ACT2.chapters.slice(),
+    villages:Array.isArray(src.villages)&&src.villages.length>=3?src.villages.slice(0,3):FB_ACT2.villages.slice(),
+    boss:{name:String((src.boss&&src.boss.name)||FB_ACT2.boss.name).slice(0,40),desc:String((src.boss&&src.boss.desc)||FB_ACT2.boss.desc).slice(0,160),
+      mech:{id:bm0.id,ic:bm0.ic,n:String((src.boss&&src.boss.mechName)||bm0.n).slice(0,40),desc:String((src.boss&&src.boss.mechDesc)||bm0.desc).slice(0,180)}}
+  });
+  G.players.forEach(p=>{if(p.hp<=0)p.hp=Math.ceil(p.max*.5);p.st={}});
+  const goAct2=()=>{G.node=8;G.seenNode={};enterNode(`เข้าสู่องก์ 2! ผลพวงจากองก์ 1: ${cq.n} (${cq.desc})`,true)};
+  if(isHost())netBroadcast({type:'prologue',theme:G.theme});
+  playPrologue(goAct2);
+}
 const resolveFinalChoice=once(async()=>{
   const hv=G.players.map((p,i)=>p.isBot?null:(G.finalVotes&&G.finalVotes[i])).filter(Boolean);
   const {win:choiceId}=majority(hv.length?hv:[FINAL_CHOICES[0].id]);
+  if(G.node<8){await startAct2(choiceId);return}
   const doneQ=G.quests.filter(q=>q.done).length;
   const endObj=pickEnding(true,choiceId,doneQ);
   await finish(true,endObj,choiceId);
@@ -2405,6 +2609,26 @@ const BGM=(()=>{
            'B4','C5','B4','A4','G4','Fs4','E4',0,'Fs4','G4','Fs4','Ds4','E4',0,0,0],
       bas:['E3',0,'B3',0,'C3',0,'G3',0,'A3',0,'B3',0,'E3',0,'B3',0,
            'E3',0,'G3',0,'C3',0,'A3',0,'B3',0,'B3',0,'E3',0,0,0]},
+    volcano:{n:'ภูเขาไฟลาวา',bpm:124,lead:'sawtooth',bass:'square',perc:1,
+      mel:['D4','F4','Gs4','A4','G4','F4','E4','D4','A4','Gs4','F4','E4','D4',0,'A3',0,
+           'D4','F4','A4','As4','A4','G4','F4','E4','F4','G4','A4','Gs4','D4',0,0,0],
+      bas:['D3','D3','A3',0,'Gs3',0,'A3',0,'F3','F3','C3',0,'D3','A3','D3',0,
+           'D3','D3','A3',0,'As3',0,'A3',0,'G3',0,'A3',0,'D3','A3','D3',0]},
+    glacier:{n:'ธารน้ำแข็ง',bpm:94,lead:'sine',bass:'triangle',
+      mel:['E5','B4','G4','B4','Fs5','B4','G4','B4','G5','Fs5','E5','D5','B4',0,'G4',0,
+           'E5','D5','B4','A4','B4','D5','E5',0,'D5','B4','A4','Fs4','E4',0,0,0],
+      bas:['E3',0,'B3',0,'D3',0,'A3',0,'C3',0,'G3',0,'B3',0,'Fs3',0,
+           'C3',0,'G3',0,'D3',0,'A3',0,'B3',0,'Fs3',0,'E3',0,0,0]},
+    sky:{n:'วิหารลอยฟ้า',bpm:114,lead:'triangle',bass:'sine',
+      mel:['C5','E5','G5','E5','F5','A5','G5',0,'E5','D5','C5','G4','A4','B4','C5',0,
+           'D5','F5','A5','G5','E5','C5','D5',0,'E5','G5','A5','B5','C5',0,0,0],
+      bas:['C3',0,'G3',0,'F3',0,'C4',0,'A3',0,'E3',0,'F3',0,'G3',0,
+           'D3',0,'A3',0,'C3',0,'G3',0,'F3',0,'G3',0,'C3',0,0,0]},
+    abyss:{n:'หุบเขาเงา',bpm:102,lead:'sawtooth',bass:'triangle',perc:1,
+      mel:['Cs4','E4','G4','Fs4','E4','Cs4','B3',0,'Cs4','G4','Fs4','E4','Ds4',0,0,0,
+           'E4','G4','As4','A4','G4','Fs4','E4','Ds4','Cs4','B3','Cs4','G4','Cs4',0,0,0],
+      bas:['Cs3',0,'Gs3',0,'A3',0,'E3',0,'Fs3',0,'Cs3',0,'Gs3',0,'Gs3',0,
+           'A3',0,'E3',0,'B3',0,'Fs3',0,'Gs3',0,'Gs3',0,'Cs3',0,0,0]},
     battle:{n:'ต่อสู้!',bpm:148,lead:'square',bass:'sawtooth',perc:1,
       mel:['A4','A4','C5','B4','A4','E4','G4','A4','B4','C5','D5','C5','B4','A4','G4','E4',
            'A4','C5','E5','D5','C5','B4','A4','G4','A4','B4','C5','E5','A5',0,'E5',0],

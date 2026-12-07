@@ -4,7 +4,7 @@
    - BIO       เพิ่ม weak (จุดอ่อนธาตุของมอนในพื้นที่) และ tough (เกจเกราะ Toughness) */
 window.DNR_DATA={
 TUNE:{potHeal:7,potSta:5,potMp:10,potCost:8,restCost:5,campCost:12,churchRevive:20,reviveCost:45,fleeDC:12,hitDC:8,staAtk:1,staAbl:2,guardSta:2,chargeSta:5,chargeMp:5,nonMpRegen:2,eHit:6,
-  classPick:7, intSense:16, weakSense:15,
+  classPick:7, intSense:16, weakSense:12,
   travelMin:45, exploreMin:30, nightStart:18, nightEnd:6,
   nightHp:1.15, nightAtk:1.2, nightDc:2, campAmbushDay:.20, campAmbushNight:.45, guardDrop:.15,
   multiHit:n=>n<=2?1:n<=3?2:n<=4?3:4,
@@ -12,7 +12,7 @@ TUNE:{potHeal:7,potSta:5,potMp:10,potCost:8,restCost:5,campCost:12,churchRevive:
   partyAtk:n=>[0,.73,1.02,1.14,1.28,1.42][n]||1,
   maxLv:99, maxSkills:5, maxRelics:3, bookDrop:.14, matDrop:.75, expNeed:lv=>Math.round(15+lv*lv*2+lv*8), evDcStep:1.3, farmMax:3, scUnit:.012,
   MON:{hp:r=>15+r*7.1,atk:r=>3.4+r*1.02,exp:r=>12+r*9,gold:r=>1+(r-1)*.3,bossHp:2.15,bossAtk:1.28},
-  boss:{dodge:8,spd:30,tough:8,weak:['light','fire','wind'],edt:'phys',res:{phys:15,magic:15},
+  boss:{dodge:8,spd:30,tough:6,weak:['light','fire','wind'],edt:'phys',res:{phys:15,magic:15},
     trait:{id:'boss_aura',n:'อาณาเขตจักรพรรดิ',desc:'เริ่มต่อสู้พร้อมโล่ 8 และมีเมคานิกเฉพาะตัวสุดโหดประจำบอส',startBlock:8},
     mv:['atk','heavy','rend','burn','curse','rage','sweep','drain','guard']}},
 
@@ -122,7 +122,11 @@ MATS:{
  bone:{n:'กระดูกมังกรโบราณ',desc:'ชิ้นส่วนกระดูกมีออร่าลึกลับ'},
  gem:{n:'อัญมณีอัสทรา',desc:'หินสีสวยงามใช้ฝังเครื่องประดับ'},
  oil:{n:'น้ำมันตะเกียงเวท',desc:'เชื้อเพลิงสำหรับตั้งแคมป์และอาวุธไฟ'},
- essence:{n:'แก่นวิญญาณ',desc:'พลังงานเข้มข้นจากซากโบราณและอสูรระดับสูง'}
+ essence:{n:'แก่นวิญญาณ',desc:'พลังงานเข้มข้นจากซากโบราณและอสูรระดับสูง'},
+ magma:{n:'แกนหินหนืด',desc:'หินอัคนีร้อนระอุจากภูเขาไฟ'},
+ frost:{n:'ผลึกเหมันต์',desc:'เกล็ดน้ำแข็งนิรันดร์จากธารน้ำแข็ง'},
+ aether:{n:'ขนนกอีเธอร์',desc:'ขนนกเรืองแสงจากวิหารลอยฟ้า'},
+ voidcore:{n:'แกนสุญญากาศ',desc:'สสารความมืดเข้มข้นจากหุบเขาเงา'}
 },
 
 RECIPES:[
@@ -137,7 +141,11 @@ RECIPES:[
  {id:'rc_sunmace',n:'คทาตะวัน',desc:'กระบองศักดิ์สิทธิ์สำหรับผู้ช่วยนักบวช (WIS+1, โจมตี+4)',need:{iron:1,crystal:2},out:{item:'sunmace'}},
  {id:'rc_silverlute',n:'พิณแสงจันทร์',desc:'พิณเวทย์สำหรับนักดนตรี (CHA+1, โจมตีเวทย์+4)',need:{wood:2,gem:1,crystal:1},out:{item:'silverlute'}},
  {id:'rc_beastarmor',n:'เกราะหนังอสูร',desc:'ชุดเกราะคล่องตัว (DEF+3, HP+3)',need:{hide:3,bone:1},out:{item:'beastarmor'}},
- {id:'rc_luckyring',n:'แหวนอัญมณีอัสทรา',desc:'เครื่องประดับเพิ่มโชคและพลัง (CHA+2, DEX+1)',need:{gem:2,iron:1},out:{item:'luckyring'}}
+ {id:'rc_luckyring',n:'แหวนอัญมณีอัสทรา',desc:'เครื่องประดับเพิ่มโชคและพลัง (CHA+2, DEX+1)',need:{gem:2,iron:1},out:{item:'luckyring'}},
+ {id:'rc_magma_sw',n:'ดาบอัคนีสุริยัน',desc:'ดาบไฟระดับสูง (ATK+9, STR+3, ธาตุไฟ)',need:{magma:2,iron:2,essence:1},out:{item:'sw_magma'}},
+ {id:'rc_frost_st',n:'คทาธารน้ำแข็งนิรันดร์',desc:'คทาเวทน้ำแข็ง (ATK+9, INT+4, MP+6)',need:{frost:2,crystal:2,essence:1},out:{item:'st_frost'}},
+ {id:'rc_aether_arm',n:'เกราะปีกอีเธอร์',desc:'เกราะระดับสูง (DEF+6, MDEF+5, HP+10)',need:{aether:2,cloth:2,gem:1},out:{item:'body_aether'}},
+ {id:'rc_void_ring',n:'แหวนแกนสุญญากาศ',desc:'แหวนมิติมืด (INT+4, STR+3, MP+8, HP+6)',need:{voidcore:2,gem:2},out:{item:'ring_void'}}
 ],
 
 BIO_MOBS:{
@@ -164,34 +172,54 @@ BIO_MOBS:{
  ruins:{
   early:[{name:'โครงกระดูกอัศวิน',desc:'นักรบโบราณที่ฟื้นคืนชีพเฝ้าซาก'},{name:'วิญญาณตะเกียง',desc:'ดวงไฟวิญญาณที่ดูดกลืนพลังชีวิต'}],
   deep:[{name:'ดูลาฮานไร้เศียร',desc:'อัศวินมืดแห่งซากปรักหักพัง'},{name:'ลิชฝึกหัดแห่งเงา',desc:'จอมเวทโครงกระดูกผู้ใช้คาถาต้องห้าม'}]
- }
+ },
+ volcano:{early:[{name:'ซาลาแมนเดอร์ลาวา',desc:'อสูรเพลิงเกล็ดหินหนืด'},{name:'อัศวินถ่านเพลิง',desc:'นักรบเกราะเหล็กที่ลุกเป็นไฟ'}],deep:[{name:'อิฟรีตเจ้าภูเขาไฟ',desc:'จิตวิญญาณเพลิงโบราณสุดคลั่ง'},{name:'มังกรเพลิงคริมสัน',desc:'มังกรลาวาที่พ่นเปลวไฟล้างผลาญ'}]},
+ glacier:{early:[{name:'หมาป่าเหมันต์',desc:'หมาป่าเขี้ยวน้ำแข็งว่องไว'},{name:'โกเลมผลึกน้ำแข็ง',desc:'หุ่นศิลาน้ำแข็งที่สะท้อนเวท'}],deep:[{name:'วาลคีรีหิมะทมิฬ',desc:'นักรบน้ำแข็งผู้เยือกเย็น'},{name:'ไวเวิร์นธารน้ำแข็ง',desc:'มังกรน้ำแข็งแห่งยอดเขาหิมะ'}]},
+ sky:{early:[{name:'กริฟฟอนเมฆา',desc:'อสูรมีปีกผู้พิทักษ์วิหารลอยฟ้า'},{name:'หุ่นเชิดแสงแอสทรา',desc:'จักรกลเวทแสงโบราณ'}],deep:[{name:'เซราฟิมผู้ร่วงหล่น',desc:'ทูตสวรรค์ปีกหักที่แผ่รัศมีแสง'},{name:'มังกรวายุสวรรค์',desc:'มังกรผู้ควบคุมพายุเหนือเมฆ'}]},
+ abyss:{early:[{name:'เงาเคียวทมิฬ',desc:'นักล่าจากรอยแยกมิติ'},{name:'อสูรตาเดียวแห่งความว่าง',desc:'สัตว์ประหลาดที่ดูดกลืนมานา'}],deep:[{name:'อัศวินแห่งความว่างเปล่า',desc:'นักรบเกราะมืดไร้ใบหน้า'},{name:'จอมมารเงาอเวจี',desc:'อสูรระดับสูงผู้คุมหุบเขาเงา'}]}
 },
 
 /* weak = จุดอ่อนธาตุของมอนในพื้นที่นั้น, tough = เกจ Toughness ก่อนติด BREAK */
 BIO:{
- forest:{dodge:6,spd:24,tough:3,weak:['fire','wind'],edt:'phys',res:{phys:0,magic:10},n:'ป่า',hint:'ศัตรูคล่องตัว มีพิษ ดรอปสมุนไพร/ไม้',hp:.95,ab:0,g:[6,11],pot:.3,mats:['herb','wood','hide','fang'],
+ forest:{dodge:6,spd:24,tough:2,weak:['fire','wind','dark'],edt:'phys',res:{phys:0,magic:10},n:'ป่า',hint:'ศัตรูคล่องตัว มีพิษ ดรอปสมุนไพร/ไม้',hp:.95,ab:0,g:[6,11],pot:.3,mats:['herb','wood','hide','fang'],
   trait:{id:'shadow_hide',n:'พรางตัวในเงาไม้',desc:'หลบหลีกเก่ง และมักเปิดฉากด้วยพิษ'},mv:['atk','heavy','bite','guard']},
- cave:{dodge:8,spd:26,tough:3,weak:['light','water'],edt:'phys',res:{phys:10,magic:0},n:'ถ้ำ',hint:'ศัตรูอึด มีคลื่นกระแทก ดรอปแร่/กระดูก',hp:1.12,ab:0,g:[10,16],pot:.2,mats:['iron','bone','crystal','fang'],
+ cave:{dodge:8,spd:26,tough:2,weak:['light','water','earth'],edt:'phys',res:{phys:10,magic:0},n:'ถ้ำ',hint:'ศัตรูอึด มีคลื่นกระแทก ดรอปแร่/กระดูก',hp:1.12,ab:0,g:[10,16],pot:.2,mats:['iron','bone','crystal','fang'],
   trait:{id:'echo_call',n:'คลื่นเสียงสะท้อน',desc:'มีโอกาสใช้คลื่นกระแทกทำให้มึนงง',startBlock:2},mv:['atk','heavy','curse','shock','guard']},
- river:{dodge:5,spd:25,tough:3,weak:['earth','wind'],edt:'magic',res:{phys:10,magic:10},n:'แม่น้ำ',hint:'ศัตรูว่องไว ใช้คลื่นน้ำเวทย์ ดรอปสมุนไพร/อัญมณี',hp:1.0,ab:0,g:[8,14],pot:.35,mats:['herb','gem','crystal','cloth'],
+ river:{dodge:5,spd:25,tough:2,weak:['earth','wind','fire'],edt:'magic',res:{phys:10,magic:10},n:'แม่น้ำ',hint:'ศัตรูว่องไว ใช้คลื่นน้ำเวทย์ ดรอปสมุนไพร/อัญมณี',hp:1.0,ab:0,g:[8,14],pot:.35,mats:['herb','gem','crystal','cloth'],
   trait:{id:'water_veil',n:'ม่านน้ำไหล',desc:'เริ่มต่อสู้พร้อมโล่ 2 และโจมตีเป็นเวทย์',startBlock:2},mv:['atk','shock','drain','guard']},
- mine:{dodge:0,spd:17,tough:4,weak:['water','fire'],edt:'phys',res:{phys:30,magic:-10},n:'เหมือง',hint:'ศัตรูเกราะหนา ต้านกายภาพ ดรอปแร่เหล็ก/น้ำมัน',hp:1.05,ab:0,g:[13,21],pot:.15,mats:['iron','oil','gem','crystal'],
+ mine:{dodge:0,spd:17,tough:3,weak:['water','fire','wind'],edt:'phys',res:{phys:30,magic:-10},n:'เหมือง',hint:'ศัตรูเกราะหนา ต้านกายภาพ ดรอปแร่เหล็ก/น้ำมัน',hp:1.05,ab:0,g:[13,21],pot:.15,mats:['iron','oil','gem','crystal'],
   trait:{id:'stone_shell',n:'เกราะศิลา',desc:'เริ่มต่อสู้พร้อมโล่ 4 และต้านกายภาพ 30%',startBlock:4},mv:['atk','heavy','rage','sweep','guard']},
- swamp:{dodge:0,spd:19,tough:3,weak:['fire','light'],edt:'phys',res:{phys:0,magic:0},n:'หนองน้ำ',hint:'ศัตรูอึด โต้กลับเป็นพิษ ดรอปถุงพิษ/สมุนไพร',hp:1.12,ab:0,g:[7,13],pot:.45,mats:['venom','herb','hide','oil'],
+ swamp:{dodge:0,spd:19,tough:2,weak:['fire','light','wind'],edt:'phys',res:{phys:0,magic:0},n:'หนองน้ำ',hint:'ศัตรูอึด โต้กลับเป็นพิษ ดรอปถุงพิษ/สมุนไพร',hp:1.12,ab:0,g:[7,13],pot:.45,mats:['venom','herb','hide','oil'],
   trait:{id:'toxic_skin',n:'ผิวอาบพิษ',desc:'เมื่อโดนโจมตีกายภาพ มีโอกาส 25% ทำให้ผู้โจมตีติดพิษ',thornsPoison:.25},mv:['atk','bite','curse','drain','guard']},
- ruins:{dodge:7,spd:23,tough:4,weak:['light','earth'],edt:'magic',res:{phys:30,magic:-20},n:'ซากปรักหัก',hint:'ศัตรูใช้เวทย์แรงและดูดพลัง ดรอปแก่นพลัง/กระดูก',hp:1.05,ab:1,g:[12,18],pot:.25,mats:['essence','bone','crystal','cloth'],
-  trait:{id:'cursed_ward',n:'อาคมต้องสาป',desc:'โจมตีเป็นเวทย์ และเริ่มต่อสู้พร้อมโล่ 3',startBlock:3},mv:['atk','rend','burn','drain','curse']}
+ ruins:{dodge:7,spd:23,tough:3,weak:['light','earth','fire'],edt:'magic',res:{phys:30,magic:-20},n:'ซากปรักหัก',hint:'ศัตรูใช้เวทย์แรงและดูดพลัง ดรอปแก่นพลัง/กระดูก',hp:1.05,ab:1,g:[12,18],pot:.25,mats:['essence','bone','crystal','cloth'],
+  trait:{id:'cursed_ward',n:'อาคมต้องสาป',desc:'โจมตีเป็นเวทย์ และเริ่มต่อสู้พร้อมโล่ 3',startBlock:3},mv:['atk','rend','burn','drain','curse']},
+ volcano:{dodge:4,spd:25,tough:3,weak:['water','wind','earth'],edt:'magic',res:{phys:15,magic:10},n:'ภูเขาไฟลาวา',hint:'อสูรธาตุไฟเผาไหม้รุนแรง ดรอปแกนหินหนืด/แร่',hp:1.15,ab:2,g:[16,24],pot:.25,mats:['magma','iron','oil','essence'],
+  trait:{id:'lava_aura',n:'รัศมีลาวา',desc:'โจมตีติดเผาไหม้และเริ่มต่อสู้พร้อมโล่ 4',startBlock:4},mv:['atk','burn','heavy','sweep','rage']},
+ glacier:{dodge:6,spd:26,tough:3,weak:['fire','earth','light'],edt:'magic',res:{phys:20,magic:15},n:'ธารน้ำแข็ง',hint:'อสูรน้ำแข็งทำให้ช้าลง ดรอปผลึกเหมันต์/อัญมณี',hp:1.18,ab:1,g:[16,24],pot:.3,mats:['frost','crystal','gem','essence'],
+  trait:{id:'frost_armor',n:'เกราะเหมันต์',desc:'เริ่มต่อสู้พร้อมโล่ 5 และต้านกายภาพ 20%',startBlock:5},mv:['atk','shock','curse','guard','sweep']},
+ sky:{dodge:9,spd:30,tough:3,weak:['dark','wind','earth'],edt:'magic',res:{phys:10,magic:20},n:'วิหารลอยฟ้า',hint:'ศัตรูความเร็วสูง ใช้เวทแสง ดรอปขนนกอีเธอร์',hp:1.08,ab:2,g:[18,26],pot:.3,mats:['aether','crystal','gem','cloth'],
+  trait:{id:'sky_grace',n:'ปีกแห่งนภา',desc:'ความเร็วสูงมากและหลบหลีกเก่ง',startBlock:3},mv:['atk','shock','drain','rage','sweep']},
+ abyss:{dodge:7,spd:28,tough:3,weak:['light','fire','water'],edt:'magic',res:{phys:20,magic:20},n:'หุบเขาเงา',hint:'อสูรมิติมืดดูดเลือดและสาป ดรอปแกนสุญญากาศ',hp:1.22,ab:2,g:[20,30],pot:.2,mats:['voidcore','essence','bone','crystal'],
+  trait:{id:'void_cloak',n:'ม่านสุญญากาศ',desc:'ดูดเลือดและต้านทานสูงทั้งกายภาพและเวทย์',startBlock:5},mv:['atk','rend','curse','drain','sweep']}
 },
 
 NODES:[
- {t:'village',shop:1,start:true},
- {t:'road',rate:1,dist:3,routes:['forest','river','cave']},
- {t:'road',rate:2,dist:3,routes:['cave','river','swamp','mine']},
- {t:'village',shop:1},
- {t:'road',rate:4,dist:4,routes:['mine','ruins','swamp','river']},
- {t:'road',rate:5,dist:4,routes:['forest','cave','ruins','mine']},
- {t:'village',shop:2},
- {t:'road',rate:8,dist:2,boss:true}
+ {act:1,ch:1,t:'village',shop:1,start:true},
+ {act:1,ch:2,t:'road',rate:1,dist:3,routes:['forest','river','cave']},
+ {act:1,ch:3,t:'road',rate:2,dist:3,routes:['cave','river','swamp','mine']},
+ {act:1,ch:4,t:'village',shop:1},
+ {act:1,ch:5,t:'road',rate:4,dist:4,routes:['mine','ruins','swamp','river']},
+ {act:1,ch:6,t:'road',rate:5,dist:4,routes:['forest','cave','ruins','mine']},
+ {act:1,ch:7,t:'village',shop:2},
+ {act:1,ch:8,t:'road',rate:8,dist:2,boss:true},
+ {act:2,ch:1,t:'village',shop:3,promo:true},
+ {act:2,ch:2,t:'road',rate:9,dist:3,routes:['volcano','glacier','sky']},
+ {act:2,ch:3,t:'road',rate:10,dist:4,routes:['volcano','glacier','abyss']},
+ {act:2,ch:4,t:'village',shop:3},
+ {act:2,ch:5,t:'road',rate:11,dist:4,routes:['glacier','sky','abyss'],miniboss:true},
+ {act:2,ch:6,t:'road',rate:12,dist:4,routes:['volcano','sky','abyss']},
+ {act:2,ch:7,t:'village',shop:4},
+ {act:2,ch:8,t:'road',rate:15,dist:3,boss:true}
 ],
 
 EVENTS:[
@@ -367,7 +395,21 @@ EQUIP:{
  vigor:{n:'ตราแห่งความอึด',s:'acc',tier:2,cost:28,sta:2,hp:3},
  fangneck:{n:'สร้อยเขี้ยวเฟนริล',s:'acc',tier:2,cost:30,STR:1,atk:1},
  ironseal:{n:'ตราเกราะเหล็ก',s:'acc',tier:2,cost:28,def:2,CON:1},
- luckyring:{n:'แหวนอัญมณีอัสทรา',s:'acc',tier:0,CHA:2,DEX:1}
+ luckyring:{n:'แหวนอัญมณีอัสทรา',s:'acc',tier:0,CHA:2,DEX:1},
+ sw_magma:{s:'weapon',wt:'sword',n:'ดาบอัคนีสุริยัน',tier:3,cost:95,atk:9,STR:3,el:'fire',dt:'phys'},
+ sp_glacier:{s:'weapon',wt:'spear',n:'หอกเหมันต์นิรันดร์',tier:3,cost:95,atk:8,CON:3,def:2,el:'water',dt:'phys'},
+ kn_aether:{s:'weapon',wt:'knuckles',n:'สนับมือพายุสวรรค์',tier:3,cost:95,atk:8,DEX:3,STR:2,el:'wind',dt:'phys'},
+ bw_eclipse:{s:'weapon',wt:'bow',n:'ธนูสุริยุปราคา',tier:3,cost:98,atk:9,DEX:4,el:'light',dt:'phys'},
+ dg_void:{s:'weapon',wt:'dagger',n:'มีดสั้นสุญญากาศ',tier:3,cost:95,atk:8,DEX:4,el:'dark',dt:'phys'},
+ st_frost:{s:'weapon',wt:'staff',n:'คทาธารน้ำแข็งนิรันดร์',tier:3,cost:98,atk:9,INT:4,mp:6,el:'water',dt:'magic'},
+ mc_seraph:{s:'weapon',wt:'mace',n:'คทาเซราฟิม',tier:3,cost:96,atk:8,WIS:4,mp:5,el:'light',dt:'magic'},
+ lt_astral:{s:'weapon',wt:'lute',n:'พิณดาราจักร',tier:3,cost:96,atk:8,CHA:4,mp:5,el:'wind',dt:'magic'},
+ body_aether:{s:'body',n:'เกราะปีกอีเธอร์',tier:3,cost:92,def:6,mdef:5,hp:10,DEX:2},
+ body_abyss:{s:'body',n:'เกราะอเวจี',tier:4,cost:125,def:8,mdef:6,hp:14,STR:2,CON:2},
+ head_seraph:{s:'head',n:'รัดเกล้าเซราฟิม',tier:3,cost:80,def:3,mdef:5,mp:6,INT:2,WIS:2},
+ legs_wind:{s:'legs',n:'สนับแข้งวายุสวรรค์',tier:3,cost:78,def:4,mdef:3,DEX:3,sta:3},
+ feet_void:{s:'feet',n:'รองเท้าก้าวข้ามมิติ',tier:4,cost:110,def:4,mdef:4,DEX:4,CON:2},
+ ring_void:{s:'acc',n:'แหวนแกนสุญญากาศ',tier:4,cost:115,INT:4,STR:3,mp:8,hp:6}
 },
 
 BOOKS:{
@@ -382,7 +424,10 @@ BOOKS:{
  bk_bolt:{n:'คัมภีร์ลำแสงพิพากษา',tier:2,cost:50,ab:{name:'ลำแสงพิพากษา',desc:'ยิงแสงศักดิ์สิทธิ์จนศัตรูมึนงง',type:'damage',dt:'magic',el:'light',power:6,cost:3,sc:{INT:.035},st:'stun',fx:{cd:2}}},
  bk_ward:{n:'คัมภีร์โล่แสง',tier:2,cost:46,ab:{name:'โล่แสง',desc:'โล่ศักดิ์สิทธิ์และเกราะแกร่ง',type:'shield',el:'light',prio:1,power:6,cost:2,sc:{WIS:.03},st:'fortify',fx:{cd:2}}},
  bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'เปลวไฟรุนแรง แต่ต้องลุ้นหัวก้อย',type:'damage',dt:'magic',el:'fire',power:10,cost:3,sc:{INT:.04},st:'burn',fx:{coin:1}}},
- bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันธาตุมืดเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',dt:'phys',el:'dark',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}}
+ bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันธาตุมืดเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',dt:'phys',el:'dark',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}},
+ bk_meteor:{n:'คัมภีร์อุกกาบาต',tier:3,cost:95,ab:{name:'ฝนอุกกาบาต',desc:'เวทไฟถล่มศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',dt:'magic',el:'fire',aoe:true,power:10,cost:6,sc:{INT:.035},st:'burn',fx:{cd:1}}},
+ bk_blizzard:{n:'คัมภีร์พายุหิมะ',tier:3,cost:95,ab:{name:'พายุเหมันต์',desc:'เวทน้ำแข็งโจมตีหมู่และทำให้ศัตรูช้าลง',type:'damage',dt:'magic',el:'water',aoe:true,power:9,cost:6,sc:{INT:.035},st:'slow',fx:{cd:1}}},
+ bk_sanctuary:{n:'คัมภีร์วิหารศักดิ์สิทธิ์',tier:3,cost:98,ab:{name:'วิหารแห่งแสง',desc:'ฟื้น HP ทั้งปาร์ตี้พร้อมล้างดีบัฟ',type:'heal',el:'light',aoe:true,cleanse:true,power:11,cost:7,sc:{WIS:.04},fx:{cd:2}}}
 },
 
 CLASSES:{
@@ -459,6 +504,77 @@ DER:{hpBase:10,hpPerLv:3,hpPerCon:.8,staBase:9,staPerCon:.25,staPerLv:.4,mpBase:
  physBase:.3,pdef:.3,mdef:.3,defCap:55,
  crit:.6,critLuck:.8,critCap:70,critDmg:150,critDmgDex:1.2,
  luck:.5,skill:.6,heal:1,res:1.2,resCap:60,disc:.8,discCap:30,goldLuck:1.2},
+
+/* คลาสขั้น 2 (20 สาย · 2 ทางเลือกต่อคลาสพื้นฐาน ปลดล็อกที่บท 2-1 แทนที่สกิลคลาสเดิม + เติบโต 3 แต้ม/เลเวล) */
+CLASSES_T2:{
+ fighter:[
+  {id:'flame_knight',name:'อัศวินดาบเพลิง',desc:'สายบุกเพลิง ฟันไฟรุนแรงพร้อมเผาไหม้ศัตรู',bonus:{STR:3,hp:6,atk:2},grow:{STR:2,CON:1},
+   ab:{name:'ดาบเพลิงสุริยัน',desc:'ฟันคลื่นเพลิงรุนแรง คริได้ และติดเผาไหม้',type:'damage',dt:'phys',el:'fire',power:11,cost:4,crit:1,sc:{STR:.04,CON:.015},st:'burn',fx:{cd:1}}},
+  {id:'spellblade',name:'นักดาบเวท',desc:'ผสานคมดาบและเวทแสง โจมตีเจาะเกราะทะลุการป้องกัน',bonus:{STR:2,INT:3,mp:4},grow:{STR:1,INT:2},
+   ab:{name:'คมดาบแสงเจาะมิติ',desc:'ฟันเวทแสงเจาะเกราะเป้าหมายอย่างแม่นยำ',type:'damage',dt:'magic',el:'light',pierce:true,power:10,cost:5,crit:1,sc:{STR:.025,INT:.035},fx:{cd:1}}}
+ ],
+ guard:[
+  {id:'lance_breaker',name:'อัศวินหอกทะลวง',desc:'แทงหอกเจาะเกราะและทำให้ศัตรูเปราะบาง',bonus:{CON:3,STR:2,hp:8},grow:{CON:2,STR:1},
+   ab:{name:'หอกศิลาทะลวงเกราะ',desc:'แทงธาตุดินเจาะเกราะและติดเปราะบาง',type:'damage',dt:'phys',el:'earth',pierce:true,power:10,cost:4,sc:{STR:.03,CON:.03},st:'vulnerable',fx:{cd:1}}},
+  {id:'paladin',name:'พาลาดินผู้พิทักษ์',desc:'สายป้องกันขั้นสูง กางโล่หมู่ Priority พร้อมฟื้นฟูทั้งทีม',bonus:{CON:3,WIS:3,def:3,hp:10},grow:{CON:2,WIS:1},
+   ab:{name:'โล่ศักดิ์สิทธิ์แห่งรุ่งอรุณ',desc:'กางโล่ให้ทั้งปาร์ตี้ (Priority) และฟื้น HP เล็กน้อย',type:'shield',el:'light',aoe:true,prio:1,power:9,cost:5,sc:{CON:.03,WIS:.03},st:'regen',fx:{cd:1}}}
+ ],
+ brawler:[
+  {id:'asura_fist',name:'จ้าวหมัดอสุรา',desc:'รัวหมัดเพลิง 3 ฮิตต่อเนื่อง คริแรงสุดขีด',bonus:{STR:3,DEX:2,hp:6},grow:{STR:2,DEX:1},
+   ab:{name:'หมัดอสุรา 3 ทิศ',desc:'กระหน่ำต่อยธาตุไฟ 3 ฮิต คริได้',type:'damage',dt:'phys',el:'fire',hits:3,power:5,cost:4,crit:1,sc:{STR:.035,DEX:.025},fx:{cd:1}}},
+  {id:'wind_monk',name:'นักพรตปราณลม',desc:'สายปราณวายุ โจมตีธาตุลมพร้อมล้างดีบัฟและฟื้น ST',bonus:{DEX:3,WIS:2,sta:4},grow:{DEX:2,WIS:1},
+   ab:{name:'ฝ่ามือวายุบริสุทธิ์',desc:'ซัดคลื่นลมใส่ศัตรู พร้อมล้างดีบัฟและฟื้น ST +3',type:'damage',dt:'phys',el:'wind',cleanse:true,staGain:3,power:9,cost:3,sc:{DEX:.035,WIS:.02},fx:{cd:1}}}
+ ],
+ archer:[
+  {id:'shadow_sniper',name:'สไนเปอร์เงา',desc:'เล็งยิงจุดตายธาตุมืด เจาะเกราะและคริสูงมาก',bonus:{DEX:4,STR:1,atk:2},grow:{DEX:2,STR:1},
+   ab:{name:'ศรเงาปลิดชีพ',desc:'ยิงธาตุมืดเจาะเกราะ คริแรงมาก',type:'damage',dt:'phys',el:'dark',pierce:true,power:12,cost:4,crit:1,sc:{DEX:.045,STR:.015},fx:{cd:1}}},
+  {id:'storm_archer',name:'นักธนูพายุ',desc:'ฝนธนูธาตุลมโจมตีหมู่ ลดเกราะ Toughness ได้ไว',bonus:{DEX:3,WIS:2,sta:3},grow:{DEX:2,WIS:1},
+   ab:{name:'ฝนศรพายุคลั่ง',desc:'ยิงธนูธาตุลมใส่ศัตรูทุกตัว คริได้',type:'damage',dt:'phys',el:'wind',aoe:true,power:8,cost:4,crit:1,sc:{DEX:.04},st:'slow',fx:{cd:1}}}
+ ],
+ thief:[
+  {id:'dark_assassin',name:'แอสซาซินทมิฬ',desc:'แทงธาตุมืดคริหนักพร้อมดูดเลือดฟื้นตัวเอง',bonus:{DEX:4,atk:2,hp:4},grow:{DEX:2,STR:1},
+   ab:{name:'คมมีดดูดวิญญาณ',desc:'แทงธาตุมืดคริแรงและดูดเลือด 50%',type:'drain',dt:'phys',el:'dark',lifesteal:.5,power:11,cost:4,crit:1,sc:{DEX:.045},fx:{cd:1}}},
+  {id:'phantom_rogue',name:'จอมโจรลวงตา',desc:'สาย Priority บัฟจดจ่อ+โล่ และลดพลังศัตรู',bonus:{DEX:3,CHA:3,sta:3},grow:{DEX:2,CHA:1},
+   ab:{name:'เงาลวงตา',desc:'ออกก่อน (Priority) ได้โล่+จดจ่อและฟื้น ST +3',type:'shield',el:'dark',prio:1,staGain:3,power:7,cost:2,sc:{DEX:.03,CHA:.025},st:'focus',fx:{cd:1}}}
+ ],
+ scout:[
+  {id:'beast_hunter',name:'พรานล่าอสูร',desc:'ชำนาญจุดอ่อนอสูร ยิงพิษและทำดาเมจหนัก',bonus:{DEX:3,WIS:2,atk:2},grow:{DEX:2,WIS:1},
+   ab:{name:'ศรล่าอสูรอาบพิษ',desc:'ยิงธาตุดินคริได้และติดพิษรุนแรง',type:'damage',dt:'phys',el:'earth',power:11,cost:4,crit:1,sc:{DEX:.04,WIS:.02},st:'poison',fx:{cd:1}}},
+  {id:'forest_warden',name:'ผู้พิทักษ์พงไพร',desc:'สายซัพพอร์ตปาร์ตี้ บัฟความแม่นยำและฟื้นฟูหมู่',bonus:{WIS:3,DEX:2,mp:5},grow:{WIS:2,DEX:1},
+   ab:{name:'เสียงเพรียกแห่งพงไพร',desc:'ออกก่อน (Priority) บัฟจดจ่อและฟื้น HP ทั้งปาร์ตี้',type:'heal',el:'wind',aoe:true,prio:1,power:8,cost:5,sc:{WIS:.035,DEX:.02},st:'focus',fx:{cd:1}}}
+ ],
+ apprentice:[
+  {id:'archmage',name:'มหาจอมเวทธาตุ',desc:'สายเวททำลายล้าง ยิงเวทไฟหมู่สุดรุนแรง',bonus:{INT:4,mp:8,mdef:2},grow:{INT:2,WIS:1},
+   ab:{name:'เพลิงสุริยันล้างผลาญ',desc:'ร่ายมหาเวทไฟโจมตีศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',dt:'magic',el:'fire',aoe:true,power:11,cost:7,sc:{INT:.045},st:'burn',fx:{cd:1}}},
+  {id:'warlock',name:'จอมขมังเวทมืด',desc:'เวทมืดสูบพลังชีวิตพร้อมสาปศัตรูให้อ่อนแรง',bonus:{INT:3,CON:2,mp:6,hp:6},grow:{INT:2,CON:1},
+   ab:{name:'คลื่นอเวจีสูบวิญญาณ',desc:'ยิงเวทมืดดูดเลือด 50% และทำให้ศัตรูอ่อนแรง',type:'drain',dt:'magic',el:'dark',lifesteal:.5,power:11,cost:6,sc:{INT:.04},st:'weak',fx:{cd:1}}}
+ ],
+ herbalist:[
+  {id:'alchemist',name:'นักเล่นแร่แปรธาตุ',desc:'ระเบิดขวดเคมีหมู่สร้างความเสียหายและติดพิษ',bonus:{INT:3,DEX:2,mp:5},grow:{INT:2,DEX:1},
+   ab:{name:'ระเบิดเคมีกรดพิษ',desc:'ปาขวดเคมีธาตุน้ำโจมตีหมู่และติดพิษ',type:'damage',dt:'magic',el:'water',aoe:true,power:9,cost:5,sc:{INT:.035,DEX:.02},st:'poison',fx:{cd:1}}},
+  {id:'field_medic',name:'แพทย์สนาม',desc:'สายฟื้นฟูเต็มตัว ฮีลหมู่ ล้างดีบัฟ และฟื้น ST ทีม',bonus:{WIS:3,INT:2,mp:6,hp:6},grow:{WIS:2,INT:1},
+   ab:{name:'ยาอายุวัฒนะฉุกเฉิน',desc:'ฮีลทั้งปาร์ตี้ ล้างดีบัฟ และฟื้น ST +2',type:'heal',el:'water',aoe:true,cleanse:true,staGain:2,power:10,cost:6,sc:{WIS:.04,INT:.02},fx:{cd:1}}}
+ ],
+ acolyte:[
+  {id:'inquisitor',name:'อินควิซิเตอร์แสง',desc:'สายเวทแสงโจมตีรุนแรง เจาะเกราะและลดเกราะศัตรู',bonus:{WIS:3,INT:2,mp:6,mdef:2},grow:{WIS:2,INT:1},
+   ab:{name:'ทัณฑ์แสงพิพากษา',desc:'ยิงลำแสงเจาะเกราะใส่ศัตรูและติดเปราะบาง',type:'damage',dt:'magic',el:'light',pierce:true,power:11,cost:6,sc:{WIS:.04,INT:.025},st:'vulnerable',fx:{cd:1}}},
+  {id:'high_priest',name:'มหาปุโรหิต',desc:'สุดยอดสายฮีล ชุบชีวิตและฟื้นฟูทั้งปาร์ตี้',bonus:{WIS:4,CON:2,mp:8,hp:6},grow:{WIS:2,CON:1},
+   ab:{name:'พรคืนชีพแห่งแสง',desc:'ชุบชีวิตเพื่อนที่ล้มหรือฮีลใหญ่ทั้งปาร์ตี้',type:'revive',el:'light',aoe:true,revive:true,power:12,cost:7,sc:{WIS:.045},fx:{cd:2}}}
+ ],
+ bard:[
+  {id:'echo_singer',name:'นักร้องเสียงสะท้อน',desc:'บรรเลงคลื่นเสียงธาตุลมโจมตีหมู่และลดพลังศัตรู',bonus:{CHA:3,INT:2,mp:5},grow:{CHA:2,INT:1},
+   ab:{name:'บทเพลงสั่นสะเทือน',desc:'คลื่นเสียงธาตุลมโจมตีศัตรูทุกตัวและติดอ่อนแรง',type:'damage',dt:'magic',el:'wind',aoe:true,power:9,cost:5,sc:{CHA:.035,INT:.025},st:'weak',fx:{cd:1}}},
+  {id:'dawn_conductor',name:'วาทยกรแห่งรุ่งอรุณ',desc:'สายบัฟทีมขั้นสุด ออกก่อน (Priority) เพิ่มพลัง+โล่+ST',bonus:{CHA:4,WIS:2,mp:5},grow:{CHA:2,WIS:1},
+   ab:{name:'ซิมโฟนีแห่งรุ่งอรุณ',desc:'ออกก่อน (Priority) กางโล่หมู่ บัฟฮึกเหิม และฟื้น ST +2 ทั้งทีม',type:'shield',el:'light',aoe:true,prio:1,staGain:2,power:8,cost:5,sc:{CHA:.035,WIS:.025},st:'strong',fx:{cd:1}}}
+ ]
+},
+
+/* ผลพวงจากทางเลือกจบองก์ 1 ที่ส่งผลจริงในองก์ 2 */
+ACT2_CONSEQ:{
+ purify:{n:'พรแห่งผู้ปลดปล่อย',desc:'ร้านค้าองก์ 2 ลดราคาเพิ่ม 15% และรับชื่อเสียง +10 ทันที',shopDisc:15,fame:10},
+ destroy:{n:'เศษซากแกนพลัง',desc:'วัตถุดิบในองก์ 2 ดรอปเพิ่มเป็น 2 เท่า แต่มอนสเตอร์คลั่งขึ้น (+10% ATK)',matMult:2,foeAtk:1.1},
+ claim:{n:'อำนาจแห่งเงามายา',desc:'ปาร์ตี้โจมตีเวทย์และธาตุมืดแรงขึ้น +15% แต่ราคาของในร้านแพงขึ้น 10%',magBonus:1.15,shopDisc:-10}
+},
 
 FINAL_CHOICES:[
  {id:'purify',ic:'🕊',label:'ปลดปล่อยคำสาปและชำระล้างม่านหมอก',desc:'คืนความสงบสุขให้ผู้คนและดินแดนทั้งหมด'},
