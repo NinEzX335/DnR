@@ -311,8 +311,8 @@ function openLeaveModal(){
 function timerRemSec(){return G.timer?Math.max(0,Math.ceil((G.timer.endsAt-Date.now())/1000)):0}
 function timerBadgeHtml(){
   if(!G.timer)return'';
-  const s=timerRemSec(),lbl=G.timer.kind==='create'?'สร้างตัวละคร':'เวลาตัดสินใจ';
-  return`<span id=tmLbl class="tmbadge${s<=10?' urg':''}">⏱ ${lbl} ${s} วิ</span>`;
+  const s=timerRemSec();
+  return`<span id=tmLbl class="tmbadge${s<=10?' urg':''}">⏱ เวลาตัดสินใจ ${s} วิ</span>`;
 }
 
 /* ---------- ระบบ Save / Load + สารานุกรม (Bestiary & Endings Gallery) + สถิติ MVP ---------- */
@@ -440,7 +440,7 @@ const mkCode=()=>{const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from(
 const hostPeerId=(code,hPid)=>'dnr-room-'+code+(hPid?'-h'+hPid:'');
 const isHost=()=>NET.mode==='host', isGuest=()=>NET.mode==='guest', isOnline=()=>NET.mode!=='local';
 
-/* ---------- ระบบจับเวลา (60 วิ สร้างตัวละคร / 30 วิ หลังมีคน Ready ≥ 1 คน) ---------- */
+/* ---------- ระบบจับเวลา (นับถอยหลัง 30 วิ หลังมีคน Ready ≥ 1 คน) ---------- */
 let TM_IV=null;
 function clearGameTimer(){
   G.timer=null;
@@ -449,13 +449,6 @@ function clearGameTimer(){
 function ensureTimerTick(){
   if(TM_IV||!G.timer)return;
   TM_IV=setInterval(()=>tickGameTimer(),500);
-}
-function startCreateTimer(){
-  const key='create_'+G.i;
-  if(G.timer&&G.timer.kind==='create'&&G.timer.key===key)return;
-  clearGameTimer();
-  G.timer={kind:'create',scope:'create',key,endsAt:Date.now()+60000,sec:60};
-  ensureTimerTick();
 }
 function startReadyTimer(scope,aliveOnly){
   if(G.timer&&G.timer.kind==='ready'&&G.timer.scope===scope)return;
@@ -467,28 +460,12 @@ function updateTimerDOM(){
   if(typeof document==='undefined')return;
   const el=document.getElementById('tmLbl');
   if(!el||!G.timer)return;
-  const s=timerRemSec(),lbl=G.timer.kind==='create'?'สร้างตัวละคร':'เวลาตัดสินใจ';
-  el.textContent=`⏱ ${lbl} ${s} วิ`;
+  const s=timerRemSec();
+  el.textContent=`⏱ เวลาตัดสินใจ ${s} วิ`;
   el.className='tmbadge'+(s<=10?' urg':'');
 }
 function onTimerExpire(now=Date.now()){
   const tm=G.timer;if(!tm)return;
-  if(tm.kind==='create'){
-    if(!G.cur||G.cur.ability){clearGameTimer();return}
-    if(isGuest()){
-      if(G.i===NET.myIdx){clearGameTimer();submitChar()}
-      return;
-    }
-    if(isHost()&&G.i!==NET.myIdx&&now<tm.endsAt+1000)return;
-    clearGameTimer();
-    if(isHost()&&G.i!==NET.myIdx){
-      const nm=(NET.lobby[G.i]&&NET.lobby[G.i].name)||('ผู้เล่น '+(G.i+1));
-      submitChar({name:nm,cls:G.theme.classes[0].name,race:G.theme.races[0].name,intro:'',skillName:'',skill:''});
-    }else{
-      submitChar();
-    }
-    return;
-  }
   if(tm.kind==='ready'){
     if(isGuest())return;
     const scope=tm.scope;
@@ -1192,15 +1169,34 @@ function markWeakSeen(p,e,el){
   p.seenWeak[e.baseName][el]=1;
 }
 const canEquip=(p,id)=>{const it=EQUIP[id];if(!it)return false;if(it.s==='weapon'){const wt=CLASSES[p.carch]&&CLASSES[p.carch].wt;return !wt||it.wt===wt}return true};
+const isPlayerDead=p=>!p||!!p.isDead||p.hp<=0;
+function markDead(p){if(!p)return;p.hp=0;p.isDead=true;p.form=null}
+function revivePlayer(p,hpVal,staVal,mpVal){
+  if(!p)return;
+  p.isDead=false;
+  p.hp=clamp(Math.round(hpVal),1,p.max);
+  if(staVal!=null)p.sta=clamp(Math.round(staVal),0,p.staMax);
+  if(mpVal!=null)p.mp=clamp(Math.round(mpVal),0,p.mpMax||0);
+  p.st={};
+}
 function recalc(p,fill){
   const D=DER,C=sv(p,'CON'),I=sv(p,'INT'),mh=Math.max(8,Math.round(D.hpBase+p.lv*D.hpPerLv+C*D.hpPerCon+bonus(p,'hp'))),ms=Math.max(4,Math.round(D.staBase+C*D.staPerCon+p.lv*D.staPerLv+bonus(p,'sta'))),mm=Math.max(6,Math.round((D.mpBase||8)+I*(D.mpPerInt||1)+p.lv*(D.mpPerLv||.6)+bonus(p,'mp')));
-  if(fill){p.hp=mh;p.sta=ms;p.mp=mm}else{p.hp=clamp(p.hp+Math.max(0,mh-p.max),0,mh);p.sta=clamp(p.sta+Math.max(0,ms-p.staMax),0,ms);p.mp=p.mp==null?mm:clamp(p.mp+Math.max(0,mm-(p.mpMax||mm)),0,mm)}
+  if(fill){
+    p.hp=mh;p.isDead=false;p.sta=ms;p.mp=mm;
+  }else if(isPlayerDead(p)){
+    // ห้ามคืนชีพหรือบวก HP เพิ่มให้ตัวละครที่ตายอยู่ตอนอัปเลเวล/เปลี่ยนของ
+    p.hp=0;p.isDead=true;
+  }else{
+    p.hp=clamp(p.hp+Math.max(0,mh-p.max),1,mh);
+    p.sta=clamp(p.sta+Math.max(0,ms-p.staMax),0,ms);
+    p.mp=p.mp==null?mm:clamp(p.mp+Math.max(0,mm-(p.mpMax||mm)),0,mm);
+  }
   p.max=mh;p.staMax=ms;p.mpMax=mm;
 }
 const mkAb=(a,src)=>({...a,src,sc:{...(a.sc||{})},fx:{...(a.fx||{})},st:a.st||null,dk:null,dp:0,dtx:''});
 function mkPlayer(c){
   const ca=CLASSES[c.carch],ra=RACES[c.rarch];
-  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,carch:c.carch,isBot:!!c.isBot,lv:1,exp:0,sp:0,gold:15,pots:1,revives:0,bag:[],block:0,form:null,seenMoves:{},seenWeak:{},rec:{dmg:0,heal:0,brk:0,kills:0,react:0},relics:[],st:{},cb:ca.bonus||{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
+  const p={name:c.name,cls:c.cls,race:c.race,stats:c.stats,carch:c.carch,isBot:!!c.isBot,isDead:false,lv:1,exp:0,sp:0,gold:15,pots:1,revives:0,bag:[],block:0,form:null,seenMoves:{},seenWeak:{},rec:{dmg:0,heal:0,brk:0,kills:0,react:0},relics:[],st:{},cb:ca.bonus||{},rb:ra.bonus||{},pb:(c.passive&&c.passive.pb)||{},passive:c.passive,intro:c.intro,eq:{weapon:null,head:null,body:null,legs:null,feet:null,acc1:null,acc2:null},
     abs:[c.ability,mkAb(ca.ab,'class'),mkAb(ra.ab,'race')],cds:[0,0,0]};
   Object.assign(p.eq,ca.gear);recalc(p,true);return p;
 }
@@ -1218,7 +1214,7 @@ function pushBot(){
   G.players.push(p);G.n=G.players.length;return p;
 }
 function fillBots(){while(G.players.length<5)pushBot();G.n=G.players.length;G.tTo=G.n>1?1:0}
-function newChar(){const st={};STATS.forEach(s=>st[s]=d(20));G.cur={stats:st,ability:null};startCreateTimer();vCreate()}
+function newChar(){const st={};STATS.forEach(s=>st[s]=d(20));G.cur={stats:st,ability:null};clearGameTimer();vCreate()}
 const totalGold=()=>G.players.reduce((s,p)=>s+(p.gold||0),0);
 const totalPots=()=>G.players.reduce((s,p)=>s+(p.pots||0),0);
 const totalRevives=()=>G.players.reduce((s,p)=>s+(p.revives||0),0);
@@ -1404,7 +1400,7 @@ function vCreate(){
     </div>
   </div>`;
   }
-  set(`<div class=scr><div class=hdr><h1>${esc(t.theme)} <small>สร้างตัวละคร ${G.i+1}/${G.n}</small></h1><div class=hdr-r>${!a?timerBadgeHtml():''}</div></div>${warn()}${content}</div>`);
+  set(`<div class=scr><div class=hdr><h1>${esc(t.theme)} <small>สร้างตัวละคร ${G.i+1}/${G.n}</small></h1></div>${warn()}${content}</div>`);
   if(!a&&(!isOnline()||G.i===NET.myIdx))hint();
   if(isHost())netSync('vCreate');
 }
@@ -1655,15 +1651,20 @@ const fxTxt=fx=>{const t=[];if(fx.hp)t.push(`เสีย HP ${fx.hp}`);if(fx.st
   if(fx.coin)t.push('ทอยหัวก้อย');if(fx.dc)t.push(`ทอย d20 ≥ ${fx.dc}`);if(fx.fail)t.push(`พลาดได้ ${Math.round(fx.fail*100)}%`);if(fx.self)t.push('ติด '+Object.entries(fx.self).map(([k,v])=>STATUS[k].n+' '+v+' เทิร์น').join(', '));return t.join(' · ')||'ไม่มี'};
 function majority(a){const c={};a.forEach(v=>c[v]=(c[v]||0)+1);const m=Math.max(...Object.values(c)),top=Object.keys(c).filter(k=>c[k]===m);return{win:top[Math.floor(Math.random()*top.length)],c,tie:top.length>1}}
 function addSt(x,id,du,res){if(!STATUS[id])return;if(res&&x.eq&&Math.random()*100<der(x).res){lg(`${x.name} ต้านทาน ${STATUS[id].n} ได้`);return}x.st[id]=Math.max(x.st[id]||0,du);SFX.play(STATUS[id].k==='buff'?'buff':'debuff');lg(`${x.name} ได้รับสถานะ ${STATUS[id].n} ${du} เทิร์น`)}
-function applyFx(fx,who){const t=[],al=G.players.filter(p=>p.hp>0);
+function applyFx(fx,who){const t=[],al=G.players.filter(p=>!isPlayerDead(p));
   if(fx.gold){if(who){who.gold=Math.max(0,who.gold+fx.gold);t.push(`${who.name} ทอง ${sg(fx.gold)}`)}else{addPartyGold(fx.gold);t.push(`ทอง ${sg(fx.gold)}`)}}
   if(fx.pots){if(who){who.pots=Math.max(0,who.pots+fx.pots);t.push(`${who.name} ยา ${sg(fx.pots)}`)}else{addPartyPots(fx.pots);t.push(`ยา ${sg(fx.pots)}`)}}
   if(fx.camp){G.campKits=Math.max(0,G.campKits+fx.camp);t.push(`ชุดแคมป์ ${sg(fx.camp)}`)}
   if(fx.mat&&MATS[fx.mat]){const n=fx.matN||1;addMat(fx.mat,n);t.push(`${MATS[fx.mat].n} +${n}`)}
   if(fx.mat2&&MATS[fx.mat2]){addMat(fx.mat2,1);t.push(`${MATS[fx.mat2].n} +1`)}
-  if(fx.hp){const tg=who?[who]:al;tg.forEach(p=>p.hp=clamp(p.hp+fx.hp,1,p.max));t.push(`${who?who.name+' ':''}HP ${sg(fx.hp)}${who?'':' ทุกคน'}`)}
-  if(fx.sta){const tg=who?[who]:al;tg.forEach(p=>p.sta=clamp(p.sta+fx.sta,0,p.staMax));t.push(`${who?who.name+' ':''}ST ${sg(fx.sta)}${who?'':' ทุกคน'}`)}
-  if(fx.st)Object.entries(fx.st).forEach(([id,du])=>{const tg=who?[who]:al;tg.forEach(p=>p.st[id]=Math.max(p.st[id]||0,du));t.push(`${who?who.name+' ':''}ติด${STATUS[id].n} ${du} เทิร์น`)});
+  if(fx.exp){
+    const tg=who?[who]:G.players;
+    tg.forEach(p=>{const r=gainExp(p,fx.exp);if(r.deadSkipped)t.push(`${p.name} หมดสติอยู่ จึงไม่ได้รับ EXP`)});
+    if(tg.some(p=>!isPlayerDead(p)))t.push(`EXP +${fx.exp}`);
+  }
+  if(fx.hp){const tg=(who?[who]:al).filter(p=>!isPlayerDead(p));if(tg.length){tg.forEach(p=>p.hp=clamp(p.hp+fx.hp,1,p.max));t.push(`${who?who.name+' ':''}HP ${sg(fx.hp)}${who?'':' ทุกคน'}`)}}
+  if(fx.sta){const tg=(who?[who]:al).filter(p=>!isPlayerDead(p));if(tg.length){tg.forEach(p=>p.sta=clamp(p.sta+fx.sta,0,p.staMax));t.push(`${who?who.name+' ':''}ST ${sg(fx.sta)}${who?'':' ทุกคน'}`)}}
+  if(fx.st)Object.entries(fx.st).forEach(([id,du])=>{const tg=(who?[who]:al).filter(p=>!isPlayerDead(p));if(tg.length){tg.forEach(p=>p.st[id]=Math.max(p.st[id]||0,du));t.push(`${who?who.name+' ':''}ติด${STATUS[id].n} ${du} เทิร์น`)}});
   return t.join(' · ')||'ไม่มีผลเพิ่มเติม'}
 function usePot(who){
   const u=who||G.players.find(p=>p.pots>0);
@@ -2118,7 +2119,11 @@ function completeQuest(q){
   if(rw.gold)addPartyGold(rw.gold);
   if(rw.mat)addMat(rw.mat,rw.matN||1);
   if(rw.fame)G.fame+=rw.fame;
-  return`สำเร็จเควส "${q.title}"! ได้รางวัล ทอง +${rw.gold||0}${rw.mat?` · ${MATS[rw.mat].n} ×${rw.matN||1}`:''} · ชื่อเสียง +${rw.fame||0}`;
+  const skipped=[];
+  if(rw.exp){
+    G.players.forEach(p=>{const r=gainExp(p,rw.exp);if(r.deadSkipped)skipped.push(`${p.name} หมดสติอยู่ จึงไม่ได้รับ EXP`)});
+  }
+  return`สำเร็จเควส "${q.title}"! ได้รางวัล ทอง +${rw.gold||0}${rw.exp?` · EXP +${rw.exp}`:''}${rw.mat?` · ${MATS[rw.mat].n} ×${rw.matN||1}`:''} · ชื่อเสียง +${rw.fame||0}${skipped.length?' ('+skipped.join(', ')+')':''}`;
 }
 function solvePuzzle(id,remoteAns){
   const q=G.quests.find(x=>x.id===id);if(!q||q.done)return;
@@ -2200,7 +2205,7 @@ function vCamp(){
       <p>ใช้อุปกรณ์ตั้งแคมป์ 1 ชุด (คงเหลือ ${G.campKits} ชุด) · ตื่นเวลา 10:00</p>
       <div class=abmini style="margin-top:8px">โอกาสโดนมอนบุก (${isNight()?'กลางคืน':'กลางวัน'}): <b style="color:${pr<=15?'var(--ac)':pr<=30?'var(--warn)':'var(--hp)'}">${pr}%</b> (เฝ้า ${G.campGuards.length} คน)</div></div>
     <div class=card><h2>เลือกคนเฝ้าแคมป์</h2>
-      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>{const on=G.campGuards.includes(i);return`<label class=abmini style="display:flex;align-items:center;cursor:pointer;margin:4px 0${p.hp<=0?';opacity:.4':''}"><input type=checkbox${on?' checked':''}${p.hp<=0?' disabled':''} onchange="toggleGuard(${i})"><span><b>${esc(p.name)}</b> (HP ${p.hp}/${p.max} · ST ${p.sta}/${p.staMax} · WIS ${sv(p,'WIS')}) ${on?'— เฝ้าแคมป์ (ไม่ได้พัก)':'— พักผ่อน'}</span></label>`}).join('')}</div>
+      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>{const on=G.campGuards.includes(i),dead=isPlayerDead(p);return`<label class=abmini style="display:flex;align-items:center;cursor:pointer;margin:4px 0${dead?';opacity:.4':''}"><input type=checkbox${on?' checked':''}${dead?' disabled':''} onchange="toggleGuard(${i})"><span><b>${esc(p.name)}</b> (HP ${p.hp}/${p.max} · ST ${p.sta}/${p.staMax} · WIS ${sv(p,'WIS')}) ${dead?'— หมดสติ (แคมป์ไม่ชุบชีวิต)':(on?'— เฝ้าแคมป์ (ไม่ได้พัก)':'— พักผ่อน')}</span></label>`}).join('')}</div>
       <button style="width:100%" onclick=doCamp()${isGuest()?' disabled':''}>${isGuest()?'รอผู้สร้างห้องกดตั้งแคมป์…':'ยืนยันตั้งแคมป์ (-1 ชุดแคมป์)'}</button></div>
   </div></div>`);
 }
@@ -2209,15 +2214,18 @@ const doCamp=once(async()=>{
   if(G.campKits<1)return;
   G.campKits--;
   const gs=new Set(G.campGuards||[]),ambush=Math.random()<campAmbushProb();
-  G.players.forEach((p,i)=>{if(!gs.has(i)&&p.hp>0){p.hp=p.max;p.sta=p.staMax;p.mp=p.mpMax;p.st={};p.cds=p.abs.map(()=>0)}});
+  G.players.forEach((p,i)=>{
+    if(isPlayerDead(p)){p.hp=0;p.isDead=true;return}
+    if(!gs.has(i)){p.hp=p.max;p.sta=p.staMax;p.mp=p.mpMax;p.st={};p.cds=p.abs.map(()=>0)}
+  });
   G.campGuards=[];
   if(ambush){
-    if(gs.size===0)G.players.filter(p=>p.hp>0).forEach(p=>p.hp=Math.max(1,p.hp-2));
-    else gs.forEach(i=>{const p=G.players[i];if(p&&p.hp>0)p.st.focus=3});
+    if(gs.size===0)G.players.filter(p=>!isPlayerDead(p)).forEach(p=>p.hp=Math.max(1,p.hp-2));
+    else gs.forEach(i=>{const p=G.players[i];if(p&&!isPlayerDead(p))p.st.focus=3});
     G.log=[gs.size?'เวรยามตรวจพบมอนสเตอร์ที่ย่องเข้ามาทันเวลา! (คนเฝ้าได้สถานะจดจ่อ)':'ไม่มีคนเฝ้าแคมป์! ทุกคนโดนจู่โจมตอนพัก (เสีย HP 2)'];
     await enterFight(G.route==='boss'?'ruins':(G.route||'forest'),NODES[G.node].rate||1,false,true);
   }else{
-    restToMorning();G.msg='พักผ่อนที่แคมป์อย่างสงบจนถึงเช้า 10:00 เรียบร้อย';vNode();
+    restToMorning();G.msg='พักผ่อนที่แคมป์อย่างสงบจนถึงเช้า 10:00 เรียบร้อย (คนที่หมดสติต้องชุบชีวิตที่โบสถ์หรือด้วยไอเทม/สกิลเท่านั้น)';vNode();
   }
 });
 
@@ -2315,14 +2323,14 @@ function sellItem(bagIdx,bi){if(isGuest()){netSend('shop',{t:'sell',idx:bagIdx})
 function buyPot(bi){if(isGuest()){netSend('shop',{t:'pot'});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.pot<1||b.gold<price(TUNE.potCost))return;b.gold-=price(TUNE.potCost);b.pots++;G.stock.pot--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
 function buyCamp(bi){if(isGuest()){netSend('shop',{t:'camp'});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.camp<1||b.gold<price(TUNE.campCost))return;b.gold-=price(TUNE.campCost);G.campKits++;G.stock.camp--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
 function buyIt(itemIdx,bi){if(isGuest()){netSend('shop',{t:'it',idx:itemIdx});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx],en=G.stock&&G.stock.items[itemIdx];if(!b||!en||en.qty<1)return;const c=price((EQUIP[en.id]||BOOKS[en.id]).cost);if(b.gold<c)return;b.gold-=c;b.bag.push(en.id);en.qty--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
-function vRest(){addPartyGold(-price(TUNE.restCost));G.used.rest=1;G.players.forEach(p=>{if(p.hp>0){p.hp=p.max;p.sta=p.staMax;p.mp=p.mpMax;p.st={};p.cds=p.abs.map(()=>0)}});restToMorning();G.msg='พักโรงเตี๊ยมเต็มอิ่ม ตื่นมาตอน 10:00 (คนที่หมดสภาพต้องไปฟื้นฟูที่โบสถ์)';vVillage()}
+function vRest(){addPartyGold(-price(TUNE.restCost));G.used.rest=1;G.players.forEach(p=>{if(isPlayerDead(p)){p.hp=0;p.isDead=true;return}p.hp=p.max;p.sta=p.staMax;p.mp=p.mpMax;p.st={};p.cds=p.abs.map(()=>0)});restToMorning();G.msg='พักโรงเตี๊ยมเต็มอิ่ม ตื่นมาตอน 10:00 (คนที่หมดสภาพต้องไปฟื้นฟูที่โบสถ์)';vVillage()}
 async function vAsk(){G.used.ask=1;loading('กำลังฟังข่าวลือ…');const r=await rumor();G.msg='ถามข่าวจากชาวบ้านแล้ว';vVillage();vnShow(r,null,'ชาวบ้าน')}
 function vLeave(){G.node++;enterNode()}
 
 /* ---------- โบสถ์ (ชุบชีวิตเพื่อนที่หมดสภาพ + ซื้อขนนกฟีนิกซ์ราคาสูง) ---------- */
 function vChurch(){
   NET.localView='vChurch';
-  const bi=isOnline()?NET.myIdx:(G.buyer||0),b=G.players[bi]||G.players[0],down=G.players.map((p,i)=>[p,i]).filter(([p])=>p.hp<=0);
+  const bi=isOnline()?NET.myIdx:(G.buyer||0),b=G.players[bi]||G.players[0],down=G.players.map((p,i)=>[p,i]).filter(([p])=>isPlayerDead(p));
   const rc=price(TUNE.churchRevive),fc=price(TUNE.reviveCost);
   const payBar=isOnline()?`<div class=abmini style="margin-bottom:6px"><b>เงินส่วนตัวของคุณ (${esc(b.name)}):</b> ${b.gold}G · ขนนกฟีนิกซ์ ${b.revives||0} ชิ้น</div>`
     :`<div class=tabs>${G.players.map((q,j)=>`<button${j===bi?' disabled':''} onclick="G.buyer=${j};vChurch()">ผู้จ่าย: ${esc(q.name)} (${q.gold}G)</button>`).join('')}</div>`;
@@ -2335,27 +2343,27 @@ function vChurch(){
       <div class=row><b>ขนนกฟีนิกซ์</b><span class=mu style="flex:1">ชุบเพื่อนที่หมดสภาพกลางทางหรือในฉากต่อสู้ (${esc(b.name)} มี ${b.revives||0} ชิ้น)</span><button style="margin:0" onclick=buyRevive()${b.gold<fc?' disabled':''}>${fc} ทอง</button></div></div>
   </div></div>`);
 }
-function churchRevive(i,remote){if(isGuest()&&!remote){netSend('shop',{t:'chRev',i});return}const rc=price(TUNE.churchRevive),p=G.players[i];if(!p||p.hp>0||totalGold()<rc)return;addPartyGold(-rc);p.hp=p.max;p.sta=p.staMax;p.mp=p.mpMax;p.st={};SFX.play('heal');if(NET.localView==='vChurch')vChurch();if(isHost())netSync()}
+function churchRevive(i,remote){if(isGuest()&&!remote){netSend('shop',{t:'chRev',i});return}const rc=price(TUNE.churchRevive),p=G.players[i];if(!p||!isPlayerDead(p)||totalGold()<rc)return;addPartyGold(-rc);revivePlayer(p,p.max,p.staMax,p.mpMax);SFX.play('heal');if(NET.localView==='vChurch')vChurch();if(isHost())netSync()}
 function buyRevive(bi){if(isGuest()){netSend('shop',{t:'rev'});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx],fc=price(TUNE.reviveCost);if(!b||b.gold<fc)return;b.gold-=fc;b.revives=(b.revives||0)+1;SFX.play('coin');if(NET.localView==='vChurch')vChurch();if(isHost())netSync()}
 
 /* ---------- ใช้ไอเทมบริโภค (Consumable) ระหว่างเดินทาง ---------- */
 function openUseItem(r){G.uRet=r;G.uMsg='';vUseItem()}
 function useRoadPot(i,ti,remote){
   if(isGuest()&&!remote){netSend('useItem',{t:'pot',ti});return}
-  const u=G.players[i],t=G.players[ti];if(!u||u.pots<1||!t||t.hp<=0)return;
+  const u=G.players[i],t=G.players[ti];if(!u||u.pots<1||!t||isPlayerDead(t))return;
   u.pots--;const h=Math.min(TUNE.potHeal,t.max-t.hp),g=Math.min(TUNE.potSta,t.staMax-t.sta),m=gainMp(t,TUNE.potMp||10);
   t.hp+=h;t.sta+=g;G.uMsg=`${u.name} ใช้ยาให้ ${t.name} (HP +${h}, ST +${g}, MP +${m})`;if(NET.localView==='vUseItem')vUseItem();if(isHost())netSync();
 }
 function useRoadRevive(i,ti,remote){
   if(isGuest()&&!remote){netSend('useItem',{t:'rev',ti});return}
-  const u=G.players[i],t=G.players[ti];if(!u||(u.revives||0)<1||!t||t.hp>0)return;
-  u.revives--;t.hp=Math.ceil(t.max*.6);t.sta=Math.ceil(t.staMax*.5);t.mp=Math.ceil((t.mpMax||8)*.5);t.st={};
+  const u=G.players[i],t=G.players[ti];if(!u||(u.revives||0)<1||!t||!isPlayerDead(t))return;
+  u.revives--;revivePlayer(t,Math.ceil(t.max*.6),Math.ceil(t.staMax*.5),Math.ceil((t.mpMax||8)*.5));
   G.uMsg=`${u.name} ใช้ขนนกฟีนิกซ์ชุบชีวิต ${t.name} สำเร็จ!`;if(NET.localView==='vUseItem')vUseItem();if(isHost())netSync();
 }
 function vUseItem(){
   NET.localView='vUseItem';
-  const down=G.players.map((p,i)=>[p,i]).filter(([p])=>p.hp<=0);
-  const alive=G.players.map((p,i)=>[p,i]).filter(([p])=>p.hp>0);
+  const down=G.players.map((p,i)=>[p,i]).filter(([p])=>isPlayerDead(p));
+  const alive=G.players.map((p,i)=>[p,i]).filter(([p])=>!isPlayerDead(p));
   set(`<div class=scr><div class=hdr><h1>ใช้ไอเทมระหว่างเดินทาง</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="RET[G.uRet]()">กลับ</button></div></div>${bar()}${warn()}
   ${G.uMsg?`<div class=card style="color:var(--ac)">${esc(G.uMsg)}</div>`:''}
   <div class=g2>
@@ -2380,6 +2388,7 @@ const abMode=c=>{const m=/^a(\d+):(\d+)$/.exec(String(c||''));return m?+m[2]:-1}
 function hurt(p,dm,dt){
   const D=der(p),mg=dt==='magic',pc=mg?D.mdefP:D.pdefP,fl=Math.floor((mg?D.mdef:D.pdef)/2),b0=dm;
   dm=Math.max(1,Math.round(dm*(1-pc/100))-fl);const red=b0-dm,b=Math.min(p.block,dm);p.block-=b;dm-=b;p.hp=Math.max(0,p.hp-dm);
+  if(p.hp<=0)markDead(p);
   spawnFloat(`-${dm}`,'', '#ff7a7a', 0, 95);SFX.play(mg?'magic':'hit');lg(`${p.name} เสีย HP ${dm}${red>0?` (ป้องกัน${mg?'เวทย์':'กายภาพ'}ลด ${red})`:''}${b?` (โล่กัน ${b})`:''}${p.hp===0?' ล้มลง!':''}`);
   return dm;
 }
@@ -2840,10 +2849,10 @@ function openFlee(){if(G.enemies.some(e=>e.boss))return;G.ui.pop='flee';G.ui.pan
 function closePop(){G.ui.pop=null;vCombat()}
 function confirmFlee(){setPick('flee')}
 function tick(){
-  [...G.players.filter(p=>p.hp>0),...G.enemies.filter(e=>e.hp>0)].forEach(x=>{
+  [...G.players.filter(p=>!isPlayerDead(p)),...G.enemies.filter(e=>e.hp>0)].forEach(x=>{
     Object.keys(x.st).forEach(id=>{const s=STATUS[id];
-      if(s.dot){const dv=!x.eq&&hasRelic('r_dotamp')?s.dot*2:s.dot;x.hp=Math.max(0,x.hp-dv);lg(`${x.name} ${s.n} เสีย HP ${dv}`)}
-      if(s.regen){x.hp=Math.min(x.max,x.hp+s.regen);lg(`${x.name} ${s.n} ฟื้น HP ${s.regen}`)}});
+      if(s.dot&&x.hp>0){const dv=!x.eq&&hasRelic('r_dotamp')?s.dot*2:s.dot;x.hp=Math.max(0,x.hp-dv);lg(`${x.name} ${s.n} เสีย HP ${dv}`);if(x.eq&&x.hp<=0)markDead(x)}
+      if(s.regen&&x.hp>0){x.hp=Math.min(x.max,x.hp+s.regen);lg(`${x.name} ${s.n} ฟื้น HP ${s.regen}`)}});
     x.skip=sumSt(x,'skip')>0;
     x.confused=sumSt(x,'confuse')>0;
     x.sealed=sumSt(x,'seal')>0;
@@ -3120,9 +3129,9 @@ async function useAbility(p,a,j,modeIdx=-1){
       notes.push(`ฟื้น HP +${A}${a.aoe?' ทั้งทีม':''}`);
     }
     if(a.revive||a.type==='revive'){
-      const dead=P.find(x=>x.hp<=0);
-      if(dead){dead.hp=Math.min(dead.max,Math.max(Math.ceil(dead.max/2),A));notes.push(`ปลุก ${dead.name} กลับมา (HP ${dead.hp})`)}
-      else{const t=P.filter(x=>x.hp>0).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(t){t.hp=Math.min(t.max,t.hp+A);notes.push(`ฟื้น HP ${t.name} +${A}`)}}
+      const dead=P.find(x=>isPlayerDead(x));
+      if(dead){revivePlayer(dead,Math.max(Math.ceil(dead.max/2),A));notes.push(`ปลุก ${dead.name} กลับมา (HP ${dead.hp})`)}
+      else{const t=P.filter(x=>!isPlayerDead(x)).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(t){t.hp=Math.min(t.max,t.hp+A);notes.push(`ฟื้น HP ${t.name} +${A}`)}}
     }
     if(a.type==='shield'||a.type==='buff'){
       const tgts=a.aoe?P.filter(x=>x.hp>0):[p];
@@ -3242,7 +3251,7 @@ async function turn(){
       if(c==='grd'){SFX.play('shield');p.block+=3;const sg1=TUNE.guardSta+(hasRelic('r_priosta')?1:0),mg1=gainMp(p,TUNE.nonMpRegen||2);p.sta=Math.min(p.staMax,p.sta+sg1);msg=`⚡ ${p.name} ตั้งการ์ด → โล่ +3 · ฟื้น ST +${sg1}${mg1?` · MP +${mg1}`:''}`;lg(msg)}
       else if(c==='chg'){SFX.play('buff');const sg2=TUNE.chargeSta+(hasRelic('r_priosta')?1:0),mg2=gainMp(p,(TUNE.chargeMp||5)+(hasRelic('r_priosta')?1:0));p.sta=Math.min(p.staMax,p.sta+sg2);msg=`⚡ ${p.name} ชาร์จพลัง → ฟื้น ST +${sg2}${mg2?` · MP +${mg2}`:''}`;lg(msg)}
       else if(c==='pot'){msg=`${p.name} ${usePot(p)}`;lg(msg)}
-      else if(c==='rev'){const dn=P.find(x=>x.hp<=0);if(dn&&(p.revives||0)>0){p.revives--;dn.hp=Math.ceil(dn.max*.6);dn.sta=Math.ceil(dn.staMax*.5);dn.mp=Math.ceil((dn.mpMax||8)*.5);dn.st={};msg=`${p.name} ใช้ขนนกฟีนิกซ์ชุบชีวิต ${dn.name}!`}else msg=`${p.name} ใช้ขนนกฟีนิกซ์ไม่ได้`;lg(msg)}
+      else if(c==='rev'){const dn=P.find(x=>isPlayerDead(x));if(dn&&(p.revives||0)>0){p.revives--;revivePlayer(dn,Math.ceil(dn.max*.6),Math.ceil(dn.staMax*.5),Math.ceil((dn.mpMax||8)*.5));msg=`${p.name} ใช้ขนนกฟีนิกซ์ชุบชีวิต ${dn.name}!`}else msg=`${p.name} ใช้ขนนกฟีนิกซ์ไม่ได้`;lg(msg)}
       else if(a){msg=await useAbility(p,a,j,mi)}
       else{
         const e=aliveTgt();p.sta-=TUNE.staAtk;const mg0=gainMp(p,TUNE.nonMpRegen||2);let hit=true;
@@ -3326,7 +3335,13 @@ async function turn(){
 }
 const endTurn=once(turn);
 function gainExp(p,x){
-  let n=0;const gained={};if(p.lv>=TUNE.maxLv)return{n:0,gained};p.exp+=x;
+  let n=0;const gained={};
+  if(isPlayerDead(p)){
+    if(p){p.hp=0;p.isDead=true;lg(`${p.name} หมดสติอยู่ จึงไม่ได้รับ EXP (+0 EXP)`)}
+    return{n:0,gained,deadSkipped:true};
+  }
+  if(p.lv>=TUNE.maxLv||x<=0)return{n:0,gained};
+  p.exp+=x;
   const gr=p.grow||(CLASSES[p.carch]&&CLASSES[p.carch].grow)||{};
   while(p.lv<TUNE.maxLv&&p.exp>=TUNE.expNeed(p.lv)){
     p.exp-=TUNE.expNeed(p.lv);p.lv++;p.sp++;n++;
@@ -3341,17 +3356,25 @@ function won(){
   const cnt=G.enemies.length,nt=G.enemies.some(e=>e.night),rate=G.cRate||1;
   let g=Math.round((b.g[0]+d(b.g[1]-b.g[0]+1)-1)*M.gold(rate)*(1+lk)*(nt?1.2:1)*(1+(cnt-1)*.25)*(hasRelic('r_goldrush')?1.35:1));if(G.farm)g=Math.round(g/2);
   const pt=!G.farm&&Math.random()<b.pot+lk,xp=Math.round(M.exp(rate)*(nt?1.15:1)*(1+(cnt-1)*.3));G.lvl=[];
-  al.forEach(p=>{const {n,gained}=gainExp(p,p.hp>0?xp:Math.floor(xp/2));if(n){const gt=growTxt(gained);G.lvl.push(`${p.name} เลเวลอัพ! → Lv ${p.lv} (+${n} แต้มอิสระ${gt!=='-'?' · คลาส '+gt:''})`)}});
+  al.forEach(p=>{
+    if(isPlayerDead(p)){
+      const {deadSkipped}=gainExp(p,0);
+      if(deadSkipped)G.lvl.push(`${p.name} หมดสติอยู่ จึงไม่ได้รับ EXP (+0 EXP)`);
+      return;
+    }
+    const {n,gained}=gainExp(p,xp);
+    if(n){const gt=growTxt(gained);G.lvl.push(`${p.name} เลเวลอัพ! → Lv ${p.lv} (+${n} แต้มอิสระ${gt!=='-'?' · คลาส '+gt:''})`)}
+  });
   addPartyGold(g);if(pt)addPartyPots(1);
   // ดรอปวัตถุดิบตามพื้นที่
   let matTxt='';
   if(hasRelic('r_matfinder')||Math.random()<TUNE.matDrop+lk){const ms=b.mats||Object.keys(MATS),mid=ms[Math.floor(Math.random()*ms.length)],cqMat=G.act1Choice==='destroy'&&G.node>=8?2:1,q=((cnt>1?d(2):1)+(hasRelic('r_matfinder')?1:0))*cqMat;addMat(mid,q);matTxt=` · ${MATS[mid].n} ×${q}`}
   const bks=Object.keys(BOOKS).filter(k=>BOOKS[k].tier<=(rate>=4?2:1)),bkid=(!G.farm&&Math.random()<TUNE.bookDrop+lk)?bks[Math.floor(Math.random()*bks.length)]:null;
-  if(bkid){const lucky=al.filter(p=>p.hp>0)[0]||al[0];lucky.bag.push(bkid)}
+  if(bkid){const lucky=al.filter(p=>!isPlayerDead(p))[0]||al[0];lucky.bag.push(bkid)}
   // เช็ก Side Quest ปราบมอนสำเร็จ!
   let qTxt='';
   if(G.activeQuestFight){const q=G.quests.find(x=>x.id===G.activeQuestFight);if(q&&!q.done)qTxt=completeQuest(q);G.activeQuestFight=null}
-  G.players.forEach(p=>{p.st={};p.form=null;p.cds=p.abs.map(()=>0);if(p.hp>0&&hasRelic('r_lifesteal',p)){p.hp=Math.min(p.max,p.hp+4);p.sta=Math.min(p.staMax,p.sta+3)}});
+  G.players.forEach(p=>{p.st={};p.form=null;p.cds=p.abs.map(()=>0);if(!isPlayerDead(p)&&hasRelic('r_lifesteal',p)){p.hp=Math.min(p.max,p.hp+4);p.sta=Math.min(p.staMax,p.sta+3)}});
   if(G.campAmbush)restToMorning();
   G.next=`ชนะศัตรู (${cnt} ตัว)! ได้ EXP +${xp} · ทองรวม +${g}${matTxt}${pt?' · ยา +1':''}${bkid?' · '+BOOKS[bkid].n:''}${G.campAmbush?' · รุ่งเช้า 10:00 แล้ว':''}`;
   if(G.lvl&&G.lvl.length)SFX.play('levelup');else SFX.play('quest');G.qWin=qTxt;const beatMini=G.enemies.some(e=>e.isMiniBoss);G.offerRelic=!!(beatMini||qTxt||(!G.farm&&(cnt>=2||rate>=4)&&Math.random()<.45));restoreFarmParty();vWin();
@@ -3518,7 +3541,7 @@ async function startAct2(choiceId){
     boss:{name:String((src.boss&&src.boss.name)||FB_ACT2.boss.name).slice(0,40),desc:String((src.boss&&src.boss.desc)||FB_ACT2.boss.desc).slice(0,160),
       mech:{id:bm0.id,ic:bm0.ic,n:String((src.boss&&src.boss.mechName)||bm0.n).slice(0,40),desc:String((src.boss&&src.boss.mechDesc)||bm0.desc).slice(0,180)}}
   });
-  G.players.forEach(p=>{if(p.hp<=0)p.hp=Math.ceil(p.max*.5);p.st={}});
+  G.players.forEach(p=>{if(isPlayerDead(p)){p.hp=0;p.isDead=true}p.st={}});
   const goAct2=()=>{G.node=8;G.seenNode={};enterNode(`เข้าสู่องก์ 2! ผลพวงจากองก์ 1: ${cq.n} (${cq.desc})`,true)};
   if(isHost())netBroadcast({type:'prologue',theme:G.theme});
   playPrologue(goAct2);
