@@ -7,7 +7,7 @@ Place this file in `.agents/rules/dnr-rules.md` inside your `ninezx335/dnr` repo
 ## 1. Project Identity & Architecture
 - **Project**: **DnR** (`ninezx335/dnr`), a Thai-language Anime-Fantasy D&D-style web RPG for 1–5 players (Local hotseat + Online PeerJS WebRTC Room Codes), built as a senior project combining Thai AI storytelling with a deterministic Game Engine.
 - **Tech Stack**: Pure Vanilla HTML/CSS/JS with **zero build steps** so it deploys directly on GitHub Pages (`index.html` + `dnr_data.js`; if modularizing later, keep ES modules / plain `<script>` tags with zero bundler required).
-- **AI Adapter (`ai()`)**: Swappable adapter currently using Gemini API with automatic fallback (`gemini-flash-lite-latest` → `gemini-2.5-flash-lite` → `gemini-2.5-flash` → `gemini-2.0-flash`) and full offline fallback. Planned future extension: local AI model comparison.
+- **AI Adapter (`ai()`)**: Swappable adapter currently using Gemini API with automatic fallback (`gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`) and full offline fallback. Planned future extension: local AI model comparison.
 - **Golden Rule**: **Engine always decides math, stats, dice, combat, loot, and outcomes.** AI is strictly for Thai narrative, flavor text, NPC dialogue, Act/Boss story generation, and Boss mechanic naming.
 
 ---
