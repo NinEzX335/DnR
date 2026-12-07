@@ -509,7 +509,7 @@ function handleGuestAct(msg){
   else if(kind==='pick'){const ti=idxByPid(from);if(G.players[ti]){G.choice[ti]=payload;if(G.ui)G.ui.picked[ti]=true;vCombat()}}
   else if(kind==='finalVote'){if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[from]=payload;vFinalChoice()}
   else if(kind==='vAct'){if(payload==='rest')vRest();else if(payload==='ask')vAsk()}
-  else if(kind==='shop'){if(payload.t==='pot')buyPot(from);else if(payload.t==='camp')buyCamp(from);else if(payload.t==='it')buyIt(payload.idx,from);else if(payload.t==='rev')buyRevive(from);else if(payload.t==='chRev')churchRevive(payload.i,true)}
+  else if(kind==='shop'){if(payload.t==='pot')buyPot(from);else if(payload.t==='camp')buyCamp(from);else if(payload.t==='it')buyIt(payload.idx,from);else if(payload.t==='mat')buyMat(payload.idx,from);else if(payload.t==='sell')sellItem(payload.idx,from);else if(payload.t==='rev')buyRevive(from);else if(payload.t==='chRev')churchRevive(payload.i,true)}
   else if(kind==='sheet'){if(payload.t==='stat')addStat(from,payload.s,true);else if(payload.t==='eq')equip(from,payload.sl,payload.val,true);else if(payload.t==='learn')learn(from,payload.id,true);else if(payload.t==='forget')forget(from,payload.j,true)}
   else if(kind==='useItem'){if(payload.t==='pot')useRoadPot(from,payload.ti,true);else if(payload.t==='rev')useRoadRevive(from,payload.ti,true)}
   else if(kind==='npc'&&G.npc&&G.npc.spk===from){sendNpc(payload)}
@@ -1607,7 +1607,11 @@ function genStock(sh){
   const wps=shuf(Object.keys(EQUIP).filter(id=>EQUIP[id].s==='weapon'&&EQUIP[id].tier>0&&EQUIP[id].tier<=sh&&(partyWts.has(EQUIP[id].wt)||Math.random()<.4))).slice(0,4);
   const arm=shuf(Object.keys(EQUIP).filter(id=>EQUIP[id].s!=='weapon'&&EQUIP[id].tier>0&&EQUIP[id].tier<=sh)).slice(0,6);
   const bks=shuf(Object.keys(BOOKS).filter(id=>BOOKS[id].tier<=sh)).slice(0,3);
-  return{pot:2+d(4),camp:1+d(2),items:[...wps,...arm,...bks].map(id=>({id,qty:1+d(2)}))};
+  const act2Mats=new Set(['magma','frost','aether','voidcore']);
+  const rareMats=new Set(['essence','gem','crystal','magma','frost','aether','voidcore']);
+  const matPool=Object.keys(MATS).filter(id=>sh>=3||!act2Mats.has(id));
+  const mats=shuf(matPool).slice(0,4).map(id=>({id,qty:1+d(3),cost:act2Mats.has(id)?14:rareMats.has(id)?10:6}));
+  return{pot:2+d(4),camp:1+d(2),items:[...wps,...arm,...bks].map(id=>({id,qty:1+d(2)})),mats};
 }
 function vVillage(){
   NET.localView='vVillage';NET.parentView='vVillage';BGM.play('village');const localN=G.node>=8?G.node-8:G.node,vIdx=localN===0?0:localN<5?1:2,nm=(G.theme.villages||[])[vIdx]||'เมืองแห่งการผจญภัย',u=G.used||{};
@@ -1625,21 +1629,42 @@ function vVillage(){
   ${(()=>{const r=readyInfo('leave',false);return`<button onclick="markReady('leave',false)" style="background:${r.mine&&isOnline()?'var(--ac)':'var(--warn)'};color:#1d1605">${isOnline()?(r.mine?`✓ พร้อมออกเดินทางแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`พร้อมออกเดินทาง ▶ (${r.cnt}/${r.total})`):'ออกเดินทางต่อ ▶'}</button>`})()}</div></div></div>`);
   if(isHost())netSync('vVillage');
 }
+const sellPrice=it=>Math.max(1,Math.floor(((it&&it.cost)||10)*0.4));
 function vShop(){
   NET.localView='vShop';
-  const bi=isOnline()?NET.myIdx:(G.buyer||0),b=G.players[bi]||G.players[0],bwt=CLASSES[b.carch]&&CLASSES[b.carch].wt,st=G.stock||{pot:0,camp:0,items:[]};
-  const buyerBar=isOnline()?`<div class=abmini style="margin-bottom:6px"><b>กระเป๋าของคุณ (${esc(b.name)}):</b> เงินส่วนตัว <b>${b.gold}G</b> · ยา ${b.pots} · อาวุธประจำคลาส: ${WTN[bwt]}</div>`
+  const bi=isOnline()?NET.myIdx:(G.buyer||0),b=G.players[bi]||G.players[0],bwt=CLASSES[b.carch]&&CLASSES[b.carch].wt,st=G.stock||{pot:0,camp:0,items:[],mats:[]};
+  const tab=G.shopTab||'buy';
+  const buyerBar=isOnline()?`<div class=abmini style="margin-bottom:6px"><b>กระเป๋าของคุณ (${esc(b.name)}):</b> เงินส่วนตัว <b>${b.gold}G</b> · ยา ${b.pots} · ในกระเป๋า ${b.bag.length} ชิ้น · อาวุธประจำคลาส: ${WTN[bwt]}</div>`
     :`<div class=tabs>${G.players.map((q,j)=>`<button${j===bi?' disabled':''} onclick="G.buyer=${j};vShop()">ผู้ซื้อ: ${esc(q.name)} (${q.gold}G · อาวุธ:${WTN[CLASSES[q.carch].wt]})</button>`).join('')}</div>`;
-  set(`<div class=scr><div class=hdr><h1>ร้านค้าหมู่บ้าน <small>สต็อกร้านร่วมกัน · เงินและกระเป๋าแยกส่วนตัว</small></h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vVillage()>กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
-  ${buyerBar}
-  <div class=card style="flex:1;overflow:auto">
-    <div class=row><b>ยาฟื้นฟู <small class=mu>(เหลือ ${st.pot})</small></b><span class=mu style="flex:1">ฟื้น HP ${TUNE.potHeal} + ST ${TUNE.potSta} + MP ${TUNE.potMp||10} (ของ ${esc(b.name)}: ${b.pots})</span><button style="margin:0" onclick=buyPot()${st.pot<1||b.gold<price(TUNE.potCost)?' disabled':''}>${st.pot<1?'หมดแล้ว':price(TUNE.potCost)+' ทอง'}</button></div>
+  let body='';
+  if(tab==='sell'){
+    body=b.bag.length?b.bag.map((id,idx)=>{
+      const it=EQUIP[id]||BOOKS[id];if(!it)return'';
+      const sp=sellPrice(it);
+      return`<div class=row><b>${esc(it.n)}</b><span class=mu style="flex:1">${EQUIP[id]?SLOTN[it.s]+' · '+itTxt(it):'คัมภีร์ · '+bkTxt(it)}</span><button style="margin:0;background:#8c4a27;color:#fff" onclick="sellItem(${idx})">ขาย (+${sp} ทอง)</button></div>`;
+    }).join(''):'<p class=mu>ไม่มีอุปกรณ์หรือคัมภีร์ในกระเป๋าสำหรับขาย (ถอดอุปกรณ์ที่หน้าตัวละครก่อนถ้าต้องการขาย)</p>';
+  }else{
+    const matsHtml=(st.mats&&st.mats.length)?`<hr style="border:0;border-top:1px solid var(--line);margin:8px 0"><div class=mu style="font-size:12px;margin-bottom:4px"><b>วัตถุดิบคราฟ (สุ่มประจำร้าน)</b></div>`+st.mats.map((m,idx)=>{
+      const mt=MATS[m.id];if(!mt)return'';const c=price(m.cost||8);
+      return`<div class="row${m.qty<1?' dead':''}"><b>${esc(mt.n)} <small class=mu>(เหลือ ${m.qty})</small></b><span class=mu style="flex:1">${esc(mt.desc)} (ปาร์ตี้มี ${G.mats[m.id]||0})</span><button style="margin:0" onclick="buyMat(${idx})"${m.qty<1||b.gold<c?' disabled':''}>${m.qty<1?'หมดแล้ว':c+' ทอง'}</button></div>`;
+    }).join(''):'';
+    body=`<div class=row><b>ยาฟื้นฟู <small class=mu>(เหลือ ${st.pot})</small></b><span class=mu style="flex:1">ฟื้น HP ${TUNE.potHeal} + ST ${TUNE.potSta} + MP ${TUNE.potMp||10} (ของ ${esc(b.name)}: ${b.pots})</span><button style="margin:0" onclick=buyPot()${st.pot<1||b.gold<price(TUNE.potCost)?' disabled':''}>${st.pot<1?'หมดแล้ว':price(TUNE.potCost)+' ทอง'}</button></div>
     <div class=row><b>อุปกรณ์ตั้งแคมป์ <small class=mu>(เหลือ ${st.camp})</small></b><span class=mu style="flex:1">ปาร์ตี้มี ${G.campKits} ชุด</span><button style="margin:0" onclick=buyCamp()${st.camp<1||b.gold<price(TUNE.campCost)?' disabled':''}>${st.camp<1?'หมดแล้ว':price(TUNE.campCost)+' ทอง'}</button></div>
+    ${matsHtml}
     <hr style="border:0;border-top:1px solid var(--line);margin:8px 0">
     ${st.items.map((entry,idx)=>{const id=entry.id,q=entry.qty,it=EQUIP[id]||BOOKS[id],okW=!EQUIP[id]||it.s!=='weapon'||it.wt===bwt;
-      return`<div class="row${q<1?' dead':''}"><b>${esc(it.n)} <small class=mu>(เหลือ ${q})</small></b><span class=mu style="flex:1">${EQUIP[id]?SLOTN[it.s]+(it.wt?` [${WTN[it.wt]}${okW?'':' · ไม่ตรงคลาส'}]`:'')+' · '+itTxt(it):'คัมภีร์ · '+bkTxt(it)}</span><button style="margin:0" onclick="buyIt(${idx})"${q<1||b.gold<price(it.cost)?' disabled':''}>${q<1?'หมดแล้ว':price(it.cost)+' ทอง'}</button></div>`}).join('')}
-  </div></div>`);
+      return`<div class="row${q<1?' dead':''}"><b>${esc(it.n)} <small class=mu>(เหลือ ${q})</small></b><span class=mu style="flex:1">${EQUIP[id]?SLOTN[it.s]+(it.wt?` [${WTN[it.wt]}${okW?'':' · ไม่ตรงคลาส'}]`:'')+' · '+itTxt(it):'คัมภีร์ · '+bkTxt(it)}</span><button style="margin:0" onclick="buyIt(${idx})"${q<1||b.gold<price(it.cost)?' disabled':''}>${q<1?'หมดแล้ว':price(it.cost)+' ทอง'}</button></div>`}).join('')}`;
+  }
+  set(`<div class=scr><div class=hdr><h1>ร้านค้าหมู่บ้าน <small>สต็อกร้านร่วมกัน · เงินและกระเป๋าแยกส่วนตัว</small></h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vVillage()>กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
+  ${buyerBar}
+  <div class=subtabs>
+    <button class="${tab==='buy'?'on':''}" onclick="G.shopTab='buy';vShop()">ซื้อของ & วัตถุดิบ</button>
+    <button class="${tab==='sell'?'on':''}" onclick="G.shopTab='sell';vShop()">ขายไอเทมในกระเป๋า (${b.bag.length}) · รับซื้อ 40%</button>
+  </div>
+  <div class=card style="flex:1;overflow:auto">${body}</div></div>`);
 }
+function buyMat(matIdx,bi){if(isGuest()){netSend('shop',{t:'mat',idx:matIdx});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx],en=G.stock&&G.stock.mats&&G.stock.mats[matIdx];if(!b||!en||en.qty<1)return;const c=price(en.cost||8);if(b.gold<c)return;b.gold-=c;addMat(en.id,1);en.qty--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
+function sellItem(bagIdx,bi){if(isGuest()){netSend('shop',{t:'sell',idx:bagIdx});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||bagIdx<0||bagIdx>=b.bag.length)return;const id=b.bag[bagIdx],it=EQUIP[id]||BOOKS[id];if(!it)return;b.bag.splice(bagIdx,1);b.gold+=sellPrice(it);SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
 function buyPot(bi){if(isGuest()){netSend('shop',{t:'pot'});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.pot<1||b.gold<price(TUNE.potCost))return;b.gold-=price(TUNE.potCost);b.pots++;G.stock.pot--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
 function buyCamp(bi){if(isGuest()){netSend('shop',{t:'camp'});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.camp<1||b.gold<price(TUNE.campCost))return;b.gold-=price(TUNE.campCost);G.campKits++;G.stock.camp--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
 function buyIt(itemIdx,bi){if(isGuest()){netSend('shop',{t:'it',idx:itemIdx});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx],en=G.stock&&G.stock.items[itemIdx];if(!b||!en||en.qty<1)return;const c=price((EQUIP[en.id]||BOOKS[en.id]).cost);if(b.gold<c)return;b.gold-=c;b.bag.push(en.id);en.qty--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
