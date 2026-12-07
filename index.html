@@ -2607,18 +2607,25 @@ function hitFoe(p,e,raw,dt,canCrit,el=null,toughHit=1){
 const rsTxt=r=>r.rs?` (ศัตรู${r.rs>0?'ต้าน':'แพ้'} ${Math.abs(r.rs)}%)`:'';
 function mkEnemy(k,rate,boss,customFoe,cnt,idx){
   const n=G.n,M=TUNE.MON,B=TUNE.boss,bi=BIO[k]||{hp:1,ab:0,mv:B.mv,dodge:B.dodge,edt:B.edt,res:B.res,trait:B.trait},e0=customFoe||(boss?G.theme.boss:enemyOf(k));
-  const nt=isDeepNight(),bm=boss?M.bossHp:1,ba=boss?M.bossAtk:1;
-  const splitHp=cnt===1?1:cnt===2?.64:.48;
-  const hp=Math.max(6,Math.round(M.hp(rate)*(boss?bm:bi.hp)*TUNE.partyHp(n)*(nt?TUNE.nightHp:1)*splitHp));
-  const cqA=G.act1Choice==='destroy'&&G.node>=8?1.1:1;const atk=Math.max(2,Math.round((M.atk(rate)*ba+(bi.ab||0))*TUNE.partyAtk(n)*(nt?TUNE.nightAtk:1)*(cnt>1?.85:1)*cqA));
+  const isMini=!!(customFoe&&customFoe.isMiniBoss);
+  const nt=isDeepNight(),bm=boss?M.bossHp:(isMini&&n>=3?1.30:1),ba=boss?M.bossAtk:(isMini&&n>=3?1.15:1);
+  const bPHp=(boss||isMini)&&M.bossPartyHp?M.bossPartyHp(n):1;
+  const bPAtk=(boss||isMini)&&M.bossPartyAtk?M.bossPartyAtk(n):1;
+  const splitHp=cnt===1?1:cnt===2?.64:cnt===3?.48:.40;
+  const hp=Math.max(6,Math.round(M.hp(rate)*(boss?bm:bi.hp*(isMini&&n>=3?1.30:1))*TUNE.partyHp(n)*bPHp*(nt?TUNE.nightHp:1)*splitHp));
+  const cqA=G.act1Choice==='destroy'&&G.node>=8?1.1:1;
+  const atk=Math.max(2,Math.round((M.atk(rate)*ba+(bi.ab||0))*TUNE.partyAtk(n)*bPAtk*(nt?TUNE.nightAtk:1)*(cnt>1?.85:1)*cqA));
   const lv=boss?Math.max(3,rate*2):Math.max(1,Math.round(rate*1.5)+d(2)-1);
   const tr=boss?B.trait:(bi.trait||{n:'สัญชาตญาณป่า',desc:'มอนสเตอร์ทั่วไป'});
   const pP=G.players.filter(p=>p.hp>0).reduce((s,p)=>s+p.hp,0)+n*16;
   const suffix=cnt>1?` ${String.fromCharCode(65+idx)}`:'';
   const baseSpd=(boss?B.spd:(bi.spd||20))+Math.floor(lv*.7);
-  const toughMax=boss?(B.tough||6):(bi.tough||3),weakEl=boss?(B.weak||['light','fire']):(bi.weak||['fire','wind']);
+  const toughMax=boss?(B.tough||6)+(n>=4?1:0):(isMini?5:(bi.tough||3)),weakEl=boss?(B.weak||['light','fire']):(bi.weak||['fire','wind']);
   const bMech=boss?(e0.mech||BOSS_MECHS[Math.floor(Math.random()*BOSS_MECHS.length)]):null;
-  return{k,boss,mech:bMech,phase2:false,charging:false,countering:false,hasActedThisRound:false,actionsThisRound:0,aoeCd:0,rate,lv,baseSpd,tough:toughMax,toughMax,weakEl:weakEl.slice(),aura:null,broken:false,baseName:String(e0.name).slice(0,34),night:nt,isQuest:!!(customFoe&&customFoe.isQuest),isMiniBoss:!!(customFoe&&customFoe.isMiniBoss),name:(String(e0.name).slice(0,34)+suffix),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:tr.startBlock||0,st:{},mv:bi.mv||B.mv,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',trait:tr,weak:hp+atk*6<pP*.85};
+  const mvList=(bi.mv||B.mv).slice();
+  if(isMini&&!mvList.includes('sweep'))mvList.push('sweep');
+  const multiAct=((boss||isMini)&&n>=4)?2:1;
+  return{k,boss,mech:bMech,multiAct,phase2:false,charging:false,countering:false,hasActedThisRound:false,actionsThisRound:0,aoeCd:0,rate,lv,baseSpd,tough:toughMax,toughMax,weakEl:weakEl.slice(),aura:null,broken:false,baseName:String(e0.name).slice(0,34),night:nt,isQuest:!!(customFoe&&customFoe.isQuest),isMiniBoss:isMini,name:(String(e0.name).slice(0,34)+suffix),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:tr.startBlock||0,st:{},mv:mvList,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',trait:tr,weak:hp+atk*6<pP*.85};
 }
 function snapshotTurnPlayers(isInit){
   G.players.forEach(p=>{
@@ -2651,11 +2658,13 @@ function targetHint(e){
 }
 function startCombat(k,rate,farm,campAmbush,customFoe){
   const boss=k==='boss';
-  // มอนมีโอกาสออกมาหลายตัว (1-3 ตัว)
+  // มอนมีโอกาสออกมาหลายตัว (สเกลเพิ่มเฉพาะปาร์ตี้ 4-5 คน ไม่กระทบโซโล่/2 คน)
   let cnt=1;
-  if(!boss&&!(customFoe&&customFoe.isQuest)){
+  if(!boss&&!(customFoe&&customFoe.isQuest)&&!(customFoe&&customFoe.isMiniBoss)){
     const r=Math.random();
-    if(G.n>=3)cnt=r<.32?3:r<.72?2:1;
+    if(G.n>=5)cnt=r<.15?4:r<.55?3:r<.85?2:1;
+    else if(G.n===4)cnt=r<.10?4:r<.45?3:r<.80?2:1;
+    else if(G.n===3)cnt=r<.32?3:r<.72?2:1;
     else if(G.n===2)cnt=r<.15?3:r<.55?2:1;
     else cnt=r<.28?2:1;
   }
@@ -2667,9 +2676,9 @@ function startCombat(k,rate,farm,campAmbush,customFoe){
   snapshotTurnPlayers(true);
   pickAll();newTurnUI(!!campAmbush);vCombat();
 }
-function pickOne(e){
+function pickOne(e,noAoe){
   const sealed=!!(e.st&&e.st.seal>0);
-  const aoeBlocked=(e.aoeCd||0)>0;
+  const aoeBlocked=!!noAoe||(e.aoeCd||0)>0;
   const mvPool=e.mv.filter(id=>{
     const mv=MOVES[id];if(!mv)return false;
     if(sealed&&mv.skill)return false;
@@ -2677,8 +2686,10 @@ function pickOne(e){
     return true;
   });
   const list=mvPool.length?mvPool:['atk'];
-  let r=Math.random()*list.reduce((s,id)=>s+MOVES[id].w,0),t=list[0];
-  for(const id of list){if((r-=MOVES[id].w)<=0){t=id;break}}
+  const aoeBoost=((e.boss||e.isMiniBoss)&&G.n>=3)?(G.n>=4?2.2:1.7):1;
+  const wtOf=id=>MOVES[id].w*(MOVES[id].aoe?aoeBoost:1);
+  let r=Math.random()*list.reduce((s,id)=>s+wtOf(id),0),t=list[0];
+  for(const id of list){if((r-=wtOf(id))<=0){t=id;break}}
   const m=MOVES[t],al=G.players.filter(p=>!isPlayerDead(p));
   const maxInt=al.length?Math.max(...al.map(p=>sv(p,'INT'))):0;
   let tgtPid=null;
@@ -2711,7 +2722,14 @@ function isPrioChoice(p,c){
 function buildOrder(){
   const list=[];
   G.players.forEach((p,i)=>{if(p.hp>0){const c=G.choice[i]||'atk';list.push({kind:'pl',idx:i,unit:p,prio:isPrioChoice(p,c)?1:0,spd:spdOf(p)})}});
-  G.enemies.forEach((e,i)=>{if(e.hp>0){const m=e.intent&&MOVES[e.intent.t];list.push({kind:'foe',idx:i,unit:e,prio:m&&m.prio?1:0,spd:spdOf(e)})}});
+  G.enemies.forEach((e,i)=>{
+    if(e.hp>0){
+      const m=e.intent&&MOVES[e.intent.t];
+      list.push({kind:'foe',idx:i,unit:e,prio:m&&m.prio?1:0,spd:spdOf(e)});
+      const maxActs=((e.boss||e.isMiniBoss)&&(e.multiAct||(e.mech&&e.mech.multiAct)))?Math.min(2,e.multiAct||(e.mech&&e.mech.multiAct)):1;
+      if(maxActs>=2)list.push({kind:'foe',idx:i,unit:e,prio:0,spd:Math.max(1,spdOf(e)-10),act2:true});
+    }
+  });
   return list.sort((a,b)=>(b.prio-a.prio)||(b.spd-a.spd)||(a.kind==='pl'?-1:1));
 }
 
@@ -3563,16 +3581,16 @@ async function turn(){
       G.actMsg=msg;vCombat();await waitStep(900);
     }else{
       const e=item.unit;
-      // กฎ 1 Action ต่อ 1 รอบ (ยกเว้นบอสที่ระบุ multiAct ชัดเจนและไม่เกิน 2 ครั้ง)
-      const maxActs=(e.boss&&e.mech&&e.mech.multiAct)?Math.min(2,e.mech.multiAct):1;
+      // กฎ 1 Action ต่อ 1 รอบ (ยกเว้นบอส/มินิบอสที่มี multiAct ชัดเจนและจำกัดไม่เกิน 2 ครั้ง)
+      const maxActs=((e.boss||e.isMiniBoss)&&(e.multiAct||(e.mech&&e.mech.multiAct)))?Math.min(2,e.multiAct||(e.mech&&e.mech.multiAct)):1;
       if(e.hp<=0||e.hasActedThisRound||(e.actionsThisRound||0)>=maxActs)continue;
       if(ENEMY_TURN_LOCK||G.isProcessingEnemyTurn)continue;
       ENEMY_TURN_LOCK=true;G.isProcessingEnemyTurn=true;
       try{
         e.actionsThisRound=(e.actionsThisRound||0)+1;
         if(e.actionsThisRound>=maxActs)e.hasActedThisRound=true;
-        e.block=0;
-        if(e.skip){if(e.broken){e.broken=false;e.tough=e.toughMax}G.actMsg=`${e.name} มึนงง เสียตา!`;lg(G.actMsg);vCombat();await waitStep(800);continue}
+        if(e.actionsThisRound===1)e.block=0;
+        if(e.skip){if(e.broken){e.broken=false;e.tough=e.toughMax}e.hasActedThisRound=true;G.actMsg=`${e.name} มึนงง เสียตา!`;lg(G.actMsg);vCombat();await waitStep(800);continue}
         if(e.confused||(e.st&&e.st.confuse>0)){
           const others=G.enemies.filter(o=>o.hp>0&&o!==e);
           const foeAlly=others.length?others[Math.floor(Math.random()*others.length)]:e;
@@ -3583,7 +3601,8 @@ async function turn(){
           G.actMsg=`🌀 ${e.name} สับสน โจมตี${foeAlly===e?'ตัวเอง':'พวกเดียวกัน '+foeAlly.name} → เสีย HP ${dealt}${foeAlly.hp===0?' ล้มลง!':''}`;
           lg(G.actMsg);vCombat();await waitStep(800);continue;
         }
-        if(e.boss&&e.mech){const mNotes=runBossMechPre(e);for(const mn of mNotes){G.actMsg=mn;lg(mn);vCombat();await waitStep(850)}if(P.every(p=>isPlayerDead(p)))break}
+        if(e.actionsThisRound===1&&e.boss&&e.mech){const mNotes=runBossMechPre(e);for(const mn of mNotes){G.actMsg=mn;lg(mn);vCombat();await waitStep(850)}if(P.every(p=>isPlayerDead(p)))break}
+        if(e.actionsThisRound>1)pickOne(e,true);
         let mid=e.intent.t,m=MOVES[mid];
         if((e.sealed||(e.st&&e.st.seal>0))&&m.skill){
           mid='atk';m=MOVES.atk;
