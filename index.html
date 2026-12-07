@@ -196,7 +196,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const set=h=>app.innerHTML=h, warn=()=>G.warn?`<div class=warn>${esc(G.warn)}</div>`:'';
 const STATS=['STR','DEX','CON','INT','WIS','CHA'],BUDGET=4;
-const G={key:'',model:'gemini-flash-lite-latest',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{}};
+const G={key:'',model:'gemini-4-hydrogen',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{}};
 
 /* ---------- ระบบเวลา กลางวัน–กลางคืน (1 วินาทีจริง = 1 นาทีในเกม) ---------- */
 let CLK_IV=null;
@@ -593,7 +593,9 @@ function chatBoxHtml(){
 
 
 /* ---------- AI adapter ---------- */
-const AI_FALLBACKS=['gemini-2.5-flash-lite','gemini-2.5-flash','gemini-2.0-flash'];
+const AI_DEFAULT_MODEL='gemini-4-hydrogen';
+const AI_FALLBACKS=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
+const AI_MODELS=[AI_DEFAULT_MODEL,...AI_FALLBACKS];
 async function ai(prompt,check){
   if(!G.key){G.warn='โหมดออฟไลน์: ไม่มี API key จึงใช้ข้อความสำเร็จรูป';return null}
   const models=[...new Set([G.model,...AI_FALLBACKS])];
@@ -608,6 +610,10 @@ async function ai(prompt,check){
         const j=await r.json();
         if(!r.ok){
           const msg=(j.error&&j.error.message)||String(r.status);
+          if(r.status===404||/not found|no longer available|deprecated|not supported/i.test(msg)){
+            G.err=`[${mdl}] ${msg}`;
+            break;
+          }
           if(r.status===503||r.status===429||/high demand|overloaded|quota/i.test(msg)){
             G.err=`[${mdl}] ${msg}`;
             if(i===0)await new Promise(res=>setTimeout(res,700));
@@ -648,17 +654,18 @@ const storyCtx=()=>`เรื่อง "${G.theme.theme}" · ที่มา: ${
 
 function vSetup(){
   G.clkOn=false;BGM.play('main');const m=G.setupMode||'local';
+  const modelOpts=(AI_MODELS.includes(G.model)?AI_MODELS:[G.model,...AI_MODELS]).map(x=>`<option value="${esc(x)}"${x===G.model?' selected':''}>${esc(x)}${x===AI_DEFAULT_MODEL?' (ค่าเริ่มต้น)':''}</option>`).join('');
   let body='';
   if(m==='local'){
     body=`<label for=key>Gemini API Key</label><input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์" value="${esc(G.key)}" oninput="G.key=this.value.trim()">
-    <label for=model>โมเดล</label><input id=model value="${esc(G.model)}" oninput="G.model=this.value.trim()||G.model">
+    <label for=model>โมเดล</label><select id=model onchange="G.model=this.value">${modelOpts}</select>
     <label for=n>จำนวนผู้เล่น (1–5)</label><input id=n type=number min=1 max=5 value=${G.n}>
     <label><input id=useBots type=checkbox${G.useBots?' checked':''} onchange="G.useBots=this.checked">เติมบอทให้ครบ 5 คน (ถ้าผู้เล่นไม่ครบ 5)</label>
     <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
     <button style="width:100%" onclick="netReset();mkRoom()">เริ่มเกม</button>`;
   }else if(m==='host'){
     body=`<label for=key>Gemini API Key (เฉพาะผู้สร้างห้อง) ${G.key?'<span style="color:var(--ac)">✓ ใส่แล้ว</span>':''}</label><input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์" value="${esc(G.key)}" oninput="G.key=this.value.trim()">
-    <label for=model>โมเดล</label><input id=model value="${esc(G.model)}" oninput="G.model=this.value.trim()||G.model">
+    <label for=model>โมเดล</label><select id=model onchange="G.model=this.value">${modelOpts}</select>
     ${NET.code?`<div class=codebox>${esc(NET.code)}</div>
       <div class=row style="margin:4px 0"><button class=mini style="flex:1" onclick=copyCode()>คัดลอกรหัสห้อง</button><button class=mini onclick="netReset();vSetup()">ปิดห้อง</button></div>
       <div class=abmini><b>ผู้เล่นในห้อง (${NET.lobby.length}/5):</b> ${NET.lobby.map(x=>esc(x.name)).join(', ')}</div>
@@ -948,7 +955,7 @@ async function submitChar(remote){
   if(!a){
     const ru=pk(RANDOM_UNIQUE);
     const sk=c.skill,isMg=/เวท|มนต์|ไฟ|น้ำ|ลม|ดิน|แสง|มืด|ธาตุ|คำสาป|ฮีล|รักษา|ชุบ/.test(sk)||CLASSES[c.carch].main==='INT'||CLASSES[c.carch].main==='WIS';
-    const elGuess=/ไฟ|เพลิง/.test(sk)?'fire':/น้ำ|น้ำแข็ง/.test(sk)?'water':/ลม|พายุ/.test(sk)?'wind':/ดิน|หิน/.test(sk)?'earth':/แสง|ศักดิ์สิทธิ์/.test(sk)?'light':/มืด|เงา/.test(sk)?'dark':null;
+    const elGuess=/สุ่มธาตุ/.test(sk)?null:(/ไฟ|เพลิง/.test(sk)?'fire':/น้ำ|น้ำแข็ง/.test(sk)?'water':/ลม|พายุ/.test(sk)?'wind':/ดิน|หิน/.test(sk)?'earth':/แสง|ศักดิ์สิทธิ์/.test(sk)?'light':/มืด|เงา/.test(sk)?'dark':null);
     const tpGuess=/ชุบ|ปลุก/.test(sk)?'revive':/ฮีล|รักษา|ฟื้นฟู/.test(sk)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(sk)?'heal':/โล่|ป้องกัน|เกราะ/.test(sk)&&!/โจมตี|ฟัน|ยิง/.test(sk)?'shield':/ดูดเลือด|สูบ/.test(sk)?'drain':'damage';
     a=gS?{name:sk.split(/[:\-\n]/)[0].trim().slice(0,32)||('พลังของ '+c.name),desc:sk.slice(0,180),type:tpGuess,dt:isMg?'magic':'phys',el:elGuess,power:/สุดยอด|มหา|ทำลายล้าง|สั่งตาย/.test(sk)?14:9,aoe:/หมู่|ทั้งหมด|ทุกตัว|รอบตัว/.test(sk),hits:/ต่อเนื่อง|รัว|หลายครั้ง/.test(sk)?3:1,lifesteal:/ดูดเลือด|สูบ/.test(sk)?.5:0,pierce:/เจาะเกราะ|ทะลุ/.test(sk),cleanse:/ล้าง|ลบสถานะ/.test(sk),revive:/ชุบ|ปลุก/.test(sk),instakill:/สั่งตาย|ตายทันที|สังหารทันที/.test(sk),prio:/ก่อน|บัฟ|โล่|เร็ว/.test(sk),cond:{},afterFx:{}}:Object.assign({},ru);
   }
@@ -2105,23 +2112,31 @@ async function useAbility(p,a,j){
   }
   if(!ok){const msg=`${p.name} ใช้ ${a.name} ไม่ผ่านเงื่อนไข!`;lg(msg);return msg}
   const A=amt(p,a),notes=[];
+  const randEl=!ELEM[a.el]&&/สุ่มธาตุ/.test((a.name||'')+(a.desc||''));
+  const elKeys=Object.keys(ELEM);
+  const rollEl=()=>randEl?elKeys[Math.floor(Math.random()*elKeys.length)]:(ELEM[a.el]?a.el:null);
   const hits=a.hits||1,foeTgts=a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean);
   if(a.type==='damage'||a.type==='drain'||a.type==='hybrid'){
-    let tot=0;
+    let tot=0;const rolled=[];
     for(let h=0;h<hits;h++){
       const tgts=a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean);
+      if(!tgts.length)break;
+      const hitEl=rollEl();
+      if(randEl&&hitEl)rolled.push(hitEl);
       for(const e of tgts){
         let dealt=0,cr=false;
         const wasAl=e.hp>0;
         if(a.instakill){const dm=e.boss?Math.max(1,Math.round(e.max*.4)):e.hp;e.hp=Math.max(0,e.hp-dm);dealt=dm;ensureRec(p).dmg+=dm;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}SFX.play(cr?'crit':(a.dt==='magic'?'magic':'hit'));notes.push(e.boss?'สร้างความเสียหายสั่งตาย 40%':'สั่งตายทันที!')}
         else if(a.pierce){
           const D=der(p);let dm=Math.max(1,dmgTo(p,e,A));cr=!!a.crit&&Math.random()*100<D.crit;if(cr)dm=Math.round(dm*D.critDmg/100);
-          e.hp=Math.max(0,e.hp-dm);dealt=dm;ensureRec(p).dmg+=dm;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}SFX.play(cr?'crit':(a.dt==='magic'?'magic':'hit'));
-        }else{const r=hitFoe(p,e,A,a.dt||'phys',!!a.crit,a.el||null,a.power>=7?2:1);dealt=r.dealt;cr=r.cr}
+          const elRes=hitEl?applyElem(p,e,hitEl,dm,a.power>=7?2:1):{extra:0};
+          e.hp=Math.max(0,e.hp-dm);dealt=dm+elRes.extra;ensureRec(p).dmg+=dealt;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}SFX.play(cr?'crit':(a.dt==='magic'?'magic':'hit'));
+        }else{const r=hitFoe(p,e,A,a.dt||'phys',!!a.crit,hitEl,a.power>=7?2:1);dealt=r.dealt;cr=r.cr}
         tot+=dealt;
         if(a.st&&STATUS[a.st].k==='debuff'&&e.hp>0)addSt(e,a.st,STATUS[a.st].dur);
       }
     }
+    if(rolled.length)notes.push(`สุ่มธาตุ: ${rolled.map(k=>ELEM[k].ic+ELEM[k].n).join(', ')}`);
     notes.push(`ทำดาเมจรวม ${tot}${a.aoe?' (หมู่)':''}${hits>1?` (${hits} ฮิต)`:''}${a.pierce?' (เจาะเกราะ)':''}`);
     if(a.lifesteal&&tot>0){const hl=Math.max(1,Math.round(tot*a.lifesteal));p.hp=Math.min(p.max,p.hp+hl);notes.push(`ดูดเลือด +${hl}`)}
   }
@@ -2145,17 +2160,20 @@ async function useAbility(p,a,j){
   else if(a.type==='debuff'){
     const dPool=Object.keys(STATUS).filter(k=>STATUS[k].k==='debuff'&&k!=='stun');
     const isRand=/สุ่ม/.test((a.name||'')+(a.desc||''));
-    const applied=[];
+    const applied=[],rolled=[];
     for(let h=0;h<hits;h++){
       const live=G.enemies.filter(x=>x.hp>0);if(!live.length)break;
       const tgts=(a.aoe&&!isRand)?live:[live[Math.floor(Math.random()*live.length)]];
       const stId=(h===0&&a.st&&!isRand)?a.st:(isRand?dPool[Math.floor(Math.random()*dPool.length)]:(a.st||dPool[h%dPool.length]));
+      const hitEl=rollEl();
+      if(randEl&&hitEl)rolled.push(hitEl);
       tgts.forEach(e=>{
         addSt(e,stId,STATUS[stId].dur);
-        if(a.el)applyElem(p,e,a.el,Math.max(2,Math.round(A*.4)),1);
+        if(hitEl)applyElem(p,e,hitEl,Math.max(2,Math.round(A*.4)),1);
         applied.push(`${e.name}:${STATUS[stId].n}`);
       });
     }
+    if(rolled.length)notes.push(`สุ่มธาตุ: ${rolled.map(k=>ELEM[k].ic+ELEM[k].n).join(', ')}`);
     notes.push(applied.length?`สร้างสถานะ (${applied.join(', ')})`:'สร้างสถานะผิดปกติ');
   }
   if(a.selfSt)addSt(p,a.selfSt,STATUS[a.selfSt].dur);
