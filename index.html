@@ -480,9 +480,9 @@ function markReady(scope,aliveOnly,payload){
   if(isGuest()){
     if(!G.ready)G.ready={};if(!G.ready[scope])G.ready[scope]={};
     G.ready[scope][NET.myIdx]=true;
-    netSend('ready',{scope,aliveOnly:!!aliveOnly,payload});
     const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice};
     if(rMap[scope])rMap[scope]();
+    netSend('ready',{scope,aliveOnly:!!aliveOnly,payload});
     return;
   }
   applyReadyFrom(NET.myIdx,scope,aliveOnly,payload);
@@ -525,7 +525,8 @@ function handleGuestAct(msg){
 function applyHostSnap(scr,snap){
   const prevNode=G.node,prevTurn=G.turn,prevUi=G.ui;
   const keepSub=SUB_VIEWS.has(NET.localView)&&(scr==='vVillage'||scr==='vNode')&&scr===NET.parentView&&snap.node===prevNode;
-  if(!keepSub){vnClose();if(typeof document!=='undefined'&&document.querySelectorAll)document.querySelectorAll('.prol').forEach(el=>el.remove())}
+  const sameVn=(scr==='vEvent'&&snap.ev&&snap.ev.eid&&snap.ev.eid===window._vnLastKey)||(scr==='vEvRes'&&snap.evRes&&snap.evRes.eid&&snap.evRes.eid===window._vnLastKey);
+  if(!keepSub&&!sameVn){vnClose();if(typeof document!=='undefined'&&document.querySelectorAll)document.querySelectorAll('.prol').forEach(el=>el.remove())}
   const uiPicked=snap.uiPicked;delete snap.uiPicked;
   Object.assign(G,snap);
   if(scr==='vCombat'){
@@ -1237,7 +1238,7 @@ function pickEvent(forced){
   return src[Math.floor(Math.random()*src.length)];
 }
 function vEvent(forced){
-  const ev=pickEvent(forced);clearReady('ev');G.ev=ev;G.evv=G.players.map(()=>0);vEventRender();}
+  const ev=pickEvent(forced);clearReady('ev');G.ev={...ev,eid:'ev_'+Date.now()+'_'+Math.random()};G.evv=G.players.map(()=>0);vEventRender();}
 function vEventRender(){
   const ev=G.ev;
   set(`<div class=scr><div class=hdr><h1>เหตุการณ์ · ${BIO[G.route]?BIO[G.route].n:'ระหว่างทาง'}${ev.ai?' · เรื่องราวของตัวละคร':''}</h1>${clkBadge()}</div>${bar()}${warn()}
@@ -1245,7 +1246,10 @@ function vEventRender(){
     <div class=card><h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p></div>
     <div class=card><h2>ตัดสินใจ</h2><div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':(p.hp>0?`<div class=row><b>${esc(p.name)}</b><select aria-label="ตัวเลือกของ ${esc(p.name)}" onchange="G.evv[${i}]=+this.value;if(isGuest())netSend('evv',+this.value)"${isOnline()&&i!==NET.myIdx?' disabled':''}>${ev.opts.map((o,j)=>`<option value=${j}${G.evv[i]===j?' selected':''}${o.need&&(p.gold<o.need.gold&&totalGold()<o.need.gold)?' disabled':''}>${esc(o.label)}${o.check?` [${needTxt(p,o.check)}]`:''}</option>`).join('')}</select></div>`:`<div class="row dead"><b>${esc(p.name)}</b><span>ล้มลง</span></div>`)).join('')}</div>
       ${(()=>{const r=readyInfo('ev',true);return`<button style="width:100%" onclick="markReady('ev',true,G.evv[NET.myIdx])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ยืนยันตัวเลือก (${r.cnt}/${r.total})`):'ตัดสินใจ'}</button>`})()}</div>
-  </div></div>`);vnShow(ev.text,null,ev.title);if(isHost())netSync('vEvent');
+  </div></div>`);
+  const k=ev.eid||('ev_'+ev.title+'_'+ev.text);
+  if(window._vnLastKey!==k){window._vnLastKey=k;vnShow(ev.text,null,ev.title)}
+  if(isHost())netSync('vEvent');
 }
 const resolveEv=once(async()=>{
   const P=G.players;G.log=[];const lines=[],fxList=[];
@@ -1280,13 +1284,15 @@ const resolveEv=once(async()=>{
     if(fxs&&fxs!=='ไม่มีผลเพิ่มเติม')fxList.push(`${p.name} → ${fxs}`);
   }
   clearReady('evDone');
-  G.evRes={title:G.ev.title,txt:lines.join(' / '),fxs:fxList.join(' | ')||'ไม่มีผลเพิ่มเติม',log:G.log.slice()};
-  renderEvRes();vnShow(G.evRes.txt,null,G.evRes.title);
+  G.evRes={eid:'evr_'+Date.now()+'_'+Math.random(),title:G.ev.title,txt:lines.join(' / '),fxs:fxList.join(' | ')||'ไม่มีผลเพิ่มเติม',log:G.log.slice()};
+  renderEvRes();
 });
 function renderEvRes(){
   const er=G.evRes;if(!er)return vNode();
   const r=readyInfo('evDone',false);
   set(`<div class=scr><div class=hdr><h1>${esc(er.title)}</h1>${clkBadge()}</div>${bar()}${warn()}<div class=card><p>${esc(er.txt)}</p><p class=mu>${esc(er.fxs)}</p><div class=log>${esc((er.log||[]).join('\n'))}</div><button onclick="markReady('evDone',false)">${isOnline()?(r.mine?`✓ พร้อมแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`กลับสู่การเดินทาง (${r.cnt}/${r.total})`):'กลับสู่การเดินทาง'}</button></div></div>`);
+  const k=er.eid||('evr_'+er.title+'_'+er.txt);
+  if(window._vnLastKey!==k){window._vnLastKey=k;vnShow(er.txt,null,er.title)}
   if(isHost())netSync('vEvRes');
 }
 
