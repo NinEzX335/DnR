@@ -413,6 +413,8 @@ function guestJoinRoom(){
         else if(msg.type==='lobby'){NET.lobby=msg.lobby||[];vSetup()}
         else if(msg.type==='loading'){loading(msg.txt||'ผู้สร้างห้องกำลังเริ่มเกม…')}
         else if(msg.type==='prologue'){G.theme=msg.theme;playPrologue(()=>{})}
+        else if(msg.type==='diceShow'){showRemoteDice(msg)}
+        else if(msg.type==='diceSpin'){if(ACTIVE_DICE&&ACTIVE_DICE.id===msg.id)ACTIVE_DICE.startSpin(msg.r)}
         else if(msg.type==='state'){if(msg.lobby)NET.lobby=msg.lobby;applyHostSnap(msg.screen,msg.snap)}
       });
       conn.on('error',err=>{NET.connected=false;NET.status='เข้าห้องไม่สำเร็จ: '+(err.message||err.type);vSetup()});
@@ -467,6 +469,7 @@ function handleGuestAct(msg){
   if(kind==='create'&&from===G.i){submitChar(payload)}
   else if(kind==='nextChar'&&from===G.i){nextChar()}
   else if(kind==='ready'){applyReadyFrom(from,payload.scope,payload.aliveOnly,payload.payload)}
+  else if(kind==='diceRoll'){if(ACTIVE_DICE&&ACTIVE_DICE.id===payload.id&&(ACTIVE_DICE.ownerIdx==null||ACTIVE_DICE.ownerIdx===from)){netBroadcast({type:'diceSpin',id:ACTIVE_DICE.id,r:ACTIVE_DICE.r});ACTIVE_DICE.startSpin()}}
   else if(kind==='vote'){G.votes[from]=payload;vNode()}
   else if(kind==='evv'){G.evv[from]=payload;vEventRender()}
   else if(kind==='pick'){G.choice[from]=payload;if(G.ui)G.ui.picked[from]=true;vCombat()}
@@ -1010,21 +1013,50 @@ function usePot(who){
 const D6_PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]};
 const d6Svg=v=>`<svg viewBox="0 0 100 100">${(D6_PIPS[v]||D6_PIPS[1]).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#e9e4d3"/>`).join('')}</svg>`;
 const d20Svg=v=>`<svg viewBox="0 0 100 100"><polygon points="50,4 94,28 94,72 50,96 6,72 6,28" fill="#1c2536" stroke="#6fc2ae" stroke-width="3"/><polygon points="50,18 82,70 18,70" fill="none" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="50" y1="4" x2="50" y2="18" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="94" y1="28" x2="82" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="6" y1="28" x2="18" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="50" y1="96" x2="82" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/><line x1="50" y1="96" x2="18" y2="70" stroke="#6fc2ae66" stroke-width="1.5"/></svg><b>${v}</b>`;
-function roll(label,sides=20,auto=false){return new Promise(res=>{
-  const s=sides===6?6:20,r=d(s);if(!FX.on)return res(r);
-  const draw=v=>s===6?d6Svg(v):d20Svg(v);
+let ACTIVE_DICE=null;
+function clearDiceUI(){
+  if(ACTIVE_DICE&&ACTIVE_DICE.cleanup)ACTIVE_DICE.cleanup();
+  ACTIVE_DICE=null;
+  if(typeof document!=='undefined'&&document.querySelectorAll)document.querySelectorAll('.dice').forEach(el=>el.remove());
+}
+function mountDiceUI({id,label,sides,r,auto,ownerIdx,onFinish,isRemote}){
+  clearDiceUI();
+  const s=sides===6?6:20,draw=v=>s===6?d6Svg(v):d20Svg(v);
+  const effOwner=ownerIdx!=null?ownerIdx:0;
+  const canClick=!auto&&(!isOnline()||effOwner===NET.myIdx);
+  const ownerName=(G.players[effOwner]&&G.players[effOwner].name)||'เพื่อน';
+  const ctrlHtml=auto?'<p class=mu style="margin:4px 0 0">กำลังทอยอัตโนมัติ…</p>'
+    :canClick?'<button class=roll-btn type=button>🎲 กดทอยลูกเต๋า</button>'
+    :`<p class=mu style="margin:4px 0 0">⏳ กำลังรอ ${esc(ownerName)} กดทอยลูกเต๋า…</p>`;
   const o=document.createElement('div');o.className='dice';
-  o.innerHTML=`<div class=roll-card><p style="margin:0 0 6px;font-weight:600">${esc(label)} <small class=mu>(d${s})</small></p><div class="die d${s}" style="animation:none">${draw(s)}</div>${auto?'<p class=mu style="margin:4px 0 0">กำลังทอยอัตโนมัติ…</p>':'<button class=roll-btn type=button>🎲 กดทอยลูกเต๋า</button>'}</div>`;
+  o.innerHTML=`<div class=roll-card><p style="margin:0 0 6px;font-weight:600">${esc(label)} <small class=mu>(d${s})</small></p><div class="die d${s}" style="animation:none">${draw(s)}</div>${ctrlHtml}</div>`;
   document.body.appendChild(o);
   const el=o.querySelector('.die'),btn=o.querySelector('.roll-btn');
-  let rolling=false,done=false,iv=null,n=0;
-  const fin=()=>{if(done)return;done=true;if(iv)clearInterval(iv);document.removeEventListener('keydown',onK);el.innerHTML=draw(r);el.style.animation='';el.className=`die d${s} land`+(r===s?' crit':r===1?' fail':'');SFX.play(r===s?'crit':r===1?'fail':'dice');setTimeout(()=>{o.remove();res(r)},580)};
-  const startSpin=()=>{if(rolling)return;rolling=true;if(btn)btn.disabled=true;el.style.animation='';iv=setInterval(()=>{el.innerHTML=draw(d(s));SFX.play('dice');if(++n>=10)fin()},60)};
-  const onK=e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!rolling)startSpin();else fin()}};
+  let rolling=false,done=false,iv=null,n=0,finalR=r;
+  const cleanup=()=>{if(iv){clearInterval(iv);iv=null}document.removeEventListener('keydown',onK)};
+  const fin=()=>{if(done)return;done=true;cleanup();el.innerHTML=draw(finalR);el.style.animation='';el.className=`die d${s} land`+(finalR===s?' crit':finalR===1?' fail':'');SFX.play(finalR===s?'crit':finalR===1?'fail':'dice');setTimeout(()=>{o.remove();if(ACTIVE_DICE&&ACTIVE_DICE.id===id)ACTIVE_DICE=null;onFinish&&onFinish(finalR)},580)};
+  const startSpin=(forcedR)=>{if(forcedR!=null)finalR=forcedR;if(rolling)return;rolling=true;if(btn)btn.disabled=true;el.style.animation='';iv=setInterval(()=>{el.innerHTML=draw(d(s));SFX.play('dice');if(++n>=10)fin()},60)};
+  const triggerByUser=()=>{
+    if(!canClick||rolling)return;
+    if(isGuest()){netSend('diceRoll',{id});startSpin()}
+    else{if(isHost())netBroadcast({type:'diceSpin',id,r:finalR});startSpin()}
+  };
+  const onK=e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!rolling){if(canClick)triggerByUser()}else if(canClick||auto)fin()}};
   document.addEventListener('keydown',onK);
-  if(btn)btn.onclick=e=>{e.stopPropagation();startSpin()};
-  o.onclick=()=>{if(rolling)fin()};
+  if(btn)btn.onclick=e=>{e.stopPropagation();triggerByUser()};
+  o.onclick=()=>{if(rolling&&(canClick||auto))fin()};
+  ACTIVE_DICE={id,r:finalR,ownerIdx:effOwner,startSpin,cleanup};
   if(auto)startSpin();
+}
+function showRemoteDice(msg){
+  mountDiceUI({id:msg.id,label:msg.label,sides:msg.sides,r:msg.r,auto:msg.auto,ownerIdx:msg.ownerIdx,isRemote:true});
+}
+function roll(label,sides=20,auto=false,ownerIdx=null){return new Promise(res=>{
+  const s=sides===6?6:20,r=d(s),id='d_'+Date.now()+'_'+d(9999);
+  if(!FX.on&&!isHost())return res(r);
+  if(isHost())netBroadcast({type:'diceShow',id,label,sides:s,r,auto,ownerIdx});
+  if(!FX.on&&!isOnline())return res(r);
+  mountDiceUI({id,label,sides:s,r,auto,ownerIdx,onFinish:res});
 })}
 async function rumor(){
   const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ชาวบ้านคนหนึ่งกระซิบเบาะแสหรือข่าวลือสั้น ๆ 1-2 ประโยคที่เชื่อมโยงกับเรื่องราวและอันตรายข้างหน้า (บอสคือ "${G.theme.boss.name}") ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string');
@@ -1150,7 +1182,7 @@ const resolveEv=once(async()=>{
     if(pm.notes.length)pm.notes.forEach(n=>lg(n));
     lg(`ผู้ลงมือ: ${actor.name} (${ck.stat} ${sv(actor,ck.stat)}${pm.m?sg(pm.m)+' พาสซีฟ':''} = ${best} เทียบเป้า ${ck.dc} → ต้องทอย ≥ ${Math.max(1,need)})`);
     if(need<=1)lg('ค่าสเตตัสถึงเป้าแล้ว ผ่านโดยไม่ต้องทอย');
-    else{const r=await roll(`${actor.name} ทอยเพิ่ม (${ck.stat} ${best}/${ck.dc} ต้อง ≥ ${need})`);ok=r===20||(r!==1&&r>=need);lg(`ทอย d20=${r} ต้อง ≥ ${need} → ${ok?'สำเร็จ':'พลาด'}`)}
+    else{const r=await roll(`${actor.name} ทอยเพิ่ม (${ck.stat} ${best}/${ck.dc} ต้อง ≥ ${need})`,20,!!actor.isBot,P.indexOf(actor));ok=r===20||(r!==1&&r>=need);lg(`ทอย d20=${r} ต้อง ≥ ${need} → ${ok?'สำเร็จ':'พลาด'}`)}
   }
   const fxs=applyFx((ok?o.ok:o.fail)||{});
   clearReady('evDone');G.evRes={title:G.ev.title,txt:(ok?o.okTxt:o.failTxt)||'',fxs,log:G.log.slice()};renderEvRes();vnShow(G.evRes.txt,null,G.evRes.title);
@@ -1859,13 +1891,13 @@ async function useAbility(p,a,j){
   payAb(p,a);p.cds[j]=cond.cd?cond.cd+1:0;
   if(a.src==='custom'&&uniqueGateErr(p,a)){const msg=`${p.name} ใช้ ${a.name} ไม่ได้ (${uniqueGateErr(p,a)})`;lg(msg);return msg}
   if(cond.doubleCoin){
-    const r1=await roll(`${p.name} ทอยหัวก้อยครั้งที่ 1 (${a.name})`),r2=r1>10?await roll(`${p.name} ทอยหัวก้อยครั้งที่ 2 (${a.name})`):0;
+    const pi=P.indexOf(p),r1=await roll(`${p.name} ทอยหัวก้อยครั้งที่ 1 (${a.name})`,20,!!p.isBot,pi),r2=r1>10?await roll(`${p.name} ทอยหัวก้อยครั้งที่ 2 (${a.name})`,20,!!p.isBot,pi):0;
     ok=r1>10&&r2>10;lg(`${p.name} ใช้ ${a.name} · ทอยหัวก้อย 2 ครั้ง: ${ok?'ผ่านทั้งคู่!':'พลาด'}`);
   }else if(cond.coin){
-    const r=await roll(`${p.name} ทอยหัวก้อย (${a.name}) · ต้องการ > 10`,20,p.isBot);ok=r>10;lg(`${p.name} ใช้ ${a.name} · หัวก้อย: ${ok?'หัว':'ก้อย'} (d20=${r})`);
+    const r=await roll(`${p.name} ทอยหัวก้อย (${a.name}) · ต้องการ > 10`,20,!!p.isBot,P.indexOf(p));ok=r>10;lg(`${p.name} ใช้ ${a.name} · หัวก้อย: ${ok?'หัว':'ก้อย'} (d20=${r})`);
   }
   if(ok&&cond.dc){
-    const r=await roll(`${p.name} ใช้ ${a.name} · ต้องการ d20 ≥ ${cond.dc}`,20,p.isBot);ok=r!==1&&r>=cond.dc;lg(`${p.name} ใช้ ${a.name} · d20=${r} เทียบ ${cond.dc}`);
+    const r=await roll(`${p.name} ใช้ ${a.name} · ต้องการ d20 ≥ ${cond.dc}`,20,!!p.isBot,P.indexOf(p));ok=r!==1&&r>=cond.dc;lg(`${p.name} ใช้ ${a.name} · d20=${r} เทียบ ${cond.dc}`);
   }
   if(!ok){const msg=`${p.name} ใช้ ${a.name} ไม่ผ่านเงื่อนไข!`;lg(msg);return msg}
   const A=amt(p,a),notes=[];
@@ -1999,9 +2031,9 @@ async function turn(){
       else if(a){msg=await useAbility(p,a,j)}
       else{
         const e=aliveTgt();p.sta-=TUNE.staAtk;const mg0=gainMp(p,TUNE.nonMpRegen||2);let hit=true;
-        if(e.dodge){const r=await roll(`${p.name} โจมตี · ${e.name} หลบหลีก (ต้อง ≥ ${e.dodge})`),v=r+mod(sv(p,'DEX'))+sumSt(p,'hitMod');hit=v>=e.dodge;
+        if(e.dodge){const r=await roll(`${p.name} โจมตี · ${e.name} หลบหลีก (ต้อง ≥ ${e.dodge})`,20,!!p.isBot,i),v=r+mod(sv(p,'DEX'))+sumSt(p,'hitMod');hit=v>=e.dodge;
           if(!hit){msg=`${p.name} โจมตี แต่ ${e.name} หลบได้!${mg0?` (MP +${mg0})`:''}`;lg(msg)}}
-        if(hit){const W=EQUIP[p.eq.weapon]||{},dt=W.dt||'phys',D=der(p),d6v=p.isBot?d(6):await roll(`${p.name} ทอยดาเมจ`,6),raw=d6v+bonus(p,'atk'),r=hitFoe(p,e,dt==='magic'?Math.round(raw*(1+D.magAmp/100)):raw+D.physBase,dt,true,W.el||null,1);msg=`${p.name} โจมตี${dt==='magic'?'เวทย์':''} ${e.name} → เสีย ${r.dealt}${r.cr?' (คริติคอล!)':''}${e.hp===0?' ล้มลง!':''}${mg0?` (MP +${mg0})`:''}`;lg(msg+rsTxt(r))}
+        if(hit){const W=EQUIP[p.eq.weapon]||{},dt=W.dt||'phys',D=der(p),d6v=p.isBot?d(6):await roll(`${p.name} ทอยดาเมจ`,6,false,i),raw=d6v+bonus(p,'atk'),r=hitFoe(p,e,dt==='magic'?Math.round(raw*(1+D.magAmp/100)):raw+D.physBase,dt,true,W.el||null,1);msg=`${p.name} โจมตี${dt==='magic'?'เวทย์':''} ${e.name} → เสีย ${r.dealt}${r.cr?' (คริติคอล!)':''}${e.hp===0?' ล้มลง!':''}${mg0?` (MP +${mg0})`:''}`;lg(msg+rsTxt(r))}
       }
       G.actMsg=msg;vCombat();await waitStep(900);
     }else{
