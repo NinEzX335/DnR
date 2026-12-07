@@ -74,7 +74,12 @@ STATUS:{
  strong:{n:'ฮึกเหิม',k:'buff',dmgDealt:2,dur:3,cost:2},
  regen:{n:'ฟื้นฟู',k:'buff',regen:2,dur:3,cost:2},
  focus:{n:'จดจ่อ',k:'buff',hitMod:4,spdMod:5,dur:3,cost:1},
- fortify:{n:'แกร่ง',k:'buff',dmgTaken:-2,dur:3,cost:2}
+ fortify:{n:'แกร่ง',k:'buff',dmgTaken:-2,dur:3,cost:2},
+ confuse:{n:'สับสน',k:'debuff',confuse:1,dur:2,cost:3},
+ seal:{n:'ผนึกสกิล',k:'debuff',seal:1,dur:2,cost:3},
+ taunt:{n:'ยั่วยุ',k:'buff',taunt:1,dur:2,cost:2},
+ luckUp:{n:'ดวงหนุน',k:'buff',diceMod:3,dur:2,cost:2},
+ luckDown:{n:'อับโชค',k:'debuff',diceMod:-3,dur:2,cost:2}
 },
 
 CONDITIONS:{
@@ -438,7 +443,7 @@ CLASSES:{
  guard:{name:'ทหารยาม',desc:'สายแนวหน้า เกราะหนา อึดทน และตั้งโล่เก่ง',main:'CON',wt:'spear',
   bonus:{def:2,hp:2},grow:{CON:1,STR:1},
   icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'spear',body:'leather',feet:'boots'},
-  ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่และสถานะแกร่ง',type:'shield',el:'earth',prio:1,power:5,cost:1,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
+  ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่ สถานะแกร่ง และยั่วยุศัตรูให้เล็งโจมตีตัวเอง 2 เทิร์น',type:'shield',el:'earth',prio:1,taunt:true,power:5,cost:1,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
  brawler:{name:'นักมวยข้างถนน',desc:'สายหมัดมวย อึด สตามินาเยอะ และชกตัดกำลัง',main:'STR',wt:'knuckles',
   bonus:{hp:2,sta:2},grow:{STR:1,CON:1},
   icon:'<path d="M6 12V8a2 2 0 0 1 4 0v2m0-2a2 2 0 0 1 4 0v2m0-1a2 2 0 0 1 4 0v5a6 6 0 0 1-12 0z"/>',gear:{weapon:'knuckles',body:'leather',feet:'boots'},
@@ -516,8 +521,8 @@ CLASSES_T2:{
  guard:[
   {id:'lance_breaker',name:'อัศวินหอกทะลวง',desc:'แทงหอกเจาะเกราะและทำให้ศัตรูเปราะบาง',bonus:{CON:3,STR:2,hp:8},grow:{CON:2,STR:1},
    ab:{name:'หอกศิลาทะลวงเกราะ',desc:'แทงธาตุดินเจาะเกราะและติดเปราะบาง',type:'damage',dt:'phys',el:'earth',pierce:true,power:10,cost:4,sc:{STR:.03,CON:.03},st:'vulnerable',fx:{cd:1}}},
-  {id:'paladin',name:'พาลาดินผู้พิทักษ์',desc:'สายป้องกันขั้นสูง กางโล่หมู่ Priority พร้อมฟื้นฟูทั้งทีม',bonus:{CON:3,WIS:3,def:3,hp:10},grow:{CON:2,WIS:1},
-   ab:{name:'โล่ศักดิ์สิทธิ์แห่งรุ่งอรุณ',desc:'กางโล่ให้ทั้งปาร์ตี้ (Priority) และฟื้น HP เล็กน้อย',type:'shield',el:'light',aoe:true,prio:1,power:9,cost:5,sc:{CON:.03,WIS:.03},st:'regen',fx:{cd:1}}}
+  {id:'paladin',name:'พาลาดินผู้พิทักษ์',desc:'สายป้องกันขั้นสูง กางโล่หมู่ Priority พร้อมฟื้นฟูและยั่วยุศัตรู',bonus:{CON:3,WIS:3,def:3,hp:10},grow:{CON:2,WIS:1},
+   ab:{name:'โล่ศักดิ์สิทธิ์แห่งรุ่งอรุณ',desc:'กางโล่ให้ทั้งปาร์ตี้ (Priority) ฟื้นฟูต่อเนื่อง และยั่วยุศัตรูให้เล็งมาที่ตัวเอง 2 เทิร์น',type:'shield',el:'light',aoe:true,prio:1,taunt:true,power:9,cost:5,sc:{CON:.03,WIS:.03},st:'regen',fx:{cd:1}}}
  ],
  brawler:[
   {id:'asura_fist',name:'จ้าวหมัดอสุรา',desc:'รัวหมัดเพลิง 3 ฮิตต่อเนื่อง คริแรงสุดขีด',bonus:{STR:3,DEX:2,hp:6},grow:{STR:2,DEX:1},

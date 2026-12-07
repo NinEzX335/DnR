@@ -196,7 +196,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const set=h=>app.innerHTML=h, warn=()=>G.warn?`<div class=warn>${esc(G.warn)}</div>`:'';
 const STATS=['STR','DEX','CON','INT','WIS','CHA'],BUDGET=4;
-const G={key:'',model:'gemini-4-hydrogen',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{}};
+const G={key:'',model:'gemini-4-hydrogen',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{},partyDiceMod:0,foeDiceMod:0};
 
 /* ---------- ระบบเวลา กลางวัน–กลางคืน (1 วินาทีจริง = 1 นาทีในเกม) ---------- */
 let CLK_IV=null;
@@ -376,7 +376,7 @@ function netSync(scr){
     turn:G.turn,choice:G.choice,uiPicked:G.ui?G.ui.picked:null,playing:G.playing,actNow:G.actNow,actMsg:G.actMsg,next:G.next,
     lvl:G.lvl,qWin:G.qWin,msg:G.msg,i:G.i,cur:G.cur,relics:G.relics,finalVotes:G.finalVotes,
     farmCrew:G.farmCrew,story:G.story,chatLog:G.chatLog,cBiome:G.cBiome,cRate:G.cRate,farm:G.farm,
-    campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes,rPick:G.rPick?{offers:G.rPick.offers,done:G.rPick.done}:null,act1Choice:G.act1Choice,promoDone:G.promoDone
+    campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes,rPick:G.rPick?{offers:G.rPick.offers,done:G.rPick.done}:null,act1Choice:G.act1Choice,promoDone:G.promoDone,partyDiceMod:G.partyDiceMod||0,foeDiceMod:G.foeDiceMod||0
   }));
   netBroadcast({type:'state',screen:NET.screen,snap,lobby:NET.lobby});
 }
@@ -507,7 +507,8 @@ function handleGuestAct(msg){
   else if(kind==='diceRoll'){if(ACTIVE_DICE&&ACTIVE_DICE.id===payload.id&&(ACTIVE_DICE.ownerIdx==null||ACTIVE_DICE.ownerIdx===from)){netBroadcast({type:'diceSpin',id:ACTIVE_DICE.id,r:ACTIVE_DICE.r});ACTIVE_DICE.startSpin()}}
   else if(kind==='vote'){G.votes[from]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vNode()}
   else if(kind==='evv'){G.evv[from]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vEventRender()}
-  else if(kind==='pick'){const ti=idxByPid(from);if(G.players[ti]){G.choice[ti]=payload;if(G.ui)G.ui.picked[ti]=true;vCombat()}}
+  else if(kind==='pick'){const ti=idxByPid(from);if(G.players[ti]&&G.players[ti].hp>0&&!G.playing){G.choice[ti]=payload;if(G.ui)G.ui.picked[ti]=true;applyReadyFrom(from,'turn',true)}}
+  else if(kind==='unpick'){const ti=idxByPid(from);if(G.players[ti]&&!G.playing){if(G.ui)G.ui.picked[ti]=false;if(G.ready&&G.ready.turn)delete G.ready.turn[from];vCombat()}}
   else if(kind==='finalVote'){if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[from]=payload;vFinalChoice()}
   else if(kind==='vAct'){if(payload==='rest')vRest();else if(payload==='ask')vAsk()}
   else if(kind==='shop'){if(payload.t==='pot')buyPot(from);else if(payload.t==='camp')buyCamp(from);else if(payload.t==='it')buyIt(payload.idx,from);else if(payload.t==='mat')buyMat(payload.idx,from);else if(payload.t==='sell')sellItem(payload.idx,from);else if(payload.t==='rev')buyRevive(from);else if(payload.t==='chRev')churchRevive(payload.i,true)}
@@ -872,6 +873,11 @@ function abTags(x){
   if(x.cleanse)t.push('ล้างดีบัฟ');
   if(x.revive||x.type==='revive')t.push('ปลุกเพื่อน');
   if(x.staGain)t.push(`ฟื้น ST +${x.staGain}`);
+  if(x.taunt)t.push('🛡️ ยั่วยุ');
+  if(x.rewind)t.push('⏪ ย้อนเวลา');
+  if(x.swapHp)t.push(x.aoe?'⇄ เฉลี่ย % HP':'⇄ สลับ % HP');
+  if(x.luckShift)t.push(`🎲 ปรับดวง ${sg(x.luckShift)}`);
+  if(x.abstract)t.push('✨ นามธรรม (AI Judge)');
   return t.join(' · ');
 }
 function abCard(x){
@@ -929,12 +935,13 @@ const abilPrompt=(c,gI,gS)=>`สร้าง UNIQUE Skill และพาสซ�
 UNIQUE Skill: ${gS?c.skill:'(เว้นว่าง ให้สุ่ม UNIQUE Skill ที่สร้างสรรค์และมีเอกลักษณ์เข้ากับบทนำและคลาส)'}</player_text>
 กติกา UNIQUE Skill (คอนเซ็ปต์หลักของเกม):
 - ห้ามปรับเปลี่ยน ลบ หรือลดทอนไอเดียที่ผู้เล่นเขียนมาเด็ดขาด! ยกเว้นผู้เล่นเขียนมาสั้นมากหรือไม่อธิบายอะไรเลยจึงค่อยเติมให้สมบูรณ์
-- ให้คงชื่อ คอนเซ็ปต์ และผลลัพธ์ตรงตามที่ผู้เล่นเขียนให้มากที่สุด เป็นได้ทุกแบบ (ตีหมู่ aoe, ตีหลายฮิต hits 1-5, ดูดเลือด lifesteal 0-1, เจาะเกราะ pierce, ล้างดีบัฟ cleanse, ชุบชีวิต revive, สั่งตาย instakill, ฟื้น ST staGain 0-6, ออกก่อน prio)
+- ให้คงชื่อ คอนเซ็ปต์ และผลลัพธ์ตรงตามที่ผู้เล่นเขียนให้มากที่สุด เป็นได้ทุกแบบ (ตีหมู่ aoe, ตีหลายฮิต hits 1-5, ดูดเลือด lifesteal 0-1, เจาะเกราะ pierce, ล้างดีบัฟ cleanse, ชุบชีวิต revive, สั่งตาย instakill, ฟื้น ST staGain 0-6, ออกก่อน prio, ยั่วยุศัตรู taunt, ย้อนเวลา rewind, สลับ/เฉลี่ย % HP swapHp, ปรับโบนัสเต๋า d20 luckShift -5 ถึง 5, หรือสถานะพิเศษ confuse ให้ศัตรูตีพวกเดียวกัน / seal ผนึกสกิลศัตรู)
+- ถ้าผู้เล่นเขียนสกิลแนวนามธรรมสุดขั้ว เปลี่ยนกฎสนามรบ ย้อนเวลา หรือบิดเบือนความจริงที่ไม่ตรงกรอบสกิลปกติ ให้ตั้งค่า "abstract": true และตั้งคูลดาวน์ cond.cd = 3 หรือ 4 (พร้อมใส่ primitive ใกล้เคียงเผื่อโหมดออฟไลน์)
 - หากสกิลแกร่งมาก ให้สร้างสมดุลด้วย "เงื่อนไขก่อนใช้ (cond)" และ "เอฟเฟคหลังใช้ (afterFx)" แค่ 0–1 อย่างที่เบาและสมเหตุสมผล ห้ามใส่ผลเสียให้ตัวเองหนักกว่าผลที่ทำกับศัตรู และ selfStatus ใช้สำหรับบัฟตัวเองเท่านั้น!
 สถานะ: ${Object.keys(STATUS).join(', ')} · สถานที่สำหรับพาสซีฟ: forest, cave, river, mine, swamp, ruins, night
 ค่าพาสซีฟ: ${Object.entries(PASSIVE.keys).map(([k,v])=>`${k} ±${v.max}`).join(', ')}
 ตอบ JSON เท่านั้น ภาษาไทย:
-{"intro":"${gI?'':'บทนำที่สุ่ม'}","name":"ชื่อ UNIQUE Skill ตามที่ผู้เล่นเขียน","desc":"อธิบายผลตรงตามไอเดียผู้เล่น","type":"damage|heal|shield|buff|debuff|revive|drain|hybrid","dt":"phys|magic","el":"earth|water|wind|fire|light|dark หรือ null","power":1-20,"crit":false,"aoe":false,"hits":1,"lifesteal":0,"pierce":false,"cleanse":false,"revive":false,"instakill":false,"staGain":0,"prio":false,"status":null,"selfStatus":null,"cond":{"dc":0,"coin":false,"doubleCoin":false,"hpBelow":0,"minTurn":0,"needBuff":false,"cd":0} (หมายเหตุ: ค่า dc ถ้ามีใช้ได้ 1-13 และถ้าสกิลโกงมากให้ตั้ง cd หรือ afterFx เช่น ดีบัฟ/ข้ามเทิร์น 1 เทิร์น),"afterFx":{"hpLoss":0,"mpLoss":0,"staLoss":0,"selfSt":null,"selfStDur":2,"exhaust":false},"scale":{"STR":0,"DEX":0,"CON":0,"INT":0,"WIS":0,"CHA":0},"passive":{"name":"","desc":"","pb":{"key":0},"goodBio":["forest"],"badBio":["cave"]}}`;
+{"intro":"${gI?'':'บทนำที่สุ่ม'}","name":"ชื่อ UNIQUE Skill ตามที่ผู้เล่นเขียน","desc":"อธิบายผลตรงตามไอเดียผู้เล่น","type":"damage|heal|shield|buff|debuff|revive|drain|hybrid","dt":"phys|magic","el":"earth|water|wind|fire|light|dark หรือ null","power":1-20,"crit":false,"aoe":false,"hits":1,"lifesteal":0,"pierce":false,"cleanse":false,"revive":false,"instakill":false,"staGain":0,"prio":false,"taunt":false,"rewind":false,"swapHp":false,"luckShift":0,"abstract":false,"status":null,"selfStatus":null,"cond":{"dc":0,"coin":false,"doubleCoin":false,"hpBelow":0,"minTurn":0,"needBuff":false,"cd":0} (หมายเหตุ: ค่า dc ถ้ามีใช้ได้ 1-13 และถ้าสกิลโกงมาก/abstract ให้ตั้ง cd 3-4 หรือ afterFx เช่น ดีบัฟ/ข้ามเทิร์น 1 เทิร์น),"afterFx":{"hpLoss":0,"mpLoss":0,"staLoss":0,"selfSt":null,"selfStDur":2,"exhaust":false},"scale":{"STR":0,"DEX":0,"CON":0,"INT":0,"WIS":0,"CHA":0},"passive":{"name":"","desc":"","pb":{"key":0},"goodBio":["forest"],"badBio":["cave"]}}`;
 async function submitChar(remote){
   const c=G.cur,t=G.theme,pk=a=>a[Math.floor(Math.random()*a.length)];
   if(remote&&typeof remote==='object'&&remote.cls){
@@ -955,10 +962,15 @@ async function submitChar(remote){
   if(!gI)c.intro=String((a&&a.intro)||pk(RANDOM_INTRO)).slice(0,400);
   if(!a){
     const ru=pk(RANDOM_UNIQUE);
-    const sk=c.skill,isMg=/เวท|มนต์|ไฟ|น้ำ|ลม|ดิน|แสง|มืด|ธาตุ|คำสาป|ฮีล|รักษา|ชุบ/.test(sk)||CLASSES[c.carch].main==='INT'||CLASSES[c.carch].main==='WIS';
+    const sk=c.skill,isMg=/เวท|มนต์|ไฟ|น้ำ|ลม|ดิน|แสง|มืด|ธาตุ|คำสาป|ฮีล|รักษา|ชุบ|ย้อนเวลา|มิติ|ความจริง|กฎ/.test(sk)||CLASSES[c.carch].main==='INT'||CLASSES[c.carch].main==='WIS';
     const elGuess=/สุ่มธาตุ/.test(sk)?null:(/ไฟ|เพลิง/.test(sk)?'fire':/น้ำ|น้ำแข็ง/.test(sk)?'water':/ลม|พายุ/.test(sk)?'wind':/ดิน|หิน/.test(sk)?'earth':/แสง|ศักดิ์สิทธิ์/.test(sk)?'light':/มืด|เงา/.test(sk)?'dark':null);
-    const tpGuess=/ชุบ|ปลุก/.test(sk)?'revive':/ฮีล|รักษา|ฟื้นฟู/.test(sk)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(sk)?'heal':/โล่|ป้องกัน|เกราะ/.test(sk)&&!/โจมตี|ฟัน|ยิง/.test(sk)?'shield':/ดูดเลือด|สูบ/.test(sk)?'drain':'damage';
-    a=gS?{name:sk.split(/[:\-\n]/)[0].trim().slice(0,32)||('พลังของ '+c.name),desc:sk.slice(0,180),type:tpGuess,dt:isMg?'magic':'phys',el:elGuess,power:/สุดยอด|มหา|ทำลายล้าง|สั่งตาย/.test(sk)?14:9,aoe:/หมู่|ทั้งหมด|ทุกตัว|รอบตัว/.test(sk),hits:/ต่อเนื่อง|รัว|หลายครั้ง/.test(sk)?3:1,lifesteal:/ดูดเลือด|สูบ/.test(sk)?.5:0,pierce:/เจาะเกราะ|ทะลุ/.test(sk),cleanse:/ล้าง|ลบสถานะ/.test(sk),revive:/ชุบ|ปลุก/.test(sk),instakill:/สั่งตาย|ตายทันที|สังหารทันที/.test(sk),prio:/ก่อน|บัฟ|โล่|เร็ว/.test(sk),cond:{},afterFx:{}}:Object.assign({},ru);
+    const isRewind=/ย้อนเวลา|รีไวน์|ย้อนกลับ/.test(sk),isSwap=/สลับเลือด|สลับ\s*hp|เฉลี่ยเลือด|เฉลี่ย\s*hp/i.test(sk),isTaunt=/ยั่วยุ|ล่อเป้า|ดึงความสนใจ/.test(sk);
+    const isConf=/สับสน|ปั่นหัว|ตีพวกเดียวกัน/.test(sk),isSeal=/ผนึกสกิล|ปิดสกิล|ห้ามใช้สกิล|ใบ้/.test(sk);
+    const lShift=/เปลี่ยนดวง|ปรับโชค|บิดลูกเต๋า|เสริมดวง|ตัดดวง|อับโชค/.test(sk)?(/ศัตรู|ตัดดวง|อับโชค/.test(sk)?-3:3):0;
+    const isAbs=/เปลี่ยนกฎ|บิดเบือนความจริง|ลบความจริง|หยุดเวลา|แทรกแซงมิติ|เขียนกฎใหม่|นามธรรม/.test(sk);
+    const stGuess=isConf?'confuse':isSeal?'seal':null;
+    const tpGuess=/ชุบ|ปลุก/.test(sk)?'revive':/ฮีล|รักษา|ฟื้นฟู/.test(sk)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(sk)?'heal':(/โล่|ป้องกัน|เกราะ/.test(sk)||isTaunt)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(sk)?'shield':(isConf||isSeal)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(sk)?'debuff':(isRewind||isSwap||lShift>0||isAbs)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(sk)?'buff':/ดูดเลือด|สูบ/.test(sk)?'drain':'damage';
+    a=gS?{name:sk.split(/[:\-\n]/)[0].trim().slice(0,32)||('พลังของ '+c.name),desc:sk.slice(0,180),type:tpGuess,dt:isMg?'magic':'phys',el:elGuess,power:/สุดยอด|มหา|ทำลายล้าง|สั่งตาย/.test(sk)?14:9,aoe:/หมู่|ทั้งหมด|ทุกตัว|รอบตัว|ทั้งทีม|ทั้งปาร์ตี้/.test(sk),hits:/ต่อเนื่อง|รัว|หลายครั้ง/.test(sk)?3:1,lifesteal:/ดูดเลือด|สูบ/.test(sk)?.5:0,pierce:/เจาะเกราะ|ทะลุ/.test(sk),cleanse:/ล้าง|ลบสถานะ/.test(sk),revive:/ชุบ|ปลุก/.test(sk),instakill:/สั่งตาย|ตายทันที|สังหารทันที/.test(sk),prio:/ก่อน|บัฟ|โล่|เร็ว/.test(sk)||isTaunt||isRewind,taunt:isTaunt,rewind:isRewind,swapHp:isSwap,luckShift:lShift,abstract:isAbs,status:stGuess,cond:isAbs?{cd:3}:{},afterFx:{}}:Object.assign({},ru);
   }
   c.ability=vet(a,CLASSES[c.carch].main);if(!gS)c.ability.desc=(c.ability.desc+' (สุ่มให้)').slice(0,180);
   c.passive=vetPassive(a.passive&&a.passive.pb&&typeof a.passive.pb==='object'?a.passive:pk(PASSIVE.fallback));
@@ -983,12 +995,15 @@ function vet(a,main){
   const type=types.includes(a.type)?a.type:'damage';
   const el=ELEM[a.el]?a.el:null,power=clamp(Math.round(+a.power)||5,1,20),hits=clamp(Math.round(+a.hits)||1,1,5);
   const aoe=!!a.aoe,pierce=!!a.pierce,cleanse=!!a.cleanse,revive=!!a.revive||type==='revive';
+  const taunt=!!a.taunt||a.status==='taunt'||a.st==='taunt'||a.selfStatus==='taunt';
+  const rewind=!!a.rewind,swapHp=!!a.swapHp,abstract=!!a.abstract;
+  const luckShift=a.luckShift?clamp(Math.round(+a.luckShift)||3,-5,5):0;
   const lifesteal=type==='drain'?Math.max(.5,clamp(+a.lifesteal||.5,0,1)):clamp(+a.lifesteal||0,0,1);
   const staGain=clamp(Math.round(+a.staGain)||0,0,6);
   const st=STATUS[a.status]?a.status:(STATUS[a.st]?a.st:null);
   const selfSt=(STATUS[a.selfStatus]&&STATUS[a.selfStatus].k==='buff')?a.selfStatus:null;
-  const prio=!!a.prio||type==='buff'||type==='shield'||(type==='debuff'&&power<=4);
-  const eff=power+(aoe?4:0)+(hits>1?(hits-1)*2.5:0)+(lifesteal>0?3:0)+(pierce?3:0)+(revive?5:0)+(cleanse?2:0)+(staGain>0?2:0)+(st?STATUS[st].cost:0)+(selfSt?STATUS[selfSt].cost:0)+(prio?1.5:0);
+  const prio=!!a.prio||type==='buff'||type==='shield'||taunt||rewind||(type==='debuff'&&power<=4);
+  const eff=power+(aoe?4:0)+(hits>1?(hits-1)*2.5:0)+(lifesteal>0?3:0)+(pierce?3:0)+(revive?5:0)+(cleanse?2:0)+(staGain>0?2:0)+(taunt?2:0)+(rewind?4:0)+(swapHp?4:0)+(luckShift?2:0)+(abstract?5:0)+(st?STATUS[st].cost:0)+(selfSt?STATUS[selfSt].cost:0)+(prio?1.5:0);
   const rawC=a.cond||{},cond={},rawA=a.afterFx||{},afterFx={};let note='';
   if(rawC.dc>=2)cond.dc=clamp(Math.round(+rawC.dc),2,13);
   if(rawC.coin)cond.coin=true;
@@ -997,6 +1012,7 @@ function vet(a,main){
   if(rawC.minTurn>=2)cond.minTurn=clamp(Math.round(+rawC.minTurn),2,6);
   if(rawC.needBuff)cond.needBuff=true;
   if(rawC.cd>=1)cond.cd=clamp(Math.round(+rawC.cd),1,4);
+  if(abstract)cond.cd=clamp(Math.max(cond.cd||0,3),3,4);
   const instakill=!!a.instakill||/สั่งตาย|ตายทันที|สังหารทันที|ดับชีพทันที/.test((a.name||'')+(a.desc||''));
   const eff2=eff+(instakill?10:0),need=Math.max(0,eff2-11);
   // จำกัดผลหลังใช้ไม่ให้ซ้อนเกิน 1 อย่าง (ดีบัฟเบา หรือ ข้ามเทิร์น 1 เทิร์นสำหรับสกิลโกงมาก)
@@ -1020,10 +1036,10 @@ function vet(a,main){
       note='สกิลพลังสูง: ปรับเพิ่มค่า ST/MP และเงื่อนไขตามความแกร่ง';
     }
   }
-  const isMag=dt0==='magic'||type==='heal'||type==='revive';
+  const isMag=dt0==='magic'||type==='heal'||type==='revive'||abstract;
   const cost=isMag?(eff2<=7?3:eff2<=12?5:eff2<=17?8:eff2<=22?12:16):(eff2<=7?2:eff2<=12?4:eff2<=17?6:eff2<=22?9:12);
   return{name:String(a.name).slice(0,40),desc:String(a.desc||'').slice(0,180),type,dt:dt0,crit:(type==='damage'||type==='drain'||type==='hybrid')&&(a.crit===true||a.crit==='true'),
-    el,power,cost,aoe,hits,lifesteal,pierce,cleanse,revive,instakill,staGain,prio,st,selfSt,sc,src:'custom',cond,afterFx,fx:cond,note};
+    el,power,cost,aoe,hits,lifesteal,pierce,cleanse,revive,instakill,staGain,prio,taunt,rewind,swapHp,luckShift,abstract,st,selfSt,sc,src:'custom',cond,afterFx,fx:cond,note};
 }
 async function nextChar(){
   G.players.push(G.cur.pl);G.i++;
@@ -1128,11 +1144,23 @@ function showRemoteDice(msg){
   mountDiceUI({id:msg.id,label:msg.label,sides:msg.sides,r:msg.r,auto:msg.auto,ownerIdx:msg.ownerIdx,isRemote:true});
 }
 function roll(label,sides=20,auto=false,ownerIdx=null){return new Promise(res=>{
-  const s=sides===6?6:20,r=d(s),id='d_'+Date.now()+'_'+d(9999);
+  const s=sides===6?6:20;
+  let r=d(s),dMod=0;
+  if(s===20){
+    if(ownerIdx!=null&&G.players[ownerIdx])dMod=sumSt(G.players[ownerIdx],'diceMod')+(G.partyDiceMod||0);
+    else if(auto&&G.actNow&&G.actNow.kind==='foe'&&G.actNow.unit)dMod=sumSt(G.actNow.unit,'diceMod')+(G.foeDiceMod||0);
+    else{
+      const alive=G.players.filter(p=>p.hp>0),stMods=alive.map(p=>sumSt(p,'diceMod')).filter(Boolean);
+      dMod=(G.partyDiceMod||0)+(stMods.length?Math.round(stMods.reduce((a,b)=>a+b,0)/stMods.length):0);
+    }
+    if(dMod)r=clamp(r+dMod,1,20);
+  }
+  const lbl=dMod?`${label} (${sg(dMod)} ดวง)`:label;
+  const id='d_'+Date.now()+'_'+d(9999);
   if(!FX.on&&!isHost())return res(r);
-  if(isHost())netBroadcast({type:'diceShow',id,label,sides:s,r,auto,ownerIdx});
+  if(isHost())netBroadcast({type:'diceShow',id,label:lbl,sides:s,r,auto,ownerIdx});
   if(!FX.on&&!isOnline())return res(r);
-  mountDiceUI({id,label,sides:s,r,auto,ownerIdx,onFinish:res});
+  mountDiceUI({id,label:lbl,sides:s,r,auto,ownerIdx,onFinish:res});
 })}
 async function rumor(){
   const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ชาวบ้านคนหนึ่งกระซิบเบาะแสหรือข่าวลือสั้น ๆ 1-2 ประโยคที่เชื่อมโยงกับเรื่องราวและอันตรายข้างหน้า (บอสคือ "${G.theme.boss.name}") ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string');
@@ -1853,6 +1881,35 @@ function mkEnemy(k,rate,boss,customFoe,cnt,idx){
   const bMech=boss?(e0.mech||BOSS_MECHS[Math.floor(Math.random()*BOSS_MECHS.length)]):null;
   return{k,boss,mech:bMech,phase2:false,charging:false,countering:false,rate,lv,baseSpd,tough:toughMax,toughMax,weakEl:weakEl.slice(),aura:null,broken:false,baseName:String(e0.name).slice(0,34),night:nt,isQuest:!!(customFoe&&customFoe.isQuest),isMiniBoss:!!(customFoe&&customFoe.isMiniBoss),name:(String(e0.name).slice(0,34)+suffix),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:tr.startBlock||0,st:{},mv:bi.mv||B.mv,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',trait:tr,weak:hp+atk*6<pP*.85};
 }
+function snapshotTurnPlayers(isInit){
+  G.players.forEach(p=>{
+    const snap={hp:p.hp,mp:p.mp||0,sta:p.sta};
+    p.prevSnap=isInit?{...snap}:(p.turnSnap?{...p.turnSnap}:{...snap});
+    p.turnSnap=snap;
+  });
+}
+function resolveEnemyTarget(e){
+  const al=G.players.filter(p=>p.hp>0);
+  if(!al.length)return null;
+  const taunters=al.filter(p=>p.taunting||(p.st&&p.st.taunt>0));
+  if(taunters.length)return taunters[Math.floor(Math.random()*taunters.length)];
+  const pid=e&&e.intent?e.intent.tgtPid:null;
+  if(pid!=null){
+    const preset=al.find(p=>(p.pid!=null?p.pid:G.players.indexOf(p))===pid);
+    if(preset)return preset;
+  }
+  return al[Math.floor(Math.random()*al.length)];
+}
+function targetHint(e){
+  const v=viewer(),I=e&&e.intent,m=I&&MOVES[I.t];
+  if(!v||!I||!m||e.hp<=0||sv(v,'INT')<TUNE.intSense)return'';
+  if(m.aoe||m.block||(m.nodmg&&!m.st))return'';
+  const al=G.players.filter(p=>p.hp>0);
+  if(!al.length)return'';
+  const taunters=al.filter(p=>p.st&&p.st.taunt>0);
+  const tg=taunters.length?taunters[0]:(I.tgtPid!=null?al.find(p=>(p.pid!=null?p.pid:G.players.indexOf(p))===I.tgtPid):null);
+  return tg?`🎯 เล็ง: ${tg.name}`:'';
+}
 function startCombat(k,rate,farm,campAmbush,customFoe){
   const boss=k==='boss';
   // มอนมีโอกาสออกมาหลายตัว (1-3 ตัว)
@@ -1864,22 +1921,34 @@ function startCombat(k,rate,farm,campAmbush,customFoe){
     else cnt=r<.28?2:1;
   }
   G.farm=!!farm;G.campAmbush=!!campAmbush;G.cRate=rate;G.cBiome=k;
+  G.partyDiceMod=0;G.foeDiceMod=0;
   G.enemies=Array.from({length:cnt},(_,idx)=>mkEnemy(k,rate,boss,customFoe,cnt,idx));
   recordBestiary(G.enemies,false);
   G.turn=1;G.players.forEach(p=>{p.block=hasRelic('r_startshield',p)?4:0;p.cds=p.abs.map(()=>0)});G.choice=G.players.map(()=>'atk');
+  snapshotTurnPlayers(true);
   pickAll();newTurnUI(!!campAmbush);vCombat();
 }
 function pickOne(e){
-  let r=Math.random()*e.mv.reduce((s,id)=>s+MOVES[id].w,0),t=e.mv[0];
-  for(const id of e.mv){if((r-=MOVES[id].w)<=0){t=id;break}}
+  const sealed=!!(e.st&&e.st.seal>0);
+  const mvPool=sealed?e.mv.filter(id=>MOVES[id]&&!MOVES[id].skill):e.mv;
+  const list=mvPool.length?mvPool:['atk'];
+  let r=Math.random()*list.reduce((s,id)=>s+MOVES[id].w,0),t=list[0];
+  for(const id of list){if((r-=MOVES[id].w)<=0){t=id;break}}
   const m=MOVES[t],al=G.players.filter(p=>p.hp>0);
   const maxInt=al.length?Math.max(...al.map(p=>sv(p,'INT'))):0;
+  let tgtPid=null;
+  if(!m.aoe&&!m.block&&!(m.nodmg&&!m.st)&&al.length){
+    const taunters=al.filter(p=>p.st&&p.st.taunt>0);
+    const pool=taunters.length?taunters:al;
+    const tg=pool[Math.floor(Math.random()*pool.length)];
+    if(tg)tgtPid=tg.pid!=null?tg.pid:G.players.indexOf(tg);
+  }
   if(m.skill){
     const known=!!G.seenMoves[t],show=known||maxInt>=TUNE.intSense;
-    e.intent={t,show,isSkill:true,known,maxInt};
+    e.intent={t,show,isSkill:true,known,maxInt,tgtPid};
   }else{
     const w=al.length?al.reduce((s,p)=>s+mod(sv(p,'WIS')),0)/al.length:0;
-    e.intent={t,show:e.weak||Math.random()<clamp(.45+.08*w,.2,.9),isSkill:false,known:true,maxInt};
+    e.intent={t,show:e.weak||Math.random()<clamp(.45+.08*w,.2,.9),isSkill:false,known:true,maxInt,tgtPid};
   }
 }
 function pickAll(){G.enemies.filter(e=>e.hp>0).forEach(pickOne)}
@@ -1971,45 +2040,51 @@ function basicRange(p){const D=der(p),b=bonus(p,'atk'),dt=(EQUIP[p.eq.weapon]||{
   if(dt==='phys'){lo+=D.physBase;hi+=D.physBase}else{lo=Math.round(lo*(1+D.magAmp/100));hi=Math.round(hi*(1+D.magAmp/100))}return[lo,hi,dt,D]}
 function aliveTgt(){const U=G.ui;if(G.enemies[U.tgt]&&G.enemies[U.tgt].hp>0)return G.enemies[U.tgt];const i=G.enemies.findIndex(e=>e.hp>0);U.tgt=Math.max(0,i);return G.enemies[U.tgt]}
 function panelHtml(){
-  const U=G.ui,p=G.players[U.sel],e=aliveTgt(),foot=(dis)=>`<div class=pfoot><button onclick=confirmPanel()${dis?' disabled':''}>ยืนยัน</button><button onclick=closePanel() style="background:#35506b;color:#fff">กลับ</button></div>`;
+  const U=G.ui,p=G.players[U.sel],e=aliveTgt(),curPick=U.picked[U.sel]?G.choice[U.sel]:null;
+  const foot=`<div class=pfoot><button onclick=closePanel() style="background:#35506b;color:#fff">กลับ</button></div>`;
+  const hov=j=>`onmouseenter="const d=$('#pdesc');if(d&&window._pdescs&&window._pdescs[${j}]!=null)d.innerHTML=window._pdescs[${j}]"`;
   if(U.panel==='skill'){
     const gate=(a)=>a.src==='custom'?uniqueGateErr(p,a):'';
     const off=(a,j)=>!canPayAb(p,a)||p.cds[j]>1||!!gate(a);
-    const row=(a,j)=>`<div class="it${U.pick===j?' on':''}${off(a,j)?' off':''}" onclick="pickRow(${j})"><span class="ic ${a.type==='damage'?(a.dt==='magic'?'m':'p'):a.type==='heal'?'h':'s'}"></span><b>${esc(a.name)}${a.prio?' <span class="badge pri">⚡PRI</span>':''}${p.cds[j]>1?` <small class=mu>พัก ${p.cds[j]-1}</small>`:''}</b><span style="color:${usesMp(a)?'#7cb8ff':'#7fd69a'}">${abCost(a)} ${abResLbl(a)}</span></div>`;
-    const a=p.abs[U.pick],gErr=gate(a);
+    window._pdescs=p.abs.map((x,j)=>{const gErr=gate(x);return abDesc(p,x)+(gErr?`<br><b style="color:var(--hp)">เงื่อนไขยังไม่ครบ: ${esc(gErr)}</b>`:'')});
+    const row=(a,j)=>{const code='a'+j,isSel=curPick===code,dis=off(a,j)&&!isSel;
+      return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" ${hov(j)} onclick="${dis?`pickRow(${j})`:`setPick('${code}')`}"><span class="ic ${a.type==='damage'?(a.dt==='magic'?'m':'p'):a.type==='heal'?'h':'s'}"></span><b>${esc(a.name)}${a.prio?' <span class="badge pri">⚡PRI</span>':''}${isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}${p.cds[j]>1?` <small class=mu>พัก ${p.cds[j]-1}</small>`:''}</b><span style="color:${usesMp(a)?'#7cb8ff':'#7fd69a'}">${abCost(a)} ${abResLbl(a)}</span></div>`};
+    const showIdx=Math.min(U.pick,p.abs.length-1);
     return`<div class=ovl><div class=pnl><h3>สกิล · ${esc(p.name)} <small class=mu>ST ${p.sta}/${p.staMax} · MP ${p.mp??0}/${p.mpMax??0}</small></h3>
-    <div class=sec><span>UNIQUE Skill</span><span>ค่าใช้</span></div>${row(p.abs[0],0)}
+    <div class=sec><span>UNIQUE Skill (แตะเพื่อยืนยันทันที)</span><span>ค่าใช้</span></div>${row(p.abs[0],0)}
     <div class=sec><span>สกิลธรรมดา (${p.abs.length-1}/${TUNE.maxSkills})</span><span>ค่าใช้</span></div>${p.abs.slice(1).map((x,k)=>row(x,k+1)).join('')}
-    <div class=desc>${abDesc(p,a)}${gErr?`<br><b style="color:var(--hp)">เงื่อนไขยังไม่ครบ: ${esc(gErr)}</b>`:''}</div>${foot(off(a,U.pick))}</div></div>`;
+    <div id=pdesc class=desc>${window._pdescs[showIdx]||''}</div>${foot}</div></div>`;
   }
   if(U.panel==='gen'){
     const [lo,hi,dt,D]=basicRange(p),offA=p.sta<TUNE.staAtk;
     const rows=[['atk','โจมตีธรรมดา',`-${TUNE.staAtk} ST`,offA,`[เป้าหมาย: ${esc(e.name)}]<br>โจมตี${DTN[dt]} ≈ ${lo}–${hi} · คริ ${D.crit}% (×${D.critDmg}%) · ฟื้น MP +${TUNE.nonMpRegen||2}${e.dodge?`<br>ศัตรูหลบเก่ง: ต้องทอย d20 (+DEX) ≥ ${e.dodge}`:''}${e.res[dt]?`<br>${rt(DTN[dt],e.res[dt])}`:''}`],
       ['grd','ป้องกัน ⚡PRI',`+${TUNE.guardSta} ST`,false,`[Priority · ออกก่อน] ตั้งการ์ด ได้โล่ +3 · ฟื้น ST +${TUNE.guardSta} · ฟื้น MP +${TUNE.nonMpRegen||2}`],
       ['chg','ชาร์จ ⚡PRI',`+${TUNE.chargeSta} ST / +${TUNE.chargeMp||5} MP`,false,`[Priority · ออกก่อน] รวบรวมพลัง ฟื้น ST +${TUNE.chargeSta} และ MP +${TUNE.chargeMp||5} (ปานกลาง)`]];
-    const r=rows[U.pick];
+    window._pdescs=rows.map(x=>x[4]);
+    const r=rows[U.pick]||rows[0];
     return`<div class=ovl><div class=pnl><h3>ทั่วไป · ${esc(p.name)} <small class=mu>ST ${p.sta}/${p.staMax}</small></h3>
-    <div class=sec><span>การกระทำทั่วไป</span><span>ST</span></div>
-    ${rows.map((x,j)=>`<div class="it${U.pick===j?' on':''}${x[3]?' off':''}" onclick="pickRow(${j})"><span class="ic ${x[0]==='atk'?(dt==='magic'?'m':'p'):x[0]==='grd'?'s':'g'}"></span><b>${x[1]}</b><span>${x[2]}</span></div>`).join('')}
-    <div class=desc>${r[4]}</div>${foot(r[3])}</div></div>`;
+    <div class=sec><span>การกระทำทั่วไป (แตะเพื่อยืนยันทันที)</span><span>ST</span></div>
+    ${rows.map((x,j)=>{const isSel=curPick===x[0],dis=x[3]&&!isSel;return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" ${hov(j)} onclick="${dis?`pickRow(${j})`:`setPick('${x[0]}')`}"><span class="ic ${x[0]==='atk'?(dt==='magic'?'m':'p'):x[0]==='grd'?'s':'g'}"></span><b>${x[1]}${isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}</b><span>${x[2]}</span></div>`}).join('')}
+    <div id=pdesc class=desc>${r[4]}</div>${foot}</div></div>`;
   }
   const hasDown=G.players.some(x=>x.hp<=0);
   const iRows=[['pot','ยาฟื้นฟู',p.pots,!p.pots,`ฟื้น HP ${TUNE.potHeal} ให้เพื่อนที่เจ็บที่สุด · ผู้ใช้ฟื้น ST +${TUNE.potSta} และ MP +${TUNE.potMp||10} (เยอะสุด)`],
     ['rev','ขนนกฟีนิกซ์',p.revives||0,!(p.revives&&hasDown),'ชุบเพื่อนที่หมดสภาพกลับมาสู้ด้วย HP 60%']];
+  window._pdescs=iRows.map(x=>x[4]);
   const ir=iRows[U.pick]||iRows[0];
   return`<div class=ovl><div class=pnl><h3>ไอเทม · ${esc(p.name)}</h3>
-  <div class=sec><span>ไอเทมส่วนตัว</span><span>จำนวน</span></div>
-  ${iRows.map((x,j)=>`<div class="it${U.pick===j?' on':''}${x[3]?' off':''}" onclick="pickRow(${j})"><span class="ic h"></span><b>${x[1]}</b><span>×${x[2]}</span></div>`).join('')}
-  <div class=desc>${ir[4]}</div>${foot(ir[3])}</div></div>`;
+  <div class=sec><span>ไอเทมส่วนตัว (แตะเพื่อยืนยันทันที)</span><span>จำนวน</span></div>
+  ${iRows.map((x,j)=>{const isSel=curPick===x[0],dis=x[3]&&!isSel;return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" ${hov(j)} onclick="${dis?`pickRow(${j})`:`setPick('${x[0]}')`}"><span class="ic h"></span><b>${x[1]}${isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}</b><span>×${x[2]}</span></div>`}).join('')}
+  <div id=pdesc class=desc>${ir[4]}</div>${foot}</div></div>`;
 }
 function popHtml(){
-  const U=G.ui,P=G.players,fl=P.filter((p,i)=>p.hp>0&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length,on=G.choice[U.sel]==='flee';
+  const U=G.ui,P=G.players,fl=P.filter((p,i)=>p.hp>0&&U.picked[i]&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length,on=U.picked[U.sel]&&G.choice[U.sel]==='flee';
   if(U.pop==='foe'){const e=G.enemies[U.foeIdx]||aliveTgt(),I=e.intent,m=MOVES[I.t];
-    const vw=viewer(),seeI=canSeeIntent(e),why=I.isSkill?(seeI?`${vw.name} อ่านทางสกิลนี้ออก`:`${vw.name} ยังไม่เคยโดนสกิลนี้และ INT < ${TUNE.intSense}`):'ท่าพื้นฐาน';
+    const vw=viewer(),seeI=canSeeIntent(e),tHint=targetHint(e),why=I.isSkill?(seeI?`${vw.name} อ่านทางสกิลนี้ออก`:`${vw.name} ยังไม่เคยโดนสกิลนี้และ INT < ${TUNE.intSense}`):'ท่าพื้นฐาน';
     return`<div class=ovl style="justify-content:center"><div class=pnl><h3>${esc(e.name)} <small class=mu>Lv ${e.lv}${e.boss?' · บอส':''}${e.night?' · กลางคืน':''}</small></h3>
     <div class=desc>${esc(e.desc)}<br><br><b>ความสามารถติดตัว:</b> ${esc(e.trait.n)} — ${esc(e.trait.desc)}${e.boss&&e.mech?`<br><br><b style="color:var(--warn)">${e.mech.ic} เมคานิกเฉพาะตัว: ${esc(e.mech.n)}</b> — ${esc(e.mech.desc)}`:''}<br><br>HP ${e.hp}/${e.max}${e.block?` · โล่ ${e.block}`:''} · โจมตี ${e.atk} (${DTN[e.dt]}) · <b>SPD ${spdOf(e)}</b><br>${chips(e)||'<span class=mu>ไม่มีสถานะ</span>'}
     ${(e.res.phys||e.res.magic)?`<br>${rt('กายภาพ',e.res.phys)} ${rt('เวทย์',e.res.magic)}`:''}${e.dodge?`<br>หลบหลีกเก่ง: โจมตีธรรมดาต้องทอย d20 (+DEX) ≥ ${e.dodge}`:''}
-    <br>เจตนาตอนนี้: <b>${seeI?esc(m.lab)+(m.aoe?' (ทั้งปาร์ตี้)':'')+(m.nodmg||m.block?'':` ${e.atk+(m.add||0)} (${DTN[m.dt||e.dt]})`):'???'}</b>
+    <br>เจตนาตอนนี้: <b>${seeI?esc(m.lab)+(m.aoe?' (ทั้งปาร์ตี้)':'')+(m.nodmg||m.block?'':` ${e.atk+(m.add||0)} (${DTN[m.dt||e.dt]})`):'???'}</b>${tHint?`<br><b style="color:var(--warn)">${esc(tHint)}</b> <span class=mu>(INT ≥ ${TUNE.intSense})</span>`:''}
     <br><span class=mu>${why}</span></div>
     <div class=pfoot><button onclick=closePop()>ปิด</button></div></div></div>`}
   return`<div class=ovl style="justify-content:center"><div class=pnl><h3>หลบหนี</h3>
@@ -2020,7 +2095,7 @@ function popHtml(){
 }
 function vCombat(){
   BGM.play(G.enemies.some(e=>e.boss)?'boss':'battle');const U=G.ui,P=G.players,sp=P[U.sel],isBoss=G.enemies.some(e=>e.boss),isNt=G.enemies.some(e=>e.night);
-  const fl=P.filter((p,i)=>p.hp>0&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length;
+  const fl=P.filter((p,i)=>p.hp>0&&U.picked[i]&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length;
   aliveTgt();
   set(`<div class="stage${isNt?' night':''}">
   <div class=top><div class=tl><span class=mu>เทิร์น ${G.turn}${G.farm?' · ฟาร์ม':G.campAmbush?' · บุกแคมป์':''}</span>${clkBadge()}<button class=mini onclick=toggleLog()>บันทึก</button>${elemBtn()}<button class=mini onclick=toggleChat()>💬 แชท/ปิง</button><button class=mini onclick=toggleFS()>เต็มจอ</button></div>
@@ -2034,15 +2109,16 @@ function vCombat(){
    }).join('')}</div>
    ${G.actMsg?`<div class=actban onclick="skipStep()">${esc(G.actMsg)}</div>`:''}
    ${U.log?`<div class=logp>${esc(G.log.join('\n'))}</div>`:''}
-   <div class=foes>${G.enemies.map((e,idx)=>`<div class="foe${idx===U.tgt?' tgt':''}${G.actNow&&G.actNow.kind==='foe'&&G.actNow.idx===idx?' acting':''}${e.hp>0?'':' dead'}" onclick="selTgt(${idx})">
+   <div class=foes>${G.enemies.map((e,idx)=>{const tHint=targetHint(e);return`<div class="foe${idx===U.tgt?' tgt':''}${G.actNow&&G.actNow.kind==='foe'&&G.actNow.idx===idx?' acting':''}${e.hp>0?'':' dead'}" onclick="selTgt(${idx})">
     <div class=weaks>${(e.weakEl||[]).map(el=>canSeeWeak(e,el)?`<span class=wk style="color:${ELEM[el].col}">${ELEM[el].ic}${ELEM[el].n}</span>`:`<span class=wk style="color:var(--mu)">?</span>`).join('')}${e.aura&&ELEM[e.aura]?`<span class=aura style="color:${ELEM[e.aura].col}">${ELEM[e.aura].ic}</span>`:''}</div>
     <button class=ename onclick="event.stopPropagation();showFoe(${idx})">${intentIcon(e)}<span>${esc(e.name)} · Lv ${e.lv}${e.boss?' · บอส':''}${e.charging?' ⚠ชาร์จ!':''}${e.countering?' 🪞สะท้อน':''}</span></button>
+    ${tHint?`<div class=wk style="color:#ffd066;border-color:#8a6620;font-weight:600">${esc(tHint)}</div>`:''}
     <div class=ebar><div class=tghb title="Toughness ${e.tough}/${e.toughMax}"><i style="width:${e.toughMax?e.tough/e.toughMax*100:0}%"></i></div><div class=hpb><i style="width:${e.hp/e.max*100}%"></i></div></div>
     <small class=mu>${e.hp}/${e.max}${e.block?` · โล่ ${e.block}`:''}</small>
     <div class=chips style="justify-content:center">${chips(e)}</div>
-    <div class=orb><b>Lv${e.lv}</b></div></div>`).join('')}</div></div>
+    <div class=orb><b>Lv${e.lv}</b></div></div>`}).join('')}</div></div>
   <div class=bottom>
-   <div class=party>${P.map((p,i)=>`<div class="pc${i===U.sel?' sel':''}${G.actNow&&G.actNow.kind==='pl'&&G.actNow.idx===i?' acting':''}${p.hp>0?'':' dead'}" onclick="selPlayer(${i})">
+   <div class=party>${P.map((p,i)=>{const canCancel=!G.playing&&p.hp>0&&!p.isBot&&U.picked[i]&&(!isOnline()||i===myCombatIdx());return`<div class="pc${i===U.sel?' sel':''}${G.actNow&&G.actNow.kind==='pl'&&G.actNow.idx===i?' acting':''}${p.hp>0?'':' dead'}" onclick="selPlayer(${i})">
     <div class=r1><div class=por style="border-color:${PCOL[i%5]};color:${PCOL[i%5]}">${esc([...p.name][0]||'?')}</div>
      <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.isBot?'<span class="badge bot">บอท</span>':''} <small class=mu>Lv${p.lv}</small>
       <div class=hpb><i style="width:${p.hp/p.max*100}%"></i></div><small class=mu>HP ${p.hp}/${p.max}</small>
@@ -2050,14 +2126,25 @@ function vCombat(){
       <div class=mpb><i style="width:${p.mpMax?(p.mp||0)/p.mpMax*100:0}%"></i></div></div>
      <div class=dia title="คลาส: ${esc(p.cls)}">${clsIcon(p)}</div></div>
     <div class=chips>${chips(p)}</div>
-    <div class="queue${U.picked[i]?'':' todo'}">${p.hp>0?esc(choiceLabel(i)):'ล้มลง'}</div></div>`).join('')}</div>
+    <div class="queue${U.picked[i]?'':' todo'}"${canCancel?` style="cursor:pointer" title="แตะเพื่อยกเลิกแอคชั่น" onclick="event.stopPropagation();cancelPick(${i})"`:''}>${p.hp>0?esc(choiceLabel(i))+(canCancel?' <small class=mu>(แตะยกเลิก)</small>':''):'ล้มลง'}</div></div>`}).join('')}</div>
    <div class=right><div class=mu style="font-size:13px">กำลังเลือกให้: <b>${esc(sp.name)}</b></div>
     <div class=actbox id=act>
      <button class=sat style="--x:-84px;--y:16px" onclick="doAct('gen')">ทั่วไป</button>
      <button class=sat style="--x:-62px;--y:-62px" onclick="doAct('skill')">สกิล</button>
      <button class=sat style="--x:16px;--y:-84px" onclick="doAct('item')">ไอเทม</button>
      <button class=core onclick=toggleAct()>แอคชั่น</button></div>
-    ${(()=>{const r=readyInfo('turn',true),mi=myCombatIdx(),inFight=!isOnline()||mi>=0,myPicked=mi>=0&&U.picked[mi];const dis=G.playing||(isOnline()&&(!inFight||!myPicked));const lbl=G.playing?'กำลังดำเนินการ…':isOnline()?(!myPicked?`เลือกแอคชั่นก่อน (${r.cnt}/${r.total})`:r.mine?`✓ พร้อมแล้ว (${r.cnt}/${r.total})`:`พร้อมจบเทิร์น ▶ (${r.cnt}/${r.total})`):'จบเทิร์น ▶';return`<div class=ctl><button onclick="markReady('turn',true)"${dis?' disabled':''}>${lbl}</button></div>`})()}</div>
+    ${(()=>{
+      if(G.playing)return`<div class=ctl><span class="abmini mu">⏳ กำลังดำเนินการ…</span></div>`;
+      if(isOnline()){
+        const r=readyInfo('turn',true),mi=myCombatIdx(),inFight=mi>=0,myPicked=mi>=0&&U.picked[mi];
+        if(!inFight)return`<div class=ctl><span class="abmini mu">⏳ รอเพื่อนในสนาม (${r.cnt}/${r.total})</span></div>`;
+        if(myPicked||r.mine)return`<div class=ctl style="display:flex;gap:6px;align-items:center"><span class="abmini" style="border-color:var(--ac);color:var(--ac)">✓ พร้อมแล้ว · รอเพื่อน (${r.cnt}/${r.total})</span><button class=mini onclick="cancelPick()">ยกเลิก</button></div>`;
+        return`<div class=ctl><span class="abmini mu">เลือกแอคชั่นเพื่อพร้อม (${r.cnt}/${r.total})</span></div>`;
+      }
+      const hs=humanIdxs(true),done=hs.filter(i=>U.picked[i]).length;
+      if(!hs.length)return`<div class=ctl><button onclick="endTurn()">ดำเนินเทิร์นบอท ▶</button></div>`;
+      return`<div class=ctl><span class="abmini mu">เลือกแอคชั่นครบจะเริ่มเทิร์นทันที (${done}/${hs.length})</span></div>`;
+    })()}</div>
   </div>
   ${U.panel?panelHtml():''}${U.pop?popHtml():''}${chatBoxHtml()}</div>`);
   if(isHost())netSync('vCombat');
@@ -2075,26 +2162,65 @@ function selPlayer(i){if(G.players[i].hp<=0||G.players[i].isBot)return;if(isOnli
 function toggleAct(){const el=$('#act');if(el&&el.classList)el.classList.toggle('open')}
 function toggleLog(){G.ui.log=!G.ui.log;vCombat()}
 function toggleFS(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}}
-function setPick(v){const U=G.ui,P=G.players;G.choice[U.sel]=v;U.picked[U.sel]=true;U.panel=null;U.pop=null;if(isOnline()){if(isGuest())netSend('pick',v);vCombat();return}const n=P.findIndex((p,k)=>p.hp>0&&!U.picked[k]);if(n>=0)U.sel=n;vCombat()}
+function cancelPick(idx){
+  if(G.playing)return;
+  const U=G.ui,P=G.players,i=idx!=null?idx:(isOnline()?myCombatIdx():U.sel);
+  if(i<0||!P[i]||P[i].hp<=0||P[i].isBot)return;
+  if(isOnline()&&i!==myCombatIdx())return;
+  U.picked[i]=false;U.panel=null;U.pop=null;
+  if(!isOnline()){U.sel=i;if(G.ready&&G.ready.turn)delete G.ready.turn[i];vCombat();return}
+  if(isGuest()){
+    if(G.ready&&G.ready.turn)delete G.ready.turn[NET.myIdx];
+    vCombat();
+    netSend('unpick',null);
+    return;
+  }
+  if(G.ready&&G.ready.turn)delete G.ready.turn[NET.myIdx];
+  vCombat();
+}
+function setPick(v){
+  if(G.playing)return;
+  const U=G.ui,P=G.players,idx=isOnline()?myCombatIdx():U.sel;
+  if(idx<0||!P[idx]||P[idx].hp<=0||P[idx].isBot)return;
+  if(U.picked[idx]&&G.choice[idx]===v){cancelPick(idx);return}
+  G.choice[idx]=v;U.picked[idx]=true;U.panel=null;U.pop=null;
+  if(isOnline()){
+    if(isGuest()){
+      if(!G.ready)G.ready={};if(!G.ready.turn)G.ready.turn={};
+      G.ready.turn[NET.myIdx]=true;
+      vCombat();
+      netSend('pick',v);
+      return;
+    }
+    applyReadyFrom(NET.myIdx,'turn',true);
+    return;
+  }
+  const n=P.findIndex((p,k)=>p.hp>0&&!p.isBot&&!U.picked[k]);
+  if(n>=0){U.sel=n;vCombat()}
+  else{vCombat();endTurn()}
+}
 function doAct(k){
   const p=G.players[G.ui.sel];G.ui.panel=k;G.ui.pop=null;
   if(k==='skill'){const j=p.abs.findIndex((a,j)=>canPayAb(p,a)&&p.cds[j]<=1);G.ui.pick=j>=0?j:0}
   else if(k==='gen')G.ui.pick=p.sta>=TUNE.staAtk?0:1;
+  else G.ui.pick=0;
   vCombat();
 }
 function pickRow(j){G.ui.pick=j;vCombat()}
-function confirmPanel(){const U=G.ui;U.panel==='skill'?setPick('a'+U.pick):U.panel==='item'?setPick(U.pick===1?'rev':'pot'):setPick(['atk','grd','chg'][U.pick])}
 function closePanel(){G.ui.panel=null;vCombat()}
 function showFoe(idx){G.ui.foeIdx=idx;G.ui.pop='foe';G.ui.panel=null;vCombat()}
 function openFlee(){if(G.enemies.some(e=>e.boss))return;G.ui.pop='flee';G.ui.panel=null;vCombat()}
 function closePop(){G.ui.pop=null;vCombat()}
-function confirmFlee(){const i=G.ui.sel;G.choice[i]=G.choice[i]==='flee'?'atk':'flee';G.ui.picked[i]=true;G.ui.pop=null;const n=G.players.findIndex((p,k)=>p.hp>0&&!G.ui.picked[k]);if(n>=0)G.ui.sel=n;vCombat()}
+function confirmFlee(){setPick('flee')}
 function tick(){
   [...G.players.filter(p=>p.hp>0),...G.enemies.filter(e=>e.hp>0)].forEach(x=>{
     Object.keys(x.st).forEach(id=>{const s=STATUS[id];
       if(s.dot){const dv=!x.eq&&hasRelic('r_dotamp')?s.dot*2:s.dot;x.hp=Math.max(0,x.hp-dv);lg(`${x.name} ${s.n} เสีย HP ${dv}`)}
       if(s.regen){x.hp=Math.min(x.max,x.hp+s.regen);lg(`${x.name} ${s.n} ฟื้น HP ${s.regen}`)}});
     x.skip=sumSt(x,'skip')>0;
+    x.confused=sumSt(x,'confuse')>0;
+    x.sealed=sumSt(x,'seal')>0;
+    x.taunting=sumSt(x,'taunt')>0;
     Object.keys(x.st).forEach(id=>{if(--x.st[id]<=0)delete x.st[id]});
     if(x.cds)x.cds=x.cds.map(v=>Math.max(0,v-1));
   });
@@ -2102,6 +2228,164 @@ function tick(){
 let STEP_RES=null;
 function skipStep(){if(STEP_RES){const f=STEP_RES;STEP_RES=null;f()}}
 function waitStep(ms){return new Promise(res=>{if(!FX.on)return res();let done=false;const fin=()=>{if(done)return;done=true;STEP_RES=null;res()};STEP_RES=fin;setTimeout(fin,ms)})}
+
+function runAbstractPrimitives(p,a,notes){
+  let used=false;
+  const P=G.players;
+  if(a.rewind){
+    const tgts=a.aoe?P.filter(x=>x.hp>0):[p];
+    tgts.forEach(t=>{
+      const s=t.prevSnap||t.turnSnap;
+      if(!s)return;
+      t.hp=clamp(s.hp,1,t.max);t.mp=clamp(s.mp,0,t.mpMax||0);t.sta=clamp(s.sta,0,t.staMax);
+    });
+    SFX.play('magic');spawnBurst('#66e0ff');
+    notes.push(`⏪ ย้อนเวลา${a.aoe?'ทั้งทีม':''} (HP ${p.hp}/${p.max} · MP ${p.mp||0} · ST ${p.sta})`);
+    used=true;
+  }
+  if(a.swapHp){
+    if(a.aoe){
+      const al=P.filter(x=>x.hp>0);
+      if(al.length){
+        const avg=al.reduce((s,x)=>s+x.hp/x.max,0)/al.length;
+        al.forEach(x=>{x.hp=clamp(Math.round(avg*x.max),1,x.max)});
+        SFX.play('heal');spawnBurst('#6fc2ae');
+        notes.push(`⇄ เฉลี่ย % HP ทั้งปาร์ตี้เป็น ${Math.round(avg*100)}%`);
+        used=true;
+      }
+    }else{
+      const e=aliveTgt();
+      if(e&&e.hp>0){
+        const pPct=p.hp/p.max,ePct=e.hp/e.max;
+        const newPHp=clamp(Math.round(ePct*p.max),1,p.max);
+        let newEHp=clamp(Math.round(pPct*e.max),1,e.max);
+        if(e.boss)newEHp=Math.max(newEHp,Math.max(1,e.hp-Math.round(e.max*.2)));
+        const dealt=Math.max(0,e.hp-newEHp);if(dealt>0)ensureRec(p).dmg+=dealt;
+        p.hp=newPHp;e.hp=newEHp;
+        SFX.play('magic');spawnBurst('#c98bd9');
+        notes.push(`⇄ สลับ % HP กับ ${e.name} (${p.name} ${p.hp}/${p.max} · ${e.name} ${e.hp}/${e.max})`);
+        used=true;
+      }
+    }
+  }
+  if(a.taunt&&a.st!=='taunt'){
+    addSt(p,'taunt',STATUS.taunt.dur);
+    notes.push('🛡️ ยั่วยุศัตรู');
+    used=true;
+  }
+  if(a.luckShift){
+    const ls=clamp(Math.round(+a.luckShift)||0,-5,5);
+    if(ls>0){
+      (a.aoe?P.filter(x=>x.hp>0):[p]).forEach(t=>addSt(t,'luckUp',STATUS.luckUp.dur));
+      if(ls>3)G.partyDiceMod=clamp((G.partyDiceMod||0)+(ls-3),-4,4);
+      notes.push(`🎲 เสริมดวง d20 (+${ls})`);
+      used=true;
+    }else if(ls<0){
+      (a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean)).forEach(e=>addSt(e,'luckDown',STATUS.luckDown.dur));
+      if(ls<-3)G.foeDiceMod=clamp((G.foeDiceMod||0)+(ls+3),-4,4);
+      notes.push(`🎲 ลดดวงศัตรู d20 (${ls})`);
+      used=true;
+    }
+  }
+  return used;
+}
+function applyAbstractPatch(p,a,patch,notes){
+  const P=G.players,E=G.enemies,parts=[];
+  if(patch.narrative)notes.push(String(patch.narrative).trim().slice(0,180));
+  if(Array.isArray(patch.partyDelta)){
+    patch.partyDelta.slice(0,5).forEach(d=>{
+      if(!d||typeof d!=='object')return;
+      const t=P[+d.idx];if(!t||t.hp<=0)return;
+      const hpD=clamp(Math.round(+d.hp)||0,-Math.round(t.max*.25),Math.round(t.max*.35));
+      const mpD=clamp(Math.round(+d.mp)||0,-6,8);
+      const staD=clamp(Math.round(+d.sta)||0,-6,6);
+      const blkD=clamp(Math.round(+d.block)||0,0,Math.max(8,Math.round(t.max*.35)));
+      if(hpD){const prev=t.hp;t.hp=clamp(t.hp+hpD,1,t.max);if(t.hp>prev)ensureRec(p).heal+=(t.hp-prev);parts.push(`${t.name} HP ${sg(t.hp-prev)}`)}
+      if(mpD){t.mp=clamp((t.mp||0)+mpD,0,t.mpMax||0);parts.push(`${t.name} MP ${sg(mpD)}`)}
+      if(staD){t.sta=clamp(t.sta+staD,0,t.staMax);parts.push(`${t.name} ST ${sg(staD)}`)}
+      if(blkD){t.block+=blkD;parts.push(`${t.name} โล่ +${blkD}`)}
+    });
+  }
+  if(Array.isArray(patch.enemyDelta)){
+    patch.enemyDelta.slice(0,5).forEach(d=>{
+      if(!d||typeof d!=='object')return;
+      const e=E[+d.idx];if(!e||e.hp<=0)return;
+      const maxDmg=e.boss?Math.max(1,Math.round(e.max*.20)):Math.max(amt(p,a),Math.round(e.max*.45));
+      const hpD=clamp(Math.round(+d.hp)||0,-maxDmg,Math.round(e.max*.15));
+      const blkD=clamp(Math.round(+d.block)||0,-(e.block||0),10);
+      if(hpD){
+        const wasAl=e.hp>0,prev=e.hp;
+        e.hp=clamp(e.hp+hpD,0,e.max);
+        const diff=e.hp-prev;
+        if(diff<0){const dmg=-diff;ensureRec(p).dmg+=dmg;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}}
+        parts.push(`${e.name} HP ${sg(diff)}`);
+      }
+      if(blkD){e.block=Math.max(0,(e.block||0)+blkD);parts.push(`${e.name} โล่ ${sg(blkD)}`)}
+    });
+  }
+  if(Array.isArray(patch.addSt)){
+    patch.addSt.slice(0,4).forEach(s=>{
+      if(!s||!STATUS[s.id])return;
+      const dur=clamp(Math.round(+s.dur)||STATUS[s.id].dur,1,2);
+      if(s.side==='party'){
+        const t=P[+s.idx];if(t&&t.hp>0){addSt(t,s.id,dur,STATUS[s.id].k==='debuff'?1:0);parts.push(`${t.name}+${STATUS[s.id].n}`)}
+      }else if(s.side==='enemy'){
+        const e=E[+s.idx];if(e&&e.hp>0){addSt(e,s.id,e.boss&&s.id==='stun'?1:dur);parts.push(`${e.name}+${STATUS[s.id].n}`)}
+      }
+    });
+  }
+  if(patch.diceMod&&typeof patch.diceMod==='object'){
+    const pm=clamp(Math.round(+patch.diceMod.party)||0,-4,4);
+    const em=clamp(Math.round(+patch.diceMod.enemy)||0,-4,4);
+    if(pm){G.partyDiceMod=clamp((G.partyDiceMod||0)+pm,-4,4);parts.push(`ดวงปาร์ตี้ ${sg(pm)}`)}
+    if(em){G.foeDiceMod=clamp((G.foeDiceMod||0)+em,-4,4);parts.push(`ดวงศัตรู ${sg(em)}`)}
+  }
+  SFX.play('magic');spawnBurst('#b980ff');
+  if(parts.length)notes.push(parts.join(', '));
+}
+async function runAbstractJudge(p,a,notes){
+  const snap={
+    turn:G.turn,
+    casterIdx:G.players.indexOf(p),
+    party:G.players.map((x,idx)=>({idx,name:x.name,hp:x.hp,max:x.max,mp:x.mp||0,sta:x.sta,block:x.block,st:x.st})),
+    enemies:G.enemies.map((e,idx)=>({idx,name:e.name,hp:e.hp,max:e.max,boss:!!e.boss,block:e.block,st:e.st}))
+  };
+  G.actMsg=`✨ ${p.name} ปลดปล่อยสกิลนามธรรม [${a.name}]… กำลังคำนวณผลลัพธ์`;vCombat();
+  const prompt=`คุณคือ AI Judge ของเกม RPG แนว D&D ตัดสินผลของสกิลนามธรรมให้ตรงตามคอนเซ็ปต์และสมดุล (ตอบ JSON เท่านั้น ภาษาไทย)
+สกิล: "${a.name}" — ${a.desc}
+ผู้ร่าย: ${p.name} (idx ${snap.casterIdx})
+สถานะสนามรบ: ${JSON.stringify(snap)}
+กติกาคุมสมดุล (Engine จะคุมเพดานซ้ำอีกชั้น):
+- ห้ามฮีลผู้เล่นเกิน 35% Max HP ต่อคน และห้ามชุบคนที่ HP=0
+- ห้ามลด HP บอสเกิน 20% Max HP ต่อครั้ง
+- สถานะที่ใช้ได้: ${Object.keys(STATUS).join(', ')} (dur 1-2 เทิร์น)
+- diceMod ปรับได้ -4 ถึง +4
+ตอบ JSON ตาม schema นี้:
+{"partyDelta":[{"idx":0,"hp":0,"mp":0,"sta":0,"block":0}],"enemyDelta":[{"idx":0,"hp":0,"block":0}],"addSt":[{"side":"party|enemy","idx":0,"id":"confuse","dur":2}],"diceMod":{"party":0,"enemy":0},"narrative":"คำบรรยายผลลัพธ์ภาษาไทย 1-2 ประโยค"}`;
+  const okPatch=o=>o&&typeof o==='object'&&(Array.isArray(o.partyDelta)||Array.isArray(o.enemyDelta)||Array.isArray(o.addSt)||(o.diceMod&&typeof o.diceMod==='object')||typeof o.narrative==='string');
+  const patch=await ai(prompt,okPatch);
+  if(patch){applyAbstractPatch(p,a,patch,notes);return}
+  // Fallback ปลอดภัยเมื่อออฟไลน์/AI ไม่ตอบ
+  const txt=(a.name||'')+(a.desc||'');
+  const didPrim=runAbstractPrimitives(p,a,notes);
+  if(!didPrim){
+    if(/ย้อนเวลา|รีไวน์|ย้อนกลับ/.test(txt))runAbstractPrimitives(p,{...a,rewind:true},notes);
+    else if(/สลับ|เฉลี่ย/.test(txt))runAbstractPrimitives(p,{...a,swapHp:true},notes);
+    else if(/สับสน|ปั่นหัว/.test(txt)){const e=aliveTgt();if(e){addSt(e,'confuse',STATUS.confuse.dur);notes.push(`🌀 ${e.name} ติดสับสน`)}}
+    else if(/ผนึก|ใบ้|ห้าม/.test(txt)){const e=aliveTgt();if(e){addSt(e,'seal',STATUS.seal.dur);notes.push(`🔒 ${e.name} ถูกผนึกสกิล`)}}
+    else{
+      const sh=Math.max(4,Math.min(10,Math.round(p.max*.25)));
+      p.block+=sh;addSt(p,'luckUp',STATUS.luckUp.dur);
+      const e=aliveTgt();
+      if(e&&e.hp>0){
+        const cap=e.boss?Math.max(1,Math.round(e.max*.15)):Math.max(3,Math.round(e.max*.25));
+        e.hp=Math.max(0,e.hp-cap);ensureRec(p).dmg+=cap;
+        notes.push(`บิดเบือนกฎสนามรบ: โล่ +${sh} · ดวงหนุน · ${e.name} เสีย HP ${cap}`);
+      }else notes.push(`บิดเบือนกฎสนามรบ: โล่ +${sh} · ดวงหนุน`);
+    }
+  }
+  notes.push('(สำรองออฟไลน์)');
+}
 
 async function useAbility(p,a,j){
   const P=G.players,cond=a.cond||a.fx||{};let ok=true;
@@ -2118,69 +2402,74 @@ async function useAbility(p,a,j){
   }
   if(!ok){const msg=`${p.name} ใช้ ${a.name} ไม่ผ่านเงื่อนไข!`;lg(msg);return msg}
   const A=amt(p,a),notes=[];
-  const randEl=!ELEM[a.el]&&/สุ่มธาตุ/.test((a.name||'')+(a.desc||''));
-  const elKeys=Object.keys(ELEM);
-  const rollEl=()=>randEl?elKeys[Math.floor(Math.random()*elKeys.length)]:(ELEM[a.el]?a.el:null);
-  const hits=a.hits||1,foeTgts=a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean);
-  if(a.type==='damage'||a.type==='drain'||a.type==='hybrid'){
-    let tot=0;const rolled=[];
-    for(let h=0;h<hits;h++){
-      const tgts=a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean);
-      if(!tgts.length)break;
-      const hitEl=rollEl();
-      if(randEl&&hitEl)rolled.push(hitEl);
-      for(const e of tgts){
-        let dealt=0,cr=false;
-        const wasAl=e.hp>0;
-        if(a.instakill){const dm=e.boss?Math.max(1,Math.round(e.max*.4)):e.hp;e.hp=Math.max(0,e.hp-dm);dealt=dm;ensureRec(p).dmg+=dm;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}SFX.play(cr?'crit':(a.dt==='magic'?'magic':'hit'));notes.push(e.boss?'สร้างความเสียหายสั่งตาย 40%':'สั่งตายทันที!')}
-        else if(a.pierce){
-          const D=der(p);let dm=Math.max(1,dmgTo(p,e,A));cr=!!a.crit&&Math.random()*100<D.crit;if(cr)dm=Math.round(dm*D.critDmg/100);
-          const elRes=hitEl?applyElem(p,e,hitEl,dm,a.power>=7?2:1):{extra:0};
-          e.hp=Math.max(0,e.hp-dm);dealt=dm+elRes.extra;ensureRec(p).dmg+=dealt;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}SFX.play(cr?'crit':(a.dt==='magic'?'magic':'hit'));
-        }else{const r=hitFoe(p,e,A,a.dt||'phys',!!a.crit,hitEl,a.power>=7?2:1);dealt=r.dealt;cr=r.cr}
-        tot+=dealt;
-        if(a.st&&STATUS[a.st].k==='debuff'&&e.hp>0)addSt(e,a.st,STATUS[a.st].dur);
+  if(a.abstract){
+    await runAbstractJudge(p,a,notes);
+  }else{
+    const randEl=!ELEM[a.el]&&/สุ่มธาตุ/.test((a.name||'')+(a.desc||''));
+    const elKeys=Object.keys(ELEM);
+    const rollEl=()=>randEl?elKeys[Math.floor(Math.random()*elKeys.length)]:(ELEM[a.el]?a.el:null);
+    const hits=a.hits||1,foeTgts=a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean);
+    if(a.type==='damage'||a.type==='drain'||a.type==='hybrid'){
+      let tot=0;const rolled=[];
+      for(let h=0;h<hits;h++){
+        const tgts=a.aoe?G.enemies.filter(x=>x.hp>0):[aliveTgt()].filter(Boolean);
+        if(!tgts.length)break;
+        const hitEl=rollEl();
+        if(randEl&&hitEl)rolled.push(hitEl);
+        for(const e of tgts){
+          let dealt=0,cr=false;
+          const wasAl=e.hp>0;
+          if(a.instakill){const dm=e.boss?Math.max(1,Math.round(e.max*.4)):e.hp;e.hp=Math.max(0,e.hp-dm);dealt=dm;ensureRec(p).dmg+=dm;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}SFX.play(cr?'crit':(a.dt==='magic'?'magic':'hit'));notes.push(e.boss?'สร้างความเสียหายสั่งตาย 40%':'สั่งตายทันที!')}
+          else if(a.pierce){
+            const D=der(p);let dm=Math.max(1,dmgTo(p,e,A));cr=!!a.crit&&Math.random()*100<D.crit;if(cr)dm=Math.round(dm*D.critDmg/100);
+            const elRes=hitEl?applyElem(p,e,hitEl,dm,a.power>=7?2:1):{extra:0};
+            e.hp=Math.max(0,e.hp-dm);dealt=dm+elRes.extra;ensureRec(p).dmg+=dealt;if(wasAl&&e.hp<=0){ensureRec(p).kills++;recordBestiary([e],true)}SFX.play(cr?'crit':(a.dt==='magic'?'magic':'hit'));
+          }else{const r=hitFoe(p,e,A,a.dt||'phys',!!a.crit,hitEl,a.power>=7?2:1);dealt=r.dealt;cr=r.cr}
+          tot+=dealt;
+          if(a.st&&STATUS[a.st].k==='debuff'&&e.hp>0)addSt(e,a.st,STATUS[a.st].dur);
+        }
       }
+      if(rolled.length)notes.push(`สุ่มธาตุ: ${rolled.map(k=>ELEM[k].ic+ELEM[k].n).join(', ')}`);
+      notes.push(`ทำดาเมจรวม ${tot}${a.aoe?' (หมู่)':''}${hits>1?` (${hits} ฮิต)`:''}${a.pierce?' (เจาะเกราะ)':''}`);
+      if(a.lifesteal&&tot>0){const hl=Math.max(1,Math.round(tot*a.lifesteal));p.hp=Math.min(p.max,p.hp+hl);notes.push(`ดูดเลือด +${hl}`)}
     }
-    if(rolled.length)notes.push(`สุ่มธาตุ: ${rolled.map(k=>ELEM[k].ic+ELEM[k].n).join(', ')}`);
-    notes.push(`ทำดาเมจรวม ${tot}${a.aoe?' (หมู่)':''}${hits>1?` (${hits} ฮิต)`:''}${a.pierce?' (เจาะเกราะ)':''}`);
-    if(a.lifesteal&&tot>0){const hl=Math.max(1,Math.round(tot*a.lifesteal));p.hp=Math.min(p.max,p.hp+hl);notes.push(`ดูดเลือด +${hl}`)}
-  }
-  if(a.type==='heal'||a.type==='hybrid'){
-    SFX.play('heal');const tgts=a.aoe?P.filter(x=>x.hp>0):[P.filter(x=>x.hp>0).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0]].filter(Boolean);
-    tgts.forEach(t=>{const h=Math.min(A,t.max-t.hp);t.hp+=h;ensureRec(p).heal+=h});
-    notes.push(`ฟื้น HP +${A}${a.aoe?' ทั้งทีม':''}`);
-  }
-  if(a.revive||a.type==='revive'){
-    const dead=P.find(x=>x.hp<=0);
-    if(dead){dead.hp=Math.min(dead.max,Math.max(Math.ceil(dead.max/2),A));notes.push(`ปลุก ${dead.name} กลับมา (HP ${dead.hp})`)}
-    else{const t=P.filter(x=>x.hp>0).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(t){t.hp=Math.min(t.max,t.hp+A);notes.push(`ฟื้น HP ${t.name} +${A}`)}}
-  }
-  if(a.type==='shield'||a.type==='buff'){
-    const tgts=a.aoe?P.filter(x=>x.hp>0):[p];
-    if(a.type==='shield'){SFX.play('shield');tgts.forEach(t=>{t.block+=A});notes.push(`โล่ +${A}${a.aoe?' ทั้งทีม':''}`)}
-  }
-  if(a.cleanse){(a.aoe?P.filter(x=>x.hp>0):[p]).forEach(t=>{Object.keys(t.st).forEach(id=>{if(STATUS[id]&&STATUS[id].k==='debuff')delete t.st[id]})});notes.push('ล้างดีบัฟ')}
-  if(a.staGain){(a.aoe?P.filter(x=>x.hp>0):[p]).forEach(t=>{t.sta=Math.min(t.staMax,t.sta+a.staGain)});notes.push(`ฟื้น ST +${a.staGain}`)}
-  if(a.st&&STATUS[a.st].k==='buff'){(a.aoe?P.filter(x=>x.hp>0):[p]).forEach(t=>addSt(t,a.st,STATUS[a.st].dur));notes.push(`ติด${STATUS[a.st].n}`)}
-  else if(a.type==='debuff'){
-    const dPool=Object.keys(STATUS).filter(k=>STATUS[k].k==='debuff'&&k!=='stun');
-    const isRand=/สุ่ม/.test((a.name||'')+(a.desc||''));
-    const applied=[],rolled=[];
-    for(let h=0;h<hits;h++){
-      const live=G.enemies.filter(x=>x.hp>0);if(!live.length)break;
-      const tgts=(a.aoe&&!isRand)?live:[live[Math.floor(Math.random()*live.length)]];
-      const stId=(h===0&&a.st&&!isRand)?a.st:(isRand?dPool[Math.floor(Math.random()*dPool.length)]:(a.st||dPool[h%dPool.length]));
-      const hitEl=rollEl();
-      if(randEl&&hitEl)rolled.push(hitEl);
-      tgts.forEach(e=>{
-        addSt(e,stId,STATUS[stId].dur);
-        if(hitEl)applyElem(p,e,hitEl,Math.max(2,Math.round(A*.4)),1);
-        applied.push(`${e.name}:${STATUS[stId].n}`);
-      });
+    if(a.type==='heal'||a.type==='hybrid'){
+      SFX.play('heal');const tgts=a.aoe?P.filter(x=>x.hp>0):[P.filter(x=>x.hp>0).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0]].filter(Boolean);
+      tgts.forEach(t=>{const h=Math.min(A,t.max-t.hp);t.hp+=h;ensureRec(p).heal+=h});
+      notes.push(`ฟื้น HP +${A}${a.aoe?' ทั้งทีม':''}`);
     }
-    if(rolled.length)notes.push(`สุ่มธาตุ: ${rolled.map(k=>ELEM[k].ic+ELEM[k].n).join(', ')}`);
-    notes.push(applied.length?`สร้างสถานะ (${applied.join(', ')})`:'สร้างสถานะผิดปกติ');
+    if(a.revive||a.type==='revive'){
+      const dead=P.find(x=>x.hp<=0);
+      if(dead){dead.hp=Math.min(dead.max,Math.max(Math.ceil(dead.max/2),A));notes.push(`ปลุก ${dead.name} กลับมา (HP ${dead.hp})`)}
+      else{const t=P.filter(x=>x.hp>0).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(t){t.hp=Math.min(t.max,t.hp+A);notes.push(`ฟื้น HP ${t.name} +${A}`)}}
+    }
+    if(a.type==='shield'||a.type==='buff'){
+      const tgts=a.aoe?P.filter(x=>x.hp>0):[p];
+      if(a.type==='shield'){SFX.play('shield');tgts.forEach(t=>{t.block+=A});notes.push(`โล่ +${A}${a.aoe?' ทั้งทีม':''}`)}
+    }
+    if(a.cleanse){(a.aoe?P.filter(x=>x.hp>0):[p]).forEach(t=>{Object.keys(t.st).forEach(id=>{if(STATUS[id]&&STATUS[id].k==='debuff')delete t.st[id]})});notes.push('ล้างดีบัฟ')}
+    if(a.staGain){(a.aoe?P.filter(x=>x.hp>0):[p]).forEach(t=>{t.sta=Math.min(t.staMax,t.sta+a.staGain)});notes.push(`ฟื้น ST +${a.staGain}`)}
+    if(a.st&&STATUS[a.st]&&STATUS[a.st].k==='buff'){(a.aoe?P.filter(x=>x.hp>0):[p]).forEach(t=>addSt(t,a.st,STATUS[a.st].dur));notes.push(`ติด${STATUS[a.st].n}`)}
+    else if(a.type==='debuff'){
+      const dPool=Object.keys(STATUS).filter(k=>STATUS[k].k==='debuff'&&k!=='stun');
+      const isRand=/สุ่ม/.test((a.name||'')+(a.desc||''));
+      const applied=[],rolled=[];
+      for(let h=0;h<hits;h++){
+        const live=G.enemies.filter(x=>x.hp>0);if(!live.length)break;
+        const tgts=(a.aoe&&!isRand)?live:[live[Math.floor(Math.random()*live.length)]];
+        const stId=(h===0&&a.st&&!isRand)?a.st:(isRand?dPool[Math.floor(Math.random()*dPool.length)]:(a.st||dPool[h%dPool.length]));
+        const hitEl=rollEl();
+        if(randEl&&hitEl)rolled.push(hitEl);
+        tgts.forEach(e=>{
+          addSt(e,stId,STATUS[stId].dur);
+          if(hitEl)applyElem(p,e,hitEl,Math.max(2,Math.round(A*.4)),1);
+          applied.push(`${e.name}:${STATUS[stId].n}`);
+        });
+      }
+      if(rolled.length)notes.push(`สุ่มธาตุ: ${rolled.map(k=>ELEM[k].ic+ELEM[k].n).join(', ')}`);
+      notes.push(applied.length?`สร้างสถานะ (${applied.join(', ')})`:'สร้างสถานะผิดปกติ');
+    }
+    runAbstractPrimitives(p,a,notes);
   }
   if(a.selfSt)addSt(p,a.selfSt,STATUS[a.selfSt].dur);
   if(a.prio&&hasRelic('r_priosta',p))p.sta=Math.min(p.staMax,p.sta+1);
@@ -2282,18 +2571,32 @@ async function turn(){
     }else{
       const e=item.unit;e.block=0;
       if(e.skip){if(e.broken){e.broken=false;e.tough=e.toughMax}G.actMsg=`${e.name} มึนงง เสียตา!`;lg(G.actMsg);vCombat();await waitStep(800);continue}
+      if(e.confused||(e.st&&e.st.confuse>0)){
+        const others=G.enemies.filter(o=>o.hp>0&&o!==e);
+        const allyTgt=others.length?others[Math.floor(Math.random()*others.length)]:e;
+        const dm=Math.max(1,dmgTo(e,allyTgt,e.atk));
+        const b=Math.min(allyTgt.block||0,dm);allyTgt.block=(allyTgt.block||0)-b;const dealt=Math.max(0,dm-b);
+        allyTgt.hp=Math.max(0,allyTgt.hp-dealt);
+        SFX.play('hit');spawnFloat(`-${dealt}`,'','#ffaa55');
+        G.actMsg=`🌀 ${e.name} สับสน โจมตี${allyTgt===e?'ตัวเอง':'พวกเดียวกัน '+allyTgt.name} → เสีย HP ${dealt}${allyTgt.hp===0?' ล้มลง!':''}`;
+        lg(G.actMsg);vCombat();await waitStep(800);continue;
+      }
       if(e.boss&&e.mech){const mNotes=runBossMechPre(e);for(const mn of mNotes){G.actMsg=mn;lg(mn);vCombat();await waitStep(850)}if(P.every(p=>p.hp<=0))break}
-      const mid=e.intent.t,m=MOVES[mid];
+      let mid=e.intent.t,m=MOVES[mid];
+      if((e.sealed||(e.st&&e.st.seal>0))&&m.skill){
+        mid='atk';m=MOVES.atk;
+        lg(`🔒 ${e.name} ถูกผนึกสกิล! บังคับใช้ท่าพื้นฐาน (${m.lab})`);
+      }
       G.actMsg=`${m.prio?'⚡ ':''}${e.name} ใช้ ${m.lab}${m.aoe?' (ทั้งปาร์ตี้!)':''}`;
       lg(G.actMsg);vCombat();await waitStep(650);
       if(m.skill){G.seenMoves[mid]=1;P.filter(x=>x.hp>0).forEach(x=>{x.seenMoves=x.seenMoves||{};x.seenMoves[mid]=1})}
       if(m.block){e.block=m.block;G.actMsg=`${e.name} ตั้งโล่ +${m.block}`;vCombat();await waitStep(700)}
       if(m.self)Object.entries(m.self).forEach(([id,du])=>addSt(e,id,du));
       if(m.nodmg&&m.st){
-        const al=P.filter(p=>p.hp>0),tg=al[Math.floor(Math.random()*al.length)];
+        const tg=resolveEnemyTarget(e);
         if(tg){Object.entries(m.st).forEach(([id,du])=>addSt(tg,id,du,1));G.actMsg=`${e.name} ใช้ ${m.lab} ใส่ ${tg.name}`;vCombat();await waitStep(800)}
       }else if(!m.block&&!m.nodmg){
-        const targets=m.aoe?P.filter(p=>p.hp>0):Array.from({length:hitsPerFoe},()=>{const al=P.filter(p=>p.hp>0);return al[Math.floor(Math.random()*al.length)]}).filter(Boolean);
+        const targets=m.aoe?P.filter(p=>p.hp>0):Array.from({length:hitsPerFoe},()=>resolveEnemyTarget(e)).filter(Boolean);
         let totDealt=0;
         for(const tg of targets){
           if(tg.hp<=0)continue;
@@ -2320,6 +2623,8 @@ async function turn(){
   if(G.enemies.every(e=>e.hp<=0))return won();
   if(P.every(p=>p.hp<=0))return finish(false);
   G.turn++;
+  G.partyDiceMod=0;G.foeDiceMod=0;
+  snapshotTurnPlayers(false);
   G.choice=G.choice.map((c,i)=>{const p=P[i],j=abIdx(c);return((j>=0&&(!canPayAb(p,p.abs[j])||p.cds[j]>1||(p.abs[j].src==='custom'&&uniqueGateErr(p,p.abs[j]))))||(c==='atk'&&p.sta<TUNE.staAtk)||(c==='pot'&&!p.pots))?'grd':c});
   pickAll();newTurnUI(true);vCombat();
 }
