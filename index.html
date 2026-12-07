@@ -139,8 +139,8 @@ input[type=checkbox]{width:auto;margin-right:8px}
 .prol-txt{width:100%;min-height:6em;font-size:clamp(20px,3vw,26px);line-height:1.8;letter-spacing:.03em;color:#fff;white-space:pre-wrap;text-align:left}
 .prol-hint{width:100%;text-align:right;font-size:13px;color:#8c8c8c;animation:blink 1.2s infinite}
 .badge.pri{background:#3a2b10;color:#ffd066;border:1px solid #8a6620}
-.orderbar{position:absolute;left:0;top:4px;bottom:4px;width:150px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;z-index:2;padding-right:4px}
-.ord{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;background:#101724dd;border:1px solid #2b3b52;font-size:12px}
+.orderbar{position:absolute;left:0;top:4px;bottom:4px;width:154px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;overflow-x:hidden;z-index:2;padding-right:4px}
+.ord{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;background:#101724dd;border:1px solid #2b3b52;font-size:12px;max-width:100%;overflow:hidden;box-sizing:border-box}
 .ord.foe{border-color:#6b3430;background:#241416dd}
 .ord.now{border-color:var(--warn);box-shadow:0 0 10px #e0b04a88;background:#2a2314ee;transform:translateX(4px)}
 .ord-av{width:22px;height:22px;flex:0 0 22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;border:1.5px solid}
@@ -275,7 +275,7 @@ function saveGame(silent){
       n:ps.length,players:ps,node:G.node,prog:G.prog,route:G.route,stepsSinceFork:G.stepsSinceFork,forkNow:G.forkNow,
       campKits:G.campKits,day:G.day,min:G.min,seenMoves:G.seenMoves,mats:G.mats,quests:G.quests,fame:G.fame,
       theme:G.theme,relics:G.relics||[],stock:G.stock,used:G.used||{},seenNode:G.seenNode||{},
-      aiEv:G.aiEv||[],aiShown:G.aiShown||0,log:(G.log||[]).slice(-30),msg:G.msg||'',farmCrew:G.farmCrew||[]
+      aiEv:G.aiEv||[],aiShown:G.aiShown||0,log:(G.log||[]).slice(-30),msg:G.msg||'',farmCrew:G.farmCrew||[],act1Choice:G.act1Choice||null
     };
     localStorage.setItem(SAVE_KEY,JSON.stringify(snap));
     if(!silent){SFX.play('quest');showToast('💾 บันทึกเกมเรียบร้อยแล้ว!')}
@@ -299,7 +299,7 @@ function loadGame(){
       stepsSinceFork:s.stepsSinceFork||0,forkNow:!!s.forkNow,campKits:s.campKits??1,day:s.day||1,min:s.min||600,
       seenMoves:s.seenMoves||{},mats:s.mats||{},quests:s.quests||[],fame:s.fame||0,theme:s.theme,
       relics:s.relics||[],stock:s.stock||genStock(1),used:s.used||{},seenNode:s.seenNode||{},
-      aiEv:s.aiEv||[],aiShown:s.aiShown||0,log:s.log||[],msg:s.msg||'โหลดเซฟเรียบร้อยแล้ว',farmCrew:s.farmCrew||[],
+      aiEv:s.aiEv||[],aiShown:s.aiShown||0,log:s.log||[],msg:s.msg||'โหลดเซฟเรียบร้อยแล้ว',farmCrew:s.farmCrew||[],act1Choice:s.act1Choice||null,
       allPlayers:null,farm:false,campAmbush:false,enemies:[],warn:'',buyer:0,tFrom:0,tTo:s.players.length>1?1:0,sheetTab:'stat'
     });
     G.players.forEach(p=>{ensureRec(p);if(p.mpMax==null)recalc(p,false)});
@@ -373,7 +373,7 @@ function netSync(scr){
     n:G.n,players:G.players,log:G.log,node:G.node,prog:G.prog,route:G.route,forkNow:G.forkNow,
     campKits:G.campKits,day:G.day,min:G.min,seenMoves:G.seenMoves,mats:G.mats,quests:G.quests,fame:G.fame,
     theme:G.theme,enemies:G.enemies,used:G.used,votes:G.votes,ev:G.ev,evv:G.evv,npc:G.npc,stock:G.stock,
-    turn:G.turn,choice:G.choice,ui:G.ui,playing:G.playing,actNow:G.actNow,actMsg:G.actMsg,next:G.next,
+    turn:G.turn,choice:G.choice,uiPicked:G.ui?G.ui.picked:null,playing:G.playing,actNow:G.actNow,actMsg:G.actMsg,next:G.next,
     lvl:G.lvl,qWin:G.qWin,msg:G.msg,i:G.i,cur:G.cur,relics:G.relics,finalVotes:G.finalVotes,
     farmCrew:G.farmCrew,story:G.story,chatLog:G.chatLog,cBiome:G.cBiome,cRate:G.cRate,farm:G.farm,
     campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes,rPick:G.rPick?{offers:G.rPick.offers,done:G.rPick.done}:null,act1Choice:G.act1Choice,promoDone:G.promoDone
@@ -473,6 +473,7 @@ function onReadyTrigger(scope){
   else if(scope==='win'){if(G.offerRelic){G.offerRelic=false;openRelicPick(window._afterWin)}else if(window._afterWin)window._afterWin()}
   else if(scope==='final')resolveFinalChoice();
   else if(scope==='npcEnd'){G.npc=null;G.msg='แยกทางกับ NPC แล้ว';vNode()}
+  else if(scope==='fled'){G.msg=G.next;G.campAmbush=false;if(G.farm)vVillage();else vNode()}
 }
 function markReady(scope,aliveOnly,payload){
   if(!isOnline()){onReadyTrigger(scope);return}
@@ -494,7 +495,7 @@ function applyReadyFrom(from,scope,aliveOnly,payload){
   G.ready[scope][from]=true;
   const info=readyInfo(scope,aliveOnly);
   if(info.allDone){onReadyTrigger(scope);return}
-  const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice,npcEnd:vNpc};
+  const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice,npcEnd:vNpc,fled:renderFled};
   if(SUB_VIEWS.has(NET.localView)){if(isHost())netSync();return}
   if(rMap[scope])rMap[scope]();
 }
@@ -516,15 +517,23 @@ function handleGuestAct(msg){
   else if(kind==='npcQ'&&G.npc&&G.npc.spk===from){if(payload==='accept')acceptNpcQuest();else declineNpcQuest()}
   else if(kind==='relicPick'&&G.rPick){applyRelicPick(from,payload.id,payload.swapIdx,payload.skip)}
   else if(kind==='promo'){applyPromo(from,payload)}
+  else if(kind==='craft'){doCraft(payload,from)}
+  else if(kind==='puzzle'){solvePuzzle(payload.id,payload.ans)}
+  else if(kind==='trade'){if(payload.t==='gold')sendGold(from,payload.to,payload.amt);else if(payload.t==='pot')sendPot(from,payload.to);else if(payload.t==='bag')sendBag(payload.idx,from,payload.to)}
   else if(kind==='chat'){pushChat(G.players[from]?G.players[from].name:'เพื่อน',payload);netSync()}
 }
 function applyHostSnap(scr,snap){
-  const prevNode=G.node;
+  const prevNode=G.node,prevTurn=G.turn,prevUi=G.ui;
   const keepSub=SUB_VIEWS.has(NET.localView)&&(scr==='vVillage'||scr==='vNode')&&scr===NET.parentView&&snap.node===prevNode;
   if(!keepSub){vnClose();if(typeof document!=='undefined'&&document.querySelectorAll)document.querySelectorAll('.prol').forEach(el=>el.remove())}
+  const uiPicked=snap.uiPicked;delete snap.uiPicked;
   Object.assign(G,snap);
-  if(scr==='vCombat'&&G.ui){const mi=myCombatIdx();if(mi>=0&&G.players[mi]&&G.players[mi].hp>0)G.ui.sel=mi}
-  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:NET.myIdx),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,finish:renderFinishGuest};
+  if(scr==='vCombat'){
+    const mi=myCombatIdx(),sel0=(mi>=0&&G.players[mi]&&G.players[mi].hp>0)?mi:0;
+    const sameTurn=prevUi&&prevTurn===G.turn&&!G.playing&&NET.localView==='vCombat';
+    G.ui=sameTurn?Object.assign({},prevUi,{sel:sel0,picked:uiPicked||prevUi.picked}):{sel:sel0,tgt:Math.max(0,G.enemies.findIndex(e=>e.hp>0)),foeIdx:0,panel:null,pop:null,pick:0,log:false,picked:uiPicked||G.players.map(p=>p.hp<=0)};
+  }
+  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:NET.myIdx),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,fled:renderFled,finish:renderFinishGuest};
   if(keepSub&&views[NET.localView]){views[NET.localView]();return}
   NET.localView=scr;
   if(scr==='vVillage'||scr==='vNode')NET.parentView=scr;
@@ -584,17 +593,32 @@ function chatBoxHtml(){
 
 
 /* ---------- AI adapter ---------- */
+const AI_FALLBACKS=['gemini-2.5-flash-lite','gemini-2.5-flash','gemini-2.0-flash'];
 async function ai(prompt,check){
   if(!G.key){G.warn='โหมดออฟไลน์: ไม่มี API key จึงใช้ข้อความสำเร็จรูป';return null}
-  for(let i=0;i<3;i++){
-    try{
-      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${G.model}:generateContent`,{method:'POST',
-        headers:{'Content-Type':'application/json','x-goog-api-key':G.key},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1}})});
-      const j=await r.json(); if(!r.ok) throw new Error(j.error&&j.error.message||r.status);
-      const t=j.candidates[0].content.parts.map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();
-      const o=JSON.parse(t); if(check(o)) return o; G.err='JSON ไม่ตรง schema';
-    }catch(e){G.err=e instanceof TypeError?'เชื่อมต่อ Google ไม่ได้ (เครือข่ายหรือส่วนเสริมของเบราว์เซอร์บล็อก)':e.message}
+  const models=[...new Set([G.model,...AI_FALLBACKS])];
+  G.warn='';
+  for(let mi=0;mi<models.length;mi++){
+    const mdl=models[mi];
+    for(let i=0;i<2;i++){
+      try{
+        const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent`,{method:'POST',
+          headers:{'Content-Type':'application/json','x-goog-api-key':G.key},
+          body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1}})});
+        const j=await r.json();
+        if(!r.ok){
+          const msg=(j.error&&j.error.message)||String(r.status);
+          if(r.status===503||r.status===429||/high demand|overloaded|quota/i.test(msg)){
+            G.err=`[${mdl}] ${msg}`;
+            if(i===0)await new Promise(res=>setTimeout(res,700));
+            continue;
+          }
+          throw new Error(msg);
+        }
+        const t=j.candidates[0].content.parts.map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();
+        const o=JSON.parse(t); if(check(o)) return o; G.err='JSON ไม่ตรง schema';
+      }catch(e){G.err=e instanceof TypeError?'เชื่อมต่อ Google ไม่ได้ (เครือข่ายหรือส่วนเสริมของเบราว์เซอร์บล็อก)':e.message}
+    }
   }
   G.warn='AI ตอบไม่สำเร็จ ใช้ข้อความสำเร็จรูปแทน: '+G.err; return null;
 }
@@ -774,7 +798,7 @@ function der(p){
   const D=DER,S=s=>sv(p,s),r1=x=>Math.round(x*10)/10,luck=r1(S('CHA')*D.luck);
   const spd=Math.max(1,Math.round((D.spdBase||10)+S('DEX')*(D.spdPerDex||1.5)+sumSt(p,'spdMod')+(hasRelic('r_spdboost',p)?6:0)));
   return{luck,spd,atk:bonus(p,'atk'),physBase:Math.floor(S('STR')*D.physBase),pdefP:Math.min(D.defCap,r1(S('STR')*D.pdef)),mdefP:Math.min(D.defCap,r1(S('INT')*D.mdef)),
-    crit:S('DEX')<=0?0:Math.min(D.critCap,r1(S('DEX')*D.crit+luck*D.critLuck)),critDmg:D.critDmg+Math.round(S('DEX')*D.critDmgDex),
+    crit:S('DEX')<=0?0:Math.min(D.critCap,r1(S('DEX')*D.crit+luck*D.critLuck)),critDmg:D.critDmg+Math.round(S('DEX')*D.critDmgDex),eva:Math.min(D.evaCap||28,Math.max(0,Math.round((S('DEX')-10)*(D.evaPerDex||1)))),
     magAmp:r1(S('INT')*D.skill),heal:r1(S('WIS')*D.heal),res:Math.min(D.resCap,Math.round(S('WIS')*D.res)),disc:Math.min(D.discCap,Math.round(S('CHA')*D.disc)),pdef:bonus(p,'def'),mdef:bonus(p,'mdef')};
 }
 const spdOf=x=>x.eq?der(x).spd:Math.max(1,Math.round((x.baseSpd||20)+sumSt(x,'spdMod')-(x.broken?8:0)));
@@ -1483,14 +1507,16 @@ function completeQuest(q){
   if(rw.fame)G.fame+=rw.fame;
   return`สำเร็จเควส "${q.title}"! ได้รางวัล ทอง +${rw.gold||0}${rw.mat?` · ${MATS[rw.mat].n} ×${rw.matN||1}`:''} · ชื่อเสียง +${rw.fame||0}`;
 }
-function solvePuzzle(id){
+function solvePuzzle(id,remoteAns){
   const q=G.quests.find(x=>x.id===id);if(!q||q.done)return;
-  const ans=($('#pz_'+id).value||'').trim().toLowerCase();
+  const ans=(remoteAns!=null?String(remoteAns):($('#pz_'+id)?$('#pz_'+id).value:'')).trim().toLowerCase();
   if(!ans)return;
+  if(isGuest()&&remoteAns==null){netSend('puzzle',{id,ans});return}
   if((q.answers||[]).some(a=>ans.includes(a.toLowerCase()))){
     G.qMsg=completeQuest(q);
   }else G.qMsg=`คำตอบ "${ans}" ยังไม่ถูกต้อง ลองอ่านคำใบ้ใหม่อีกครั้ง`;
-  vQuests();
+  if(NET.localView==='vQuests')vQuests();
+  if(isHost())netSync();
 }
 function vQuests(){
   NET.localView='vQuests';
@@ -1511,23 +1537,30 @@ function vQuests(){
 
 /* ---------- ระบบคราฟของและวัตถุดิบ ---------- */
 const craftBtn=r=>`<button class=mini onclick="openCraft('${r}')">คราฟของ (${totalMats()})</button>`;
-function openCraft(r){G.cRet=r;G.cTo=0;vCraft()}
+function openCraft(r){G.cRet=r;G.cTo=isOnline()?NET.myIdx:0;vCraft()}
 const canCraft=rc=>Object.entries(rc.need).every(([m,n])=>(G.mats[m]||0)>=n);
-function doCraft(id){
+function doCraft(id,toIdx){
+  if(isGuest()&&toIdx==null){netSend('craft',id);return}
   const rc=RECIPES.find(x=>x.id===id);if(!rc||!canCraft(rc))return;
   Object.entries(rc.need).forEach(([m,n])=>addMat(m,-n));
-  const p=G.players[G.cTo]||G.players[0];
+  const ti=toIdx!=null?toIdx:(isOnline()?NET.myIdx:(G.cTo||0));
+  const p=G.players[ti]||G.players[0];
   if(rc.out.pot)p.pots+=rc.out.pot;
   else if(rc.out.camp)G.campKits+=rc.out.camp;
   else if(rc.out.item)p.bag.push(rc.out.item);
-  SFX.play('craft');G.cMsg=`คราฟ "${rc.n}" สำเร็จ! (ส่งให้ ${p.name})`;vCraft();
+  SFX.play('craft');G.cMsg=`คราฟ "${rc.n}" สำเร็จ! (เข้ากระเป๋า ${p.name})`;
+  if(NET.localView==='vCraft')vCraft();
+  if(isHost())netSync();
 }
 function vCraft(){
   NET.localView='vCraft';
+  const ci=isOnline()?NET.myIdx:(G.cTo||0),me=G.players[ci]||G.players[0];
   const ms=Object.entries(G.mats).filter(([,v])=>v>0);
+  const craftBar=isOnline()?`<div class=abmini style="margin-bottom:6px"><b>คราฟเข้ากระเป๋าของคุณ:</b> ${esc(me.name)}</div>`
+    :`<div class=tabs>${G.players.map((q,j)=>`<button${j===ci?' disabled':''} onclick="G.cTo=${j};vCraft()">รับของ: ${esc(q.name)}</button>`).join('')}</div>`;
   set(`<div class=scr><div class=hdr><h1>คราฟของ & วัตถุดิบ</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="G.cMsg='';RET[G.cRet]()">กลับ</button></div></div>${bar()}${warn()}
   ${G.cMsg?`<div class=card style="color:var(--ac)">${esc(G.cMsg)}</div>`:''}
-  <div class=tabs>${G.players.map((q,j)=>`<button${j===G.cTo?' disabled':''} onclick="G.cTo=${j};vCraft()">รับของ: ${esc(q.name)}</button>`).join('')}</div>
+  ${craftBar}
   <div class=g2>
     <div class=card><h2>สูตรคราฟ (${RECIPES.length} สูตร)</h2>
       <div style="flex:1;overflow:auto">${RECIPES.map(rc=>{const ok=canCraft(rc);const req=Object.entries(rc.need).map(([m,n])=>`${MATS[m].n} ${G.mats[m]||0}/${n}`).join(' · ');
@@ -1555,7 +1588,7 @@ function vCamp(){
       <div class=abmini style="margin-top:8px">โอกาสโดนมอนบุก (${isNight()?'กลางคืน':'กลางวัน'}): <b style="color:${pr<=15?'var(--ac)':pr<=30?'var(--warn)':'var(--hp)'}">${pr}%</b> (เฝ้า ${G.campGuards.length} คน)</div></div>
     <div class=card><h2>เลือกคนเฝ้าแคมป์</h2>
       <div style="flex:1;overflow:auto">${G.players.map((p,i)=>{const on=G.campGuards.includes(i);return`<label class=abmini style="display:flex;align-items:center;cursor:pointer;margin:4px 0${p.hp<=0?';opacity:.4':''}"><input type=checkbox${on?' checked':''}${p.hp<=0?' disabled':''} onchange="toggleGuard(${i})"><span><b>${esc(p.name)}</b> (HP ${p.hp}/${p.max} · ST ${p.sta}/${p.staMax} · WIS ${sv(p,'WIS')}) ${on?'— เฝ้าแคมป์ (ไม่ได้พัก)':'— พักผ่อน'}</span></label>`}).join('')}</div>
-      <button style="width:100%" onclick=doCamp()>ยืนยันตั้งแคมป์ (-1 ชุดแคมป์)</button></div>
+      <button style="width:100%" onclick=doCamp()${isGuest()?' disabled':''}>${isGuest()?'รอผู้สร้างห้องกดตั้งแคมป์…':'ยืนยันตั้งแคมป์ (-1 ชุดแคมป์)'}</button></div>
   </div></div>`);
 }
 function toggleGuard(i){G.campGuards=G.campGuards.includes(i)?G.campGuards.filter(x=>x!==i):[...G.campGuards,i];vCamp()}
@@ -1577,27 +1610,28 @@ const doCamp=once(async()=>{
 
 /* ---------- แลกของ / ส่งเงิน ---------- */
 const tradeBtn=r=>`<button class=mini onclick="openTrade('${r}')">แลกของ / ส่งเงิน</button>`;
-function openTrade(r){G.tRet=r;if(G.tFrom>=G.n)G.tFrom=0;if(G.tTo>=G.n||G.tTo===G.tFrom)G.tTo=(G.tFrom+1)%G.n;vTrade()}
+function openTrade(r){G.tRet=r;G.tFrom=isOnline()?NET.myIdx:(G.tFrom>=G.n?0:G.tFrom);if(G.tTo>=G.n||G.tTo===G.tFrom)G.tTo=(G.tFrom+1)%G.n;vTrade()}
 function vTrade(){
   NET.localView='vTrade';
-  if(G.n<2){set(`<div class=scr><div class=hdr><h1>แลกของ / ส่งเงิน</h1><button class=mini onclick="RET[G.tRet]()">กลับ</button></div><div class=center-wrap><div class=card>เล่นคนเดียวอยู่ ยังไม่มีเพื่อนในปาร์ตี้ให้แลกเปลี่ยน (เพิ่มบอทได้ที่หมู่บ้าน)</div></div></div>`);return}
+  if(G.n<2){set(`<div class=scr><div class=hdr><h1>แลกของ / ส่งเงิน</h1><button class=mini onclick="RET[G.tRet]()">กลับ</button></div><div class=center-wrap><div class=card>เล่นคนเดียวอยู่ ยังไม่มีเพื่อนในปาร์ตี้ให้แลกเปลี่ยน</div></div></div>`);return}
+  if(isOnline()){G.tFrom=NET.myIdx;if(G.tTo===G.tFrom||G.tTo>=G.n)G.tTo=(G.tFrom+1)%G.n}
   const f=G.players[G.tFrom],t=G.players[G.tTo];
   set(`<div class=scr><div class=hdr><h1>แลกของ / ส่งเงินภายในปาร์ตี้</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="RET[G.tRet]()">กลับ</button></div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>เลือกผู้ส่งและผู้รับ</h2>
-      <div class=row><b>ผู้ส่ง</b><select onchange="G.tFrom=+this.value;if(G.tTo===G.tFrom)G.tTo=(G.tFrom+1)%G.n;vTrade()">${G.players.map((p,i)=>`<option value=${i}${i===G.tFrom?' selected':''}>${esc(p.name)} (${p.gold}G · ยา ${p.pots})</option>`).join('')}</select></div>
-      <div class=row><b>ผู้รับ</b><select onchange="G.tTo=+this.value;if(G.tFrom===G.tTo)G.tFrom=(G.tTo+1)%G.n;vTrade()">${G.players.map((p,i)=>`<option value=${i}${i===G.tTo?' selected':''}>${esc(p.name)} (${p.gold}G · ยา ${p.pots})</option>`).join('')}</select></div>
+      <div class=row><b style="min-width:60px">ผู้ส่ง</b><select${isOnline()?' disabled':''} onchange="G.tFrom=+this.value;if(G.tTo===G.tFrom)G.tTo=(G.tFrom+1)%G.n;vTrade()">${G.players.map((p,i)=>`<option value=${i}${i===G.tFrom?' selected':''}>${esc(p.name)} (${p.gold}G · ยา ${p.pots})</option>`).join('')}</select></div>
+      <div class=row><b style="min-width:60px">ผู้รับ</b><select onchange="G.tTo=+this.value;vTrade()">${G.players.map((p,i)=>i===G.tFrom?'':`<option value=${i}${i===G.tTo?' selected':''}>${esc(p.name)} (${p.gold}G · ยา ${p.pots})</option>`).join('')}</select></div>
       <h2 style="margin-top:10px">ส่งเงินและยา</h2>
-      <div class=row><b>ส่งทอง (มี ${f.gold})</b><input id=tg type=number min=1 max=${Math.max(1,f.gold)} value=${Math.min(5,f.gold)}><button style="margin:0" onclick=sendGold()${f.gold<1?' disabled':''}>ส่งทอง</button></div>
-      <div class=row><b>ส่งยา (มี ${f.pots})</b><span class=mu style="flex:1">ส่งยาฟื้นฟูให้ ${esc(t.name)}</span><button style="margin:0" onclick=sendPot()${f.pots<1?' disabled':''}>ส่ง 1 ขวด</button></div>
+      <div class=row><span>ส่งทอง (มี ${f.gold})</span><input id=tg type=number min=1 max=${f.gold} value=${Math.min(5,f.gold)} style="width:90px;margin:0"><button style="margin:0" onclick=sendGold()${f.gold<1?' disabled':''}>ส่งทอง</button></div>
+      <div class=row><span>ส่งยา (มี ${f.pots})</span><span class=mu style="flex:1">ส่งยาฟื้นฟูให้ ${esc(t.name)}</span><button style="margin:0" onclick=sendPot()${f.pots<1?' disabled':''}>ส่ง 1 ขวด</button></div>
     </div>
     <div class=card><h2>กระเป๋าของ ${esc(f.name)} (${f.bag.length} ชิ้น)</h2>
       <div style="flex:1;overflow:auto">${f.bag.length?f.bag.map((id,idx)=>{const it=EQUIP[id]||BOOKS[id];return`<div class=row><b>${esc(it.n)}</b><span class=mu style="flex:1">${EQUIP[id]?SLOTN[it.s]+(it.wt?' · '+WTN[it.wt]:''):'คัมภีร์'}</span><button style="margin:0" onclick="sendBag(${idx})">ส่งให้ ${esc(t.name)}</button></div>`}).join(''):'<p class=mu>ไม่มีอุปกรณ์หรือคัมภีร์ในกระเป๋า (ถอดออกที่หน้าตัวละครก่อนหากต้องการส่ง)</p>'}</div></div>
   </div></div>`);
 }
-function sendGold(){const f=G.players[G.tFrom],t=G.players[G.tTo],v=clamp(Math.floor(+$('#tg').value||0),0,f.gold);if(v<1)return;f.gold-=v;t.gold+=v;SFX.play('coin');vTrade()}
-function sendPot(){const f=G.players[G.tFrom],t=G.players[G.tTo];if(f.pots<1)return;f.pots--;t.pots++;vTrade()}
-function sendBag(idx){const f=G.players[G.tFrom],t=G.players[G.tTo];const [id]=f.bag.splice(idx,1);if(id)t.bag.push(id);vTrade()}
+function sendGold(fi,ti,amt){const from=fi!=null?fi:(isOnline()?NET.myIdx:G.tFrom),to=ti!=null?ti:G.tTo;const f=G.players[from],t=G.players[to],v=clamp(Math.floor(amt!=null?amt:(+$('#tg').value||0)),0,f?f.gold:0);if(!f||!t||v<1)return;if(isGuest()&&fi==null){netSend('trade',{t:'gold',to,amt:v});return}f.gold-=v;t.gold+=v;SFX.play('coin');if(NET.localView==='vTrade')vTrade();if(isHost())netSync()}
+function sendPot(fi,ti){const from=fi!=null?fi:(isOnline()?NET.myIdx:G.tFrom),to=ti!=null?ti:G.tTo;const f=G.players[from],t=G.players[to];if(!f||!t||f.pots<1)return;if(isGuest()&&fi==null){netSend('trade',{t:'pot',to});return}f.pots--;t.pots++;if(NET.localView==='vTrade')vTrade();if(isHost())netSync()}
+function sendBag(idx,fi,ti){const from=fi!=null?fi:(isOnline()?NET.myIdx:G.tFrom),to=ti!=null?ti:G.tTo;const f=G.players[from],t=G.players[to];if(!f||!t||idx<0||idx>=f.bag.length)return;if(isGuest()&&fi==null){netSend('trade',{t:'bag',idx,to});return}const [id]=f.bag.splice(idx,1);if(id)t.bag.push(id);if(NET.localView==='vTrade')vTrade();if(isHost())netSync()}
 
 /* ---------- หมู่บ้าน (ย้ายจัดอุปกรณ์/สกิลไปหน้าตัวละครแล้ว + ปุ่มเพิ่มบอท + คราฟของ) ---------- */
 const SLOTN={weapon:'อาวุธ',head:'หมวก',body:'ชุด/เกราะ/ผ้าคลุม',legs:'กางเกง',feet:'รองเท้า',acc:'ประดับ'};
@@ -1713,9 +1747,9 @@ function vUseItem(){
   ${G.uMsg?`<div class=card style="color:var(--ac)">${esc(G.uMsg)}</div>`:''}
   <div class=g2>
     <div class=card><h2>ยาฟื้นฟู (HP +${TUNE.potHeal} · ST +${TUNE.potSta} · MP +${TUNE.potMp||10})</h2>
-      ${G.players.map((p,i)=>p.pots>0?`<div class=row><b>${esc(p.name)} (×${p.pots})</b><select id="pt_${i}">${alive.map(([t,ti])=>`<option value=${ti}>${esc(t.name)} (${t.hp}/${t.max} HP)</option>`).join('')}</select><button style="margin:0" onclick="useRoadPot(${i},+$('#pt_${i}').value)">ใช้</button></div>`:'').join('')||'<p class=mu>ไม่มียาฟื้นฟูในปาร์ตี้</p>'}</div>
+      ${G.players.map((p,i)=>(!isOnline()||i===NET.myIdx)&&p.pots>0?`<div class=row><b>${esc(p.name)} (×${p.pots})</b><select id="pt_${i}">${alive.map(([t,ti])=>`<option value=${ti}>${esc(t.name)} (${t.hp}/${t.max} HP)</option>`).join('')}</select><button style="margin:0" onclick="useRoadPot(${i},+$('#pt_${i}').value)">ใช้</button></div>`:'').join('')||'<p class=mu>คุณไม่มียาฟื้นฟูเหลือ</p>'}</div>
     <div class=card><h2>ขนนกฟีนิกซ์ (ชุบชีวิต)</h2>
-      ${down.length?(G.players.map((p,i)=>(p.revives||0)>0?`<div class=row><b>${esc(p.name)} (×${p.revives})</b><select id="rv_${i}">${down.map(([t,ti])=>`<option value=${ti}>${esc(t.name)} (หมดสภาพ)</option>`).join('')}</select><button style="margin:0" onclick="useRoadRevive(${i},+$('#rv_${i}').value)">ชุบ</button></div>`:'').join('')||'<p class=mu>ไม่มีขนนกฟีนิกซ์ (ซื้อได้ที่โบสถ์ในหมู่บ้าน)</p>'):'<p class=mu>ยังไม่มีเพื่อนที่หมดสภาพ</p>'}</div>
+      ${down.length?(G.players.map((p,i)=>(!isOnline()||i===NET.myIdx)&&(p.revives||0)>0?`<div class=row><b>${esc(p.name)} (×${p.revives})</b><select id="rv_${i}">${down.map(([t,ti])=>`<option value=${ti}>${esc(t.name)} (หมดสภาพ)</option>`).join('')}</select><button style="margin:0" onclick="useRoadRevive(${i},+$('#rv_${i}').value)">ชุบ</button></div>`:'').join('')||'<p class=mu>คุณไม่มีขนนกฟีนิกซ์ (ซื้อได้ที่โบสถ์ในหมู่บ้าน)</p>'):'<p class=mu>ยังไม่มีเพื่อนที่หมดสภาพ</p>'}</div>
   </div></div>`);
 }
 
@@ -2240,7 +2274,8 @@ async function turn(){
         for(const tg of targets){
           if(tg.hp<=0)continue;
           const r=await roll(`${e.name} ใช้ ${m.lab} ใส่ ${tg.name}`,20,true);
-          if(r!==1&&(r===20||r+TUNE.eHit+sumSt(e,'hitMod')>=10+mod(sv(tg,'DEX')))){
+          const effEva=Math.max(0,der(tg).eva-(e.boss?8:Math.min(8,Math.floor((e.lv||1)*.6)))-sumSt(e,'hitMod')*4);const needRoll=1+Math.min(5,Math.round(effEva/5));
+          if(r===20||(r!==1&&r>needRoll)){
             const dm=hurt(tg,dmgTo(e,tg,e.atk+(m.add||0)),m.dt||e.dt);totDealt+=dm;
             if(m.st&&tg.hp>0)Object.entries(m.st).forEach(([id,du])=>addSt(tg,id,du,1));
             G.actMsg=`${e.name} โจมตี ${tg.name} → เสีย HP ${dm}${tg.hp===0?' ล้มลง!':''}`;
@@ -2275,7 +2310,7 @@ function gainExp(p,x){
   if(p.lv>=TUNE.maxLv)p.exp=0;recalc(p,false);return{n,gained};
 }
 function won(){
-  if(G.enemies.some(e=>e.boss))return vFinalChoice();
+  if(G.enemies.some(e=>e.boss)){G.finalVotes=null;clearReady('final');return vFinalChoice();}
   const M=TUNE.MON,al=G.players,lk=al.reduce((s,p)=>s+der(p).luck,0)/al.length*DER.goldLuck/100,b=BIO[G.cBiome]||BIO.forest;
   const cnt=G.enemies.length,nt=G.enemies.some(e=>e.night),rate=G.cRate||1;
   let g=Math.round((b.g[0]+d(b.g[1]-b.g[0]+1)-1)*M.gold(rate)*(1+lk)*(nt?1.2:1)*(1+(cnt-1)*.25)*(hasRelic('r_goldrush')?1.35:1));if(G.farm)g=Math.round(g/2);
@@ -2311,18 +2346,23 @@ function vWin(){
 }
 function fled(){
   const lgo=Math.floor(totalGold()/2),lp=totalPots()>0?1:0;addPartyGold(-lgo);if(lp)addPartyPots(-1);G.players.forEach(p=>{p.block=0;p.st={};p.cds=p.abs.map(()=>0)});restoreFarmParty();
-  G.activeQuestFight=null;if(G.campAmbush)restToMorning();
+  G.activeQuestFight=null;if(G.campAmbush)restToMorning();clearReady('fled');
   G.next=`หนีกลับมาอย่างทุลักทุเล (เสียทอง ${lgo}${lp?' และยา 1 ขวด':''})${G.campAmbush?' · รุ่งเช้า 10:00 แล้ว':''}`;
-  const go=G.farm?'G.msg=G.next;vVillage()':'G.msg=G.next;G.campAmbush=false;vNode()';
+  renderFled();
+}
+function renderFled(){
+  NET.localView='fled';
+  const r=readyInfo('fled',false);
   set(`<div class=scr><div class=hdr><h1>หนีสำเร็จ</h1>${clkBadge()}</div>${bar()}${warn()}
   <div class=g2>
-    <div class=card><p>${esc(G.next)}</p><button style="margin-top:auto" onclick="${go}">ไปต่อ ▶</button></div>
+    <div class=card><p>${esc(G.next)}</p><button style="margin-top:auto" onclick="markReady('fled',false)">${isOnline()?(r.mine?`✓ พร้อมแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ไปต่อ ▶ (${r.cnt}/${r.total})`):'ไปต่อ ▶'}</button></div>
     <div class=card><h2>บันทึกการต่อสู้</h2><div class=log style="margin:0;flex:1;overflow:auto">${esc(G.log.join('\n'))}</div></div>
   </div></div>`);
+  if(isHost())netSync('fled');
 }
 function vFinalChoice(){
   restoreFarmParty();G.clkOn=false;BGM.play('main');SFX.play('levelup');
-  G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);
+  if(!G.finalVotes||G.finalVotes.length!==G.players.length)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);
   const doneQ=G.quests.filter(q=>q.done).length;
   set(`<div class=scr><div class=hdr><h1>ชัยชนะเหนือ ${esc(G.theme.boss.name)}! <small>เลือกชะตากรรมตอนจบ</small></h1><div class=hdr-r><span class=clk>ชื่อเสียง ${G.fame} · เควสรอง ${doneQ}</span></div></div>${bar()}${warn()}
   <div class=g2>
@@ -2331,7 +2371,7 @@ function vFinalChoice(){
       ${FINAL_CHOICES.map(c=>`<div class=abmini style="margin-bottom:6px"><b>${c.ic} ${esc(c.label)}</b><br><span class=mu>${esc(c.desc)}</span></div>`).join('')}
     </div>
     <div class=card><h2>โหวตชะตากรรมของปาร์ตี้</h2>
-      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select onchange="G.finalVotes[${i}]=this.value;if(isGuest())netSend('finalVote',this.value)"${isOnline()&&i!==NET.myIdx?' disabled':''}>${FINAL_CHOICES.map(c=>`<option value="${c.id}">${c.ic} ${esc(c.label)}</option>`).join('')}</select></div>`).join('')}</div>
+      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select onchange="G.finalVotes[${i}]=this.value;if(isGuest())netSend('finalVote',this.value)"${isOnline()&&i!==NET.myIdx?' disabled':''}>${FINAL_CHOICES.map(c=>`<option value="${c.id}"${G.finalVotes&&G.finalVotes[i]===c.id?' selected':''}>${c.ic} ${esc(c.label)}</option>`).join('')}</select></div>`).join('')}</div>
       ${(()=>{const r=readyInfo('final',false);return`<button style="width:100%" onclick="markReady('final',false,G.finalVotes[NET.myIdx])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ตัดสินชะตากรรม ▶ (${r.cnt}/${r.total})`):'ตัดสินชะตากรรม ▶'}</button>`})()}
     </div>
   </div></div>`);
@@ -2356,7 +2396,7 @@ function openPromo(){
       G.promoDone[i]=true;
     }
   });
-  if(humanIdxs(false).every(i=>G.promoDone[i])){vVillage();return}
+  if(G.players.filter(p=>!p.isBot).every(p=>!!p.t2)){vVillage();return}
   vPromo();
 }
 function promotePlayer(p,t2){
@@ -2377,8 +2417,8 @@ function curPromoIdx(){
 function vPromo(){
   NET.localView='vPromo';
   const pi=curPromoIdx(),p=G.players[pi]||G.players[0],opts=CLASSES_T2[p.carch]||[];
-  const hs=humanIdxs(false),doneCnt=hs.filter(i=>G.promoDone&&G.promoDone[i]).length;
-  if(G.promoDone&&G.promoDone[pi]){
+  const hs=humanIdxs(false),doneCnt=hs.filter(i=>G.players[i]&&G.players[i].t2).length;
+  if(p.t2){
     set(`<div class=scr><div class=hdr><h1>✦ เปลี่ยนคลาสขั้น 2 สำเร็จ! <small>รอเพื่อน (${doneCnt}/${hs.length})</small></h1></div>
     <div class=center-wrap><div class=card style="text-align:center"><h2>✨ ${esc(p.name)} เลื่อนขั้นเป็น [${esc(p.cls)}] แล้ว!</h2><p class=mu>กำลังรอเพื่อนคนอื่นเลือกสายคลาสขั้น 2 (${doneCnt}/${hs.length})…</p></div></div></div>`);
     if(isHost())netSync('vPromo');
@@ -2399,15 +2439,16 @@ function vPromo(){
   if(isHost())netSync('vPromo');
 }
 function applyPromo(pi,branchId){
-  const p=G.players[pi],t2=(CLASSES_T2[p.carch]||[]).find(x=>x.id===branchId);
-  if(!p||!t2)return;
+  const p=G.players[pi];if(!p||p.t2)return;
+  const t2=(CLASSES_T2[p.carch]||[]).find(x=>x.id===branchId);
+  if(!t2)return;
   promotePlayer(p,t2);G.promoDone[pi]=true;SFX.play('levelup');
-  if(humanIdxs(false).every(i=>G.promoDone[i])){G.msg='ปาร์ตี้เลื่อนขั้นสู่คลาสเทียร์ 2 ครบทุกคนแล้ว! พร้อมลุยองก์ 2';vVillage()}
+  if(G.players.filter(x=>!x.isBot).every(x=>!!x.t2)){G.msg='ปาร์ตี้เลื่อนขั้นสู่คลาสเทียร์ 2 ครบทุกคนแล้ว! พร้อมลุยองก์ 2';vVillage()}
   else vPromo();
 }
 function choosePromo(branchId){
   const pi=curPromoIdx();
-  if(isGuest()){G.promoDone[pi]=true;netSend('promo',branchId);vPromo();return}
+  if(isGuest()){netSend('promo',branchId);loading('กำลังบันทึกการเลื่อนขั้นคลาส 2…');return}
   applyPromo(pi,branchId);
 }
 
@@ -2513,7 +2554,7 @@ function vFarm(){
       <div style="flex:1;overflow:auto">${G.players.map((p,i)=>{const on=G.farmCrew.includes(i);return`<label class=abmini style="display:flex;align-items:center;cursor:pointer;margin:4px 0${p.hp<=0?';opacity:.4':''}"><input type=checkbox${on?' checked':''}${p.hp<=0?' disabled':''} onchange="toggleFarmCrew(${i})"><span><b>${esc(p.name)}</b>${p.isBot?'<span class="badge bot">บอท</span>':''} (Lv${p.lv} · HP ${p.hp}/${p.max}) ${on?'— ไปฟาร์ม':'— รอในเมือง'}</span></label>`}).join('')}</div></div>
     <div class=card><h2>เลือกระดับมอน · เหลือ ${left} ครั้ง</h2>
       <label for=fr>ระดับเลเวลของมอน</label><select id=fr>${Array.from({length:cap},(_,i)=>`<option value=${i+1}${i+1===cap?' selected':''}>มอนประมาณ Lv ${Math.max(1,Math.round((i+1)*1.5))} · EXP ≈ ${TUNE.MON.exp(i+1)}</option>`).join('')}</select>
-      <button style="width:100%;margin-top:auto" onclick=doFarm()${left>0&&G.farmCrew.length>0?'':' disabled'}>ออกฟาร์ม (${G.farmCrew.length} คน)</button></div>
+      <button style="width:100%;margin-top:auto" onclick=doFarm()${!isGuest()&&left>0&&G.farmCrew.length>0?'':' disabled'}>${isGuest()?'รอผู้สร้างห้องกดออกฟาร์ม…':`ออกฟาร์ม (${G.farmCrew.length} คน)`}</button></div>
   </div></div>`);
 }
 const doFarm=once(async()=>{
@@ -2550,7 +2591,7 @@ function vSheet(i=0){
         <div class=bar><i style="width:${need?p.exp/need*100:100}%;background:var(--ac)"></i></div>
         <p class=mu>EXP ${need?`${p.exp}/${need}`:'MAX'} · HP ${p.hp}/${p.max} · ST ${p.sta}/${p.staMax} · MP ${p.mp??0}/${p.mpMax??0} · ทอง ${p.gold} · ยา ${p.pots} · <b style="color:var(--warn)">แต้มอิสระ ${p.sp}</b> · เติบโต/เลเวล: <b>${growTxt(ca.grow)}</b></p>
         ${STATS.map(s=>{const t=sv(p,s),b=p.stats[s];return`<div class=row><b>${s} ${t}</b><span class=mu style="flex:1;font-size:12px">พื้นฐาน ${b}${t-b?` ${sg(t-b)}`:''} · ${STAT_HINT[s]}</span><button style="margin:0;padding:4px 10px"${canEdit&&p.sp>0?'':' disabled'} onclick="addStat(${i},'${s}')">+1</button></div>`}).join('')}
-        <div class="abmini mu" style="margin-top:6px">กายภาพ: ต้น +${D.physBase} · กัน ${D.pdefP}%/ลด ${Math.floor(D.pdef/2)} · ตี d6+${D.atk} | เวทย์: สกิล +${D.magAmp}% · กัน ${D.mdefP}%/ลด ${Math.floor(D.mdef/2)}<br><b>SPD ${D.spd}</b> · คริ ${D.crit}% (×${D.critDmg}%) · ฟื้น/โล่ +${D.heal}% · ต้านสถานะ ${D.res}% · ลดร้าน ${D.disc}% · โชค ${D.luck}</div>
+        <div class="abmini mu" style="margin-top:6px">กายภาพ: ต้น +${D.physBase} · กัน ${D.pdefP}%/ลด ${Math.floor(D.pdef/2)} · ตี d6+${D.atk} | เวทย์: สกิล +${D.magAmp}% · กัน ${D.mdefP}%/ลด ${Math.floor(D.mdef/2)}<br><b>SPD ${D.spd}</b> · หลบหลีก ${D.eva}% · คริ ${D.crit}% (×${D.critDmg}%) · ฟื้น/โล่ +${D.heal}% · ต้านสถานะ ${D.res}% · ลดร้าน ${D.disc}% · โชค ${D.luck}</div>
       </div>
       <div class=card>
         <h2>พาสซีฟ & โบนัส</h2>
