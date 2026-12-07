@@ -7,7 +7,7 @@ TUNE:{potHeal:7,potSta:5,potMp:10,potCost:8,restCost:5,campCost:12,churchRevive:
   classPick:7, intSense:16, weakSense:12,
   travelMin:45, exploreMin:30, nightStart:18, nightEnd:6,
   nightHp:1.15, nightAtk:1.2, nightDc:2, campAmbushDay:.20, campAmbushNight:.45, guardDrop:.15,
-  multiHit:n=>n<=2?1:n<=3?2:n<=4?3:4,
+  multiHit:()=>1,
   partyHp:n=>[0,.52,1.20,1.78,2.52,3.30][n]||1,
   partyAtk:n=>[0,.73,1.02,1.14,1.28,1.42][n]||1,
   maxLv:99, maxSkills:5, maxRelics:3, bookDrop:.14, matDrop:.75, expNeed:lv=>Math.round(15+lv*lv*2+lv*8), evDcStep:1.3, farmMax:3, scUnit:.012,
@@ -67,18 +67,18 @@ RELICS:{
 STATUS:{
  poison:{n:'พิษ',k:'debuff',dot:2,dur:3,cost:2},
  burn:{n:'ไหม้',k:'debuff',dot:3,dur:2,cost:3},
- weak:{n:'อ่อนแรง',k:'debuff',dmgDealt:-2,dur:3,cost:2},
- vulnerable:{n:'เปราะบาง',k:'debuff',dmgTaken:2,dur:3,cost:2},
+ weak:{n:'อ่อนแรง',k:'debuff',dmgMult:-.25,dur:3,cost:2},
+ vulnerable:{n:'เปราะบาง',k:'debuff',takenMult:.25,dur:3,cost:2},
  slow:{n:'ช้าลง',k:'debuff',hitMod:-4,spdMod:-6,dur:3,cost:2},
  stun:{n:'มึนงง',k:'debuff',skip:1,dur:1,cost:4},
- strong:{n:'ฮึกเหิม',k:'buff',dmgDealt:2,dur:3,cost:2},
- regen:{n:'ฟื้นฟู',k:'buff',regen:2,dur:3,cost:2},
- focus:{n:'จดจ่อ',k:'buff',hitMod:4,spdMod:5,dur:3,cost:1},
- fortify:{n:'แกร่ง',k:'buff',dmgTaken:-2,dur:3,cost:2},
+ strong:{n:'ฮึกเหิม',k:'buff',dmgMult:.30,dur:4,cost:2},
+ regen:{n:'ฟื้นฟู',k:'buff',regen:3,dur:4,cost:2},
+ focus:{n:'จดจ่อ',k:'buff',hitMod:4,spdMod:6,diceMod:2,dur:4,cost:1},
+ fortify:{n:'แกร่ง',k:'buff',takenMult:-.28,dur:4,cost:2},
  confuse:{n:'สับสน',k:'debuff',confuse:1,dur:2,cost:3},
  seal:{n:'ผนึกสกิล',k:'debuff',seal:1,dur:2,cost:3},
  taunt:{n:'ยั่วยุ',k:'buff',taunt:1,dur:2,cost:2},
- luckUp:{n:'ดวงหนุน',k:'buff',diceMod:3,dur:2,cost:2},
+ luckUp:{n:'ดวงหนุน',k:'buff',diceMod:3,dur:3,cost:2},
  luckDown:{n:'อับโชค',k:'debuff',diceMod:-3,dur:2,cost:2}
 },
 
@@ -93,12 +93,12 @@ CONDITIONS:{
 },
 
 RANDOM_UNIQUE:[
- {name:'ดาบผ่าดารา เอ็กซ์คาลิเบอร์',desc:'ปลดปล่อยคลื่นดาบแสงกวาดศัตรูทุกตัวพร้อมกัน',type:'damage',dt:'phys',el:'light',aoe:true,power:9,crit:true,cost:2,sc:{STR:.03,DEX:.02},cond:{dc:11,cd:1}},
- {name:'บทเพลงแห่งรุ่งอรุณ ลูมิน่า',desc:'ฟื้นฟู HP และล้างดีบัฟให้ทั้งปาร์ตี้ก่อนศัตรูลงมือ',type:'heal',el:'light',aoe:true,cleanse:true,prio:true,power:7,cost:2,sc:{WIS:.035},cond:{cd:2}},
- {name:'คมเขี้ยวโลหิต อีคลิปส์',desc:'โจมตีเวทย์มืดเจาะเกราะและดูดเลือดฟื้นตัวเอง 60%',type:'damage',dt:'magic',el:'dark',pierce:true,lifesteal:.6,power:8,cost:2,sc:{INT:.035},cond:{coin:true,cd:1}},
- {name:'พายุหมัดวายุ ไรจิน',desc:'กระหน่ำโจมตีธาตุลมใส่เป้าหมาย 3 ครั้งติดกัน',type:'damage',dt:'phys',el:'wind',hits:3,power:4,crit:true,cost:2,sc:{DEX:.03,STR:.02},cond:{dc:11,cd:1}},
- {name:'ม่านพิทักษ์ เอจิส',desc:'กางโล่ธาตุดินให้เพื่อนทุกคนและมอบสถานะแกร่งก่อนศัตรูลงมือ',type:'shield',el:'earth',aoe:true,prio:true,power:6,st:'fortify',cost:2,sc:{CON:.03,WIS:.02},cond:{cd:1}},
- {name:'เสียงเรียกแห่งฟีนิกซ์',desc:'ปลุกเพื่อนที่หมดสภาพด้วยเปลวไฟศักดิ์สิทธิ์พร้อมฟื้นฟู HP',type:'revive',el:'fire',power:10,cost:3,sc:{WIS:.04},cond:{minTurn:2,cd:2}}
+ {name:'ดาบผ่าดารา เอ็กซ์คาลิเบอร์',desc:'ปลดปล่อยคลื่นดาบแสงกวาดศัตรูทุกตัวพร้อมกัน',type:'damage',targetType:'all_enemies',dt:'phys',el:'light',aoe:true,power:9,crit:true,cost:2,sc:{STR:.03,DEX:.02},cond:{dc:11,cd:1}},
+ {name:'บทเพลงแห่งรุ่งอรุณ ลูมิน่า',desc:'ฟื้นฟู HP และล้างดีบัฟให้ทั้งปาร์ตี้ก่อนศัตรูลงมือ',type:'heal',targetType:'all_allies',el:'light',aoe:true,cleanse:true,prio:true,power:7,cost:2,sc:{WIS:.035},cond:{cd:2}},
+ {name:'คมเขี้ยวโลหิต อีคลิปส์',desc:'โจมตีเวทย์มืดเจาะเกราะและดูดเลือดฟื้นตัวเอง 60%',type:'damage',targetType:'single_enemy',dt:'magic',el:'dark',pierce:true,lifesteal:.6,power:8,cost:2,sc:{INT:.035},cond:{coin:true,cd:1}},
+ {name:'พายุหมัดวายุ ไรจิน',desc:'กระหน่ำโจมตีธาตุลมใส่เป้าหมาย 3 ครั้งติดกัน',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',hits:3,power:4,crit:true,cost:2,sc:{DEX:.03,STR:.02},cond:{dc:11,cd:1}},
+ {name:'ม่านพิทักษ์ เอจิส',desc:'กางโล่ธาตุดินให้เพื่อนทุกคนและมอบสถานะแกร่งก่อนศัตรูลงมือ',type:'shield',targetType:'all_allies',el:'earth',aoe:true,prio:true,power:6,st:'fortify',cost:2,sc:{CON:.03,WIS:.02},cond:{cd:1}},
+ {name:'เสียงเรียกแห่งฟีนิกซ์',desc:'ปลุกเพื่อนที่หมดสภาพด้วยเปลวไฟศักดิ์สิทธิ์พร้อมฟื้นฟู HP',type:'revive',targetType:'dead_ally',el:'fire',revive:true,revivePct:.45,power:10,cost:5,sc:{WIS:.04},cond:{minTurn:2,cd:2}}
 ],
 
 MOVES:{
@@ -110,7 +110,7 @@ MOVES:{
  burn:{lab:'พ่นไฟ',w:20,add:2,dt:'magic',el:'fire',skill:1,st:{burn:2}},
  curse:{lab:'สาปให้อ่อนแรง',w:18,nodmg:1,el:'dark',skill:1,prio:1,st:{weak:3}},
  rage:{lab:'คำรามฮึกเหิม',w:15,nodmg:1,skill:1,prio:1,self:{strong:3}},
- sweep:{lab:'กวาดล้าง',w:16,add:1,aoe:1,skill:1},
+ sweep:{lab:'กวาดล้าง',w:16,add:1,aoe:1,cd:3,skill:1},
  drain:{lab:'ดูดพลังชีวิต',w:16,dt:'magic',el:'dark',drain:.5,skill:1},
  shock:{lab:'คลื่นกระแทก',w:14,add:1,dt:'magic',el:'water',skill:1,st:{stun:1}}
 },
@@ -418,73 +418,82 @@ EQUIP:{
 },
 
 BOOKS:{
- bk_cleave:{n:'คัมภีร์ฟาดปฐพี',tier:1,cost:34,ab:{name:'ฟาดปฐพี',desc:'ฟาดอาวุธธาตุดินแรงและมีโอกาสคริ',type:'damage',dt:'phys',el:'earth',power:6,cost:2,sc:{STR:.03},crit:1,fx:{cd:1}}},
- bk_pierce:{n:'คัมภีร์ศรวายุ',tier:1,cost:34,ab:{name:'ศรวายุ',desc:'ยิงศรธาตุลมเข้าจุดสำคัญ',type:'damage',dt:'phys',el:'wind',power:6,cost:2,sc:{DEX:.035},crit:1,fx:{cd:1}}},
- bk_venom:{n:'คัมภีร์พิษมืด',tier:1,cost:28,ab:{name:'ใบมีดอาบพิษ',desc:'ฟันธาตุมืดทำให้ศัตรูติดพิษ',type:'damage',dt:'phys',el:'dark',power:3,cost:1,sc:{DEX:.02},st:'poison',fx:{cd:1}}},
- bk_frost:{n:'คัมภีร์คลื่นวารี',tier:1,cost:32,ab:{name:'คลื่นวารี',desc:'เวทธาตุน้ำทำให้ศัตรูช้าลง',type:'damage',dt:'magic',el:'water',power:5,cost:2,sc:{INT:.03},st:'slow',fx:{cd:1}}},
- bk_heal:{n:'คัมภีร์น้ำพุบำบัด',tier:1,cost:30,ab:{name:'น้ำพุบำบัด',desc:'ฟื้น HP ให้คนที่เจ็บที่สุด',type:'heal',el:'water',power:5,cost:2,sc:{WIS:.03},fx:{cd:1}}},
- bk_focus:{n:'คัมภีร์สมาธินิ่ง',tier:1,cost:26,ab:{name:'รวมสมาธิ',desc:'ตั้งจิตนิ่ง ได้โล่และจดจ่อ',type:'shield',el:'wind',prio:1,power:3,cost:1,sc:{WIS:.02},st:'focus',fx:{cd:1}}},
- bk_bash:{n:'คัมภีร์กระแทกศิลา',tier:1,cost:30,ab:{name:'กระแทกศิลา',desc:'กระแทกธาตุดินให้ศัตรูอ่อนแรง',type:'damage',dt:'phys',el:'earth',power:4,cost:1,sc:{CON:.03},st:'weak',fx:{cd:1}}},
- bk_spark:{n:'คัมภีร์ประกายแสง',tier:1,cost:28,ab:{name:'ประกายแสง',desc:'ยิงลูกเวทธาตุแสงเร็ว ใช้สตามินาน้อย',type:'damage',dt:'magic',el:'light',power:4,cost:1,sc:{INT:.025},fx:{}}},
- bk_bolt:{n:'คัมภีร์ลำแสงพิพากษา',tier:2,cost:50,ab:{name:'ลำแสงพิพากษา',desc:'ยิงแสงศักดิ์สิทธิ์จนศัตรูมึนงง',type:'damage',dt:'magic',el:'light',power:6,cost:3,sc:{INT:.035},st:'stun',fx:{cd:2}}},
- bk_ward:{n:'คัมภีร์โล่แสง',tier:2,cost:46,ab:{name:'โล่แสง',desc:'โล่ศักดิ์สิทธิ์และเกราะแกร่ง',type:'shield',el:'light',prio:1,power:6,cost:2,sc:{WIS:.03},st:'fortify',fx:{cd:2}}},
- bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'เปลวไฟรุนแรง แต่ต้องลุ้นหัวก้อย',type:'damage',dt:'magic',el:'fire',power:10,cost:3,sc:{INT:.04},st:'burn',fx:{coin:1}}},
- bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันธาตุมืดเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',dt:'phys',el:'dark',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}},
- bk_meteor:{n:'คัมภีร์อุกกาบาต',tier:3,cost:95,ab:{name:'ฝนอุกกาบาต',desc:'เวทไฟถล่มศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',dt:'magic',el:'fire',aoe:true,power:10,cost:6,sc:{INT:.035},st:'burn',fx:{cd:1}}},
- bk_blizzard:{n:'คัมภีร์พายุหิมะ',tier:3,cost:95,ab:{name:'พายุเหมันต์',desc:'เวทน้ำแข็งโจมตีหมู่และทำให้ศัตรูช้าลง',type:'damage',dt:'magic',el:'water',aoe:true,power:9,cost:6,sc:{INT:.035},st:'slow',fx:{cd:1}}},
- bk_sanctuary:{n:'คัมภีร์วิหารศักดิ์สิทธิ์',tier:3,cost:98,ab:{name:'วิหารแห่งแสง',desc:'ฟื้น HP ทั้งปาร์ตี้พร้อมล้างดีบัฟ',type:'heal',el:'light',aoe:true,cleanse:true,power:11,cost:7,sc:{WIS:.04},fx:{cd:2}}}
+ bk_cleave:{n:'คัมภีร์ฟาดปฐพี',tier:1,cost:34,ab:{name:'ฟาดปฐพี',desc:'ฟาดอาวุธธาตุดินแรงและมีโอกาสคริ',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',power:6,cost:2,sc:{STR:.03},crit:1,fx:{cd:1}}},
+ bk_pierce:{n:'คัมภีร์ศรวายุ',tier:1,cost:34,ab:{name:'ศรวายุ',desc:'ยิงศรธาตุลมเข้าจุดสำคัญ',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',power:6,cost:2,sc:{DEX:.035},crit:1,fx:{cd:1}}},
+ bk_venom:{n:'คัมภีร์พิษมืด',tier:1,cost:28,ab:{name:'ใบมีดอาบพิษ',desc:'ฟันธาตุมืดทำให้ศัตรูติดพิษ',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',power:3,cost:1,sc:{DEX:.02},st:'poison',fx:{cd:1}}},
+ bk_frost:{n:'คัมภีร์คลื่นวารี',tier:1,cost:32,ab:{name:'คลื่นวารี',desc:'เวทธาตุน้ำทำให้ศัตรูช้าลง',type:'damage',targetType:'single_enemy',dt:'magic',el:'water',power:5,cost:2,sc:{INT:.03},st:'slow',fx:{cd:1}}},
+ bk_heal:{n:'คัมภีร์น้ำพุบำบัด',tier:1,cost:30,ab:{name:'น้ำพุบำบัด',desc:'ฟื้น HP เพื่อน 1 คน (บวกตาม % Max HP) ล้างดีบัฟสุ่ม 1 อย่าง และแปลงส่วนเกินเป็นเกราะ',type:'heal',targetType:'single_ally',el:'water',power:6,cost:2,sc:{WIS:.03},fx:{cd:1}}},
+ bk_focus:{n:'คัมภีร์สมาธินิ่ง',tier:1,cost:26,ab:{name:'รวมสมาธิ',desc:'มอบโล่และจดจ่อ (+2 เต๋า d20 · 4 เทิร์น) ให้เพื่อน 1 คน',type:'shield',targetType:'single_ally',el:'wind',prio:1,power:4,cost:1,sc:{WIS:.02},st:'focus',fx:{cd:1}}},
+ bk_bash:{n:'คัมภีร์กระแทกศิลา',tier:1,cost:30,ab:{name:'กระแทกศิลา',desc:'กระแทกธาตุดินให้ศัตรูอ่อนแรง',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',power:4,cost:1,sc:{CON:.03},st:'weak',fx:{cd:1}}},
+ bk_spark:{n:'คัมภีร์ประกายแสง',tier:1,cost:28,ab:{name:'ประกายแสง',desc:'ยิงลูกเวทธาตุแสงเร็ว ใช้มานาน้อย',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:4,cost:1,sc:{INT:.025},fx:{}}},
+ bk_bolt:{n:'คัมภีร์ลำแสงพิพากษา',tier:2,cost:50,ab:{name:'ลำแสงพิพากษา',desc:'ยิงแสงศักดิ์สิทธิ์จนศัตรูมึนงง',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:6,cost:3,sc:{INT:.035},st:'stun',fx:{cd:2}}},
+ bk_ward:{n:'คัมภีร์โล่แสง',tier:2,cost:46,ab:{name:'โล่แสง',desc:'มอบโล่ศักดิ์สิทธิ์และเกราะแกร่ง (ลดดาเมจ -28% · 4 เทิร์น) ให้เพื่อน 1 คน',type:'shield',targetType:'single_ally',el:'light',prio:1,power:6,cost:2,sc:{WIS:.03},st:'fortify',fx:{cd:2}}},
+ bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'เปลวไฟรุนแรง แต่ต้องลุ้นหัวก้อย',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',power:10,cost:3,sc:{INT:.04},st:'burn',fx:{coin:1}}},
+ bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันธาตุมืดเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}},
+ bk_meteor:{n:'คัมภีร์อุกกาบาต',tier:3,cost:95,ab:{name:'ฝนอุกกาบาต',desc:'เวทไฟถล่มศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',targetType:'all_enemies',dt:'magic',el:'fire',aoe:true,power:10,cost:6,sc:{INT:.035},st:'burn',fx:{cd:1}}},
+ bk_blizzard:{n:'คัมภีร์พายุหิมะ',tier:3,cost:95,ab:{name:'พายุเหมันต์',desc:'เวทน้ำแข็งโจมตีหมู่และทำให้ศัตรูช้าลง',type:'damage',targetType:'all_enemies',dt:'magic',el:'water',aoe:true,power:9,cost:6,sc:{INT:.035},st:'slow',fx:{cd:1}}},
+ bk_sanctuary:{n:'คัมภีร์วิหารศักดิ์สิทธิ์',tier:3,cost:98,ab:{name:'วิหารแห่งแสง',desc:'ฟื้น HP ทั้งปาร์ตี้พร้อมล้างดีบัฟและแปลงส่วนเกินเป็นเกราะ',type:'heal',targetType:'all_allies',el:'light',aoe:true,cleanse:true,power:11,cost:6,sc:{WIS:.04},fx:{cd:2}}}
 },
 
 CLASSES:{
  fighter:{name:'นักสู้ฝึกหัด',desc:'สายประชิด เน้นพลังโจมตีกายภาพล้วน',main:'STR',wt:'sword',
   bonus:{atk:1,STR:1},grow:{STR:2},
   icon:'<path d="M5 19L17 7M14 6l4 4M4 20l2-2"/>',gear:{weapon:'sword',body:'leather',feet:'boots'},
-  ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดธาตุดินใส่ศัตรูจนเปราะบาง',type:'damage',dt:'phys',el:'earth',power:5,cost:2,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
+  ab:{name:'ฟาดสะท้านพื้น',desc:'ฟาดธาตุดินใส่ศัตรูจนเปราะบาง',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',power:5,cost:2,sc:{STR:.03},st:'vulnerable',fx:{cd:1}}},
  guard:{name:'ทหารยาม',desc:'สายแนวหน้า เกราะหนา อึดทน และตั้งโล่เก่ง',main:'CON',wt:'spear',
   bonus:{def:2,hp:2},grow:{CON:1,STR:1},
   icon:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',gear:{weapon:'spear',body:'leather',feet:'boots'},
-  ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่ สถานะแกร่ง และยั่วยุศัตรูให้เล็งโจมตีตัวเอง 2 เทิร์น',type:'shield',el:'earth',prio:1,taunt:true,power:5,cost:1,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
+  ab:{name:'ตั้งโล่รับมือ',desc:'ตั้งการ์ดแน่น ได้โล่ สถานะแกร่ง และยั่วยุศัตรูให้เล็งโจมตีตัวเอง 2 เทิร์น',type:'shield',targetType:'self',el:'earth',prio:1,taunt:true,power:5,cost:1,sc:{CON:.03},st:'fortify',fx:{cd:1}}},
  brawler:{name:'นักมวยข้างถนน',desc:'สายหมัดมวย อึด สตามินาเยอะ และชกตัดกำลัง',main:'STR',wt:'knuckles',
   bonus:{hp:2,sta:2},grow:{STR:1,CON:1},
   icon:'<path d="M6 12V8a2 2 0 0 1 4 0v2m0-2a2 2 0 0 1 4 0v2m0-1a2 2 0 0 1 4 0v5a6 6 0 0 1-12 0z"/>',gear:{weapon:'knuckles',body:'leather',feet:'boots'},
-  ab:{name:'หมัดเพลิงตัดกำลัง',desc:'ต่อยธาตุไฟเข้าลำตัวจนศัตรูอ่อนแรง',type:'damage',dt:'phys',el:'fire',power:5,cost:2,sc:{STR:.025,CON:.015},st:'weak',fx:{cd:1}}},
+  ab:{name:'หมัดเพลิงตัดกำลัง',desc:'ต่อยธาตุไฟเข้าลำตัวจนศัตรูอ่อนแรง',type:'damage',targetType:'single_enemy',dt:'phys',el:'fire',power:5,cost:2,sc:{STR:.025,CON:.015},st:'weak',fx:{cd:1}}},
  archer:{name:'นักธนูฝึกหัด',desc:'สายระยะไกล ออกตัวไว ยิงแม่นและติดคริบ่อย',main:'DEX',wt:'bow',
   bonus:{DEX:2},grow:{DEX:2},
   icon:'<path d="M7 4c7 3 7 13 0 16"/><path d="M7 4v16"/><path d="M7 12h13M17 9l3 3-3 3"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},
-  ab:{name:'ยิงศรวายุ',desc:'ยิงศรธาตุลมให้ศัตรูเคลื่อนที่ช้าลง',type:'damage',dt:'phys',el:'wind',crit:1,power:5,cost:2,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
+  ab:{name:'ยิงศรวายุ',desc:'ยิงศรธาตุลมให้ศัตรูเคลื่อนที่ช้าลง',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',crit:1,power:5,cost:2,sc:{DEX:.035},st:'slow',fx:{cd:1}}},
  thief:{name:'หัวขโมย',desc:'สายลอบโจมตี คล่องแคล่ว โชคดีและเน้นคริติคอล',main:'DEX',wt:'dagger',
   bonus:{DEX:1,CHA:1},grow:{DEX:1,CHA:1},
   icon:'<path d="M12 3l3 9-3 3-3-3z"/><path d="M12 15v6M9 17h6"/>',gear:{weapon:'dagger',body:'leather',feet:'boots'},
-  ab:{name:'แทงเงาจุดตาย',desc:'แทงธาตุมืดแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',dt:'phys',el:'dark',crit:1,power:9,cost:2,sc:{DEX:.025,STR:.01},fx:{dc:12}}},
+  ab:{name:'แทงเงาจุดตาย',desc:'แทงธาตุมืดแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',crit:1,power:9,cost:2,sc:{DEX:.025,STR:.01},fx:{dc:12}}},
  scout:{name:'คนนำทาง',desc:'สายสำรวจ ว่องไว ต้านสถานะดี และชี้จุดอ่อนเก่ง',main:'DEX',wt:'bow',
   bonus:{DEX:1,WIS:1},grow:{DEX:1,WIS:1},
   icon:'<circle cx="12" cy="12" r="8"/><path d="M12 8l3 4-3 4-3-4z"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},
-  ab:{name:'ยิงเปิดจุดอ่อน',desc:'ยิงธาตุลมเล็งจุดเปราะบางให้เพื่อนตีแรงขึ้น',type:'damage',dt:'phys',el:'wind',prio:1,crit:1,power:4,cost:1,sc:{DEX:.025,WIS:.015},st:'vulnerable',fx:{cd:1}}},
+  ab:{name:'ยิงเปิดจุดอ่อน',desc:'ยิงธาตุลมเล็งจุดเปราะบางให้เพื่อนตีแรงขึ้น',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',prio:1,crit:1,power:4,cost:1,sc:{DEX:.025,WIS:.015},st:'vulnerable',fx:{cd:1}}},
  apprentice:{name:'ศิษย์เวท',desc:'สายเวทมนตร์ ร่ายคาถาธาตุแรงและต้านเวทย์สูง',main:'INT',wt:'staff',
   bonus:{INT:2},grow:{INT:2},
   icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},
-  ab:{name:'ลูกไฟ',desc:'ร่ายเวทธาตุไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',dt:'magic',el:'fire',power:8,cost:2,sc:{INT:.04},st:'burn',fx:{coin:1}}},
- herbalist:{name:'คนปรุงยา',desc:'สายสมุนไพร ผสมพิษบั่นทอนศัตรูและประคองทีม',main:'INT',wt:'dagger',
-  bonus:{INT:1,WIS:1},grow:{INT:1,WIS:1},
+  ab:{name:'ลูกไฟ',desc:'ร่ายเวทธาตุไฟแรง แต่ต้องลุ้นว่าเวทจะติด',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',power:8,cost:2,sc:{INT:.04},st:'burn',fx:{coin:1}}},
+ herbalist:{name:'คนปรุงยา',desc:'สายสมุนไพรซัพพอร์ต ผสมยาฟื้นฟู MP/ST และบั่นทอนศัตรู (ฟื้น MP +2/เทิร์น)',main:'INT',wt:'dagger',
+  bonus:{INT:1,WIS:1,mp:3},grow:{INT:1,WIS:1},mpRegen:2,
   icon:'<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-9V3"/>',gear:{weapon:'dagger',body:'robe',feet:'boots'},
-  ab:{name:'ปาขวดน้ำพิษ',desc:'ขว้างยาพิษธาตุน้ำใส่ศัตรูให้เสียเลือดต่อเนื่อง',type:'damage',dt:'magic',el:'water',power:4,cost:1,sc:{INT:.025,WIS:.015},st:'poison',fx:{cd:1}}},
- acolyte:{name:'ผู้ช่วยนักบวช',desc:'สายฟื้นฟู ฮีลแรง ต้านสถานะและประคองปาร์ตี้',main:'WIS',wt:'mace',
-  bonus:{WIS:2,mdef:1},grow:{WIS:2},
+  ab:{name:'ปาขวดกรดพิษ',desc:'ขว้างกรดพิษธาตุน้ำให้ศัตรูเปราะบาง (รับดาเมจ +25% · 3 เทิร์น)',type:'damage',targetType:'single_enemy',dt:'magic',el:'water',power:4,cost:1,sc:{INT:.025,WIS:.015},st:'vulnerable',fx:{cd:1}},
+  extraAbs:[
+   {name:'ยาบำรุงสูตรพิเศษ',desc:'ฟื้น HP เพื่อน 1 คน (ล้างดีบัฟสุ่ม 1 อย่าง) พร้อมฟื้น ST +3 และ MP +3',type:'heal',targetType:'single_ally',el:'water',prio:1,power:6,cost:2,staGain:3,mpGain:3,sc:{WIS:.03,INT:.02},fx:{cd:1}}
+  ]},
+ acolyte:{name:'ผู้ช่วยนักบวช',desc:'สายฮีลเต็มตัว ฮีลแรงตาม % Max HP ล้างดีบัฟ และชุบชีวิตได้ (ฟื้น MP +2/เทิร์น)',main:'WIS',wt:'mace',
+  bonus:{WIS:2,mdef:1,mp:4},grow:{WIS:2},mpRegen:2,
   icon:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',gear:{weapon:'mace',body:'robe',feet:'boots'},
-  ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP ให้คนที่เจ็บที่สุดและติดสถานะฟื้นฟู',type:'heal',el:'light',power:6,cost:2,sc:{WIS:.03},st:'regen',fx:{cd:1}}},
- bard:{name:'นักดนตรีพเนจร',desc:'สายสนับสนุน โชคสูง ซื้อของถูก และปลุกใจเก่ง',main:'CHA',wt:'lute',
-  bonus:{CHA:2,sta:1},grow:{CHA:1,WIS:1},
+  ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP เพื่อน 1 คน (+22% Max HP + ล้างดีบัฟสุ่ม 1 อย่าง + Overheal เป็นเกราะ) พร้อมติดฟื้นฟู 4 เทิร์น',type:'heal',targetType:'single_ally',el:'light',power:7,cost:2,sc:{WIS:.035},st:'regen',fx:{}},
+  extraAbs:[
+   {name:'พรคืนชีพ',desc:'ชุบชีวิตเพื่อนที่หมดสติกลับมาพร้อม HP 30%',type:'revive',targetType:'dead_ally',el:'light',revive:true,revivePct:.30,power:6,cost:7,sc:{WIS:.035},fx:{cd:3}}
+  ]},
+ bard:{name:'นักดนตรีพเนจร',desc:'สายซัพพอร์ตปาร์ตี้ บัฟแรง ฟื้น MP/ST ทีม และทำลายเกราะศัตรู (ฟื้น MP +2/เทิร์น)',main:'CHA',wt:'lute',
+  bonus:{CHA:2,sta:1,mp:3},grow:{CHA:1,WIS:1},mpRegen:2,
   icon:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',gear:{weapon:'lute',body:'robe',feet:'boots'},
-  ab:{name:'เพลงปลุกใจ',desc:'บรรเลงเพลงให้ได้โล่และติดสถานะฮึกเหิม',type:'shield',el:'light',prio:1,power:4,cost:1,sc:{CHA:.025,WIS:.015},st:'strong',fx:{cd:1}}}
+  ab:{name:'เพลงปลุกใจ',desc:'ออกก่อน (Priority) บัฟฮึกเหิมทั้งทีม (ดาเมจ +30% · 4 เทิร์น) พร้อมฟื้น ST +3 และ MP +3',type:'buff',targetType:'all_allies',el:'light',aoe:true,prio:1,power:4,cost:2,staGain:3,mpGain:3,sc:{CHA:.03,WIS:.015},st:'strong',fx:{cd:1}},
+  extraAbs:[
+   {name:'ทำนองทลายเกราะ',desc:'คลื่นเสียงลดเกราะศัตรู ทำให้ติดเปราะบาง (รับดาเมจ +25% · 3 เทิร์น)',type:'debuff',targetType:'single_enemy',dt:'magic',el:'wind',prio:1,power:4,cost:2,sc:{CHA:.03},st:'vulnerable',fx:{cd:1}}
+  ]}
 },
 
 RACES:{
- human:{name:'มนุษย์',desc:'ปรับตัวเก่ง สมดุลและอึดในการเดินทางไกล',bonus:{sta:2},ab:{name:'สู้ไม่ถอย',desc:'รวบรวมกำลังใจ ฟื้น HP',type:'heal',el:'light',power:3,cost:1,sc:{CON:.02},fx:{cd:2}}},
- dwarf:{name:'คนแคระ',desc:'ร่างกายแข็งแกร่ง ทนทานต่อการโจมตี',bonus:{hp:3,def:1},ab:{name:'ยืนหยัด',desc:'ตั้งหลักมั่น ได้โล่',type:'shield',el:'earth',prio:1,power:4,cost:1,sc:{CON:.03},fx:{cd:1}}},
- elf:{name:'เอลฟ์',desc:'ว่องไว ปราดเปรียว และแม่นยำ',bonus:{sta:1,DEX:1},ab:{name:'ก้าวพริ้ว',desc:'ก้าวเบา ๆ จนจดจ่อและได้โล่เล็กน้อย',type:'shield',el:'wind',prio:1,power:2,cost:1,sc:{DEX:.02},st:'focus',fx:{cd:1}}},
- gnome:{name:'โนม',desc:'ฉลาดหลักแหลม ถนัดเวทมนตร์และช่างสังเกต',bonus:{INT:1,WIS:1,mdef:1},ab:{name:'ตาเห็นจุดอ่อน',desc:'จับจุดอ่อนศัตรูด้วยเวทแสงให้เปราะบาง',type:'damage',dt:'magic',el:'light',prio:1,power:2,cost:1,sc:{INT:.03},st:'vulnerable',fx:{cd:1}}},
- beastkin:{name:'เผ่าครึ่งสัตว์',desc:'พละกำลังสูงและมีสัญชาตญาณนักล่า',bonus:{hp:2,STR:1},ab:{name:'คำรามป่า',desc:'คำรามธาตุดินจนศัตรูอ่อนแรง',type:'damage',dt:'phys',el:'earth',prio:1,power:4,cost:1,sc:{STR:.03},st:'weak',fx:{cd:1}}},
- halfling:{name:'ฮาล์ฟลิง',desc:'ตัวเล็ก คล่องตัว และโชคดีเป็นพิเศษ',bonus:{DEX:1,CHA:1},ab:{name:'ไหวตัวทัน',desc:'หลบจังหวะฉับไว ได้โล่และจดจ่อ',type:'shield',el:'wind',prio:1,power:2,cost:1,sc:{CHA:.02,DEX:.02},st:'focus',fx:{cd:1}}}
+ human:{name:'มนุษย์',desc:'ปรับตัวเก่ง สมดุลและอึดในการเดินทางไกล',bonus:{sta:2},ab:{name:'สู้ไม่ถอย',desc:'รวบรวมกำลังใจ ฟื้น HP ให้เพื่อน 1 คน',type:'heal',targetType:'single_ally',el:'light',power:3,cost:1,sc:{CON:.02},fx:{cd:2}}},
+ dwarf:{name:'คนแคระ',desc:'ร่างกายแข็งแกร่ง ทนทานต่อการโจมตี',bonus:{hp:3,def:1},ab:{name:'ยืนหยัด',desc:'ตั้งหลักมั่น ได้โล่และเกราะแกร่ง',type:'shield',targetType:'self',el:'earth',prio:1,power:4,cost:1,sc:{CON:.03},fx:{cd:1}}},
+ elf:{name:'เอลฟ์',desc:'ว่องไว ปราดเปรียว และแม่นยำ',bonus:{sta:1,DEX:1},ab:{name:'ก้าวพริ้ว',desc:'ก้าวเบา ๆ จนจดจ่อ (+2 เต๋า d20) และได้โล่เล็กน้อย',type:'shield',targetType:'self',el:'wind',prio:1,power:2,cost:1,sc:{DEX:.02},st:'focus',fx:{cd:1}}},
+ gnome:{name:'โนม',desc:'ฉลาดหลักแหลม ถนัดเวทมนตร์และช่างสังเกต',bonus:{INT:1,WIS:1,mdef:1},ab:{name:'ตาเห็นจุดอ่อน',desc:'จับจุดอ่อนศัตรูด้วยเวทแสงให้เปราะบาง',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',prio:1,power:2,cost:1,sc:{INT:.03},st:'vulnerable',fx:{cd:1}}},
+ beastkin:{name:'เผ่าครึ่งสัตว์',desc:'พละกำลังสูงและมีสัญชาตญาณนักล่า',bonus:{hp:2,STR:1},ab:{name:'คำรามป่า',desc:'คำรามธาตุดินจนศัตรูอ่อนแรง',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',prio:1,power:4,cost:1,sc:{STR:.03},st:'weak',fx:{cd:1}}},
+ halfling:{name:'ฮาล์ฟลิง',desc:'ตัวเล็ก คล่องตัว และโชคดีเป็นพิเศษ',bonus:{DEX:1,CHA:1},ab:{name:'ไหวตัวทัน',desc:'หลบจังหวะฉับไว ได้โล่และจดจ่อ',type:'shield',targetType:'self',el:'wind',prio:1,power:2,cost:1,sc:{CHA:.02,DEX:.02},st:'focus',fx:{cd:1}}}
 },
 
 BOT_NAMES:['คานาตะ','อาเรีย','เร็น','ซิลเวีย','โนอาห์','มิเรย์','อัลเบิร์ต','ยูริ','ฟินน์','ลูนาเรีย'],
@@ -514,63 +523,63 @@ DER:{hpBase:10,hpPerLv:3,hpPerCon:.8,staBase:9,staPerCon:.25,staPerLv:.4,mpBase:
 CLASSES_T2:{
  fighter:[
   {id:'flame_knight',name:'อัศวินดาบเพลิง',desc:'สายบุกเพลิง ฟันไฟรุนแรงพร้อมเผาไหม้ศัตรู',bonus:{STR:3,hp:6,atk:2},grow:{STR:2,CON:1},
-   ab:{name:'ดาบเพลิงสุริยัน',desc:'ฟันคลื่นเพลิงรุนแรง คริได้ และติดเผาไหม้',type:'damage',dt:'phys',el:'fire',power:11,cost:4,crit:1,sc:{STR:.04,CON:.015},st:'burn',fx:{cd:1}}},
+   ab:{name:'ดาบเพลิงสุริยัน',desc:'ฟันคลื่นเพลิงรุนแรง คริได้ และติดเผาไหม้',type:'damage',targetType:'single_enemy',dt:'phys',el:'fire',power:11,cost:4,crit:1,sc:{STR:.04,CON:.015},st:'burn',fx:{cd:1}}},
   {id:'spellblade',name:'นักดาบเวท',desc:'ผสานคมดาบและเวทแสง โจมตีเจาะเกราะทะลุการป้องกัน',bonus:{STR:2,INT:3,mp:4},grow:{STR:1,INT:2},
-   ab:{name:'คมดาบแสงเจาะมิติ',desc:'ฟันเวทแสงเจาะเกราะเป้าหมายอย่างแม่นยำ',type:'damage',dt:'magic',el:'light',pierce:true,power:10,cost:5,crit:1,sc:{STR:.025,INT:.035},fx:{cd:1}}}
+   ab:{name:'คมดาบแสงเจาะมิติ',desc:'ฟันเวทแสงเจาะเกราะเป้าหมายอย่างแม่นยำ',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',pierce:true,power:10,cost:5,crit:1,sc:{STR:.025,INT:.035},fx:{cd:1}}}
  ],
  guard:[
   {id:'lance_breaker',name:'อัศวินหอกทะลวง',desc:'แทงหอกเจาะเกราะและทำให้ศัตรูเปราะบาง',bonus:{CON:3,STR:2,hp:8},grow:{CON:2,STR:1},
-   ab:{name:'หอกศิลาทะลวงเกราะ',desc:'แทงธาตุดินเจาะเกราะและติดเปราะบาง',type:'damage',dt:'phys',el:'earth',pierce:true,power:10,cost:4,sc:{STR:.03,CON:.03},st:'vulnerable',fx:{cd:1}}},
+   ab:{name:'หอกศิลาทะลวงเกราะ',desc:'แทงธาตุดินเจาะเกราะและติดเปราะบาง',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',pierce:true,power:10,cost:4,sc:{STR:.03,CON:.03},st:'vulnerable',fx:{cd:1}}},
   {id:'paladin',name:'พาลาดินผู้พิทักษ์',desc:'สายป้องกันขั้นสูง กางโล่หมู่ Priority พร้อมฟื้นฟูและยั่วยุศัตรู',bonus:{CON:3,WIS:3,def:3,hp:10},grow:{CON:2,WIS:1},
-   ab:{name:'โล่ศักดิ์สิทธิ์แห่งรุ่งอรุณ',desc:'กางโล่ให้ทั้งปาร์ตี้ (Priority) ฟื้นฟูต่อเนื่อง และยั่วยุศัตรูให้เล็งมาที่ตัวเอง 2 เทิร์น',type:'shield',el:'light',aoe:true,prio:1,taunt:true,power:9,cost:5,sc:{CON:.03,WIS:.03},st:'regen',fx:{cd:1}}}
+   ab:{name:'โล่ศักดิ์สิทธิ์แห่งรุ่งอรุณ',desc:'กางโล่ให้ทั้งปาร์ตี้ (Priority) ฟื้นฟูต่อเนื่อง และยั่วยุศัตรูให้เล็งมาที่ตัวเอง 2 เทิร์น',type:'shield',targetType:'all_allies',el:'light',aoe:true,prio:1,taunt:true,power:9,cost:5,sc:{CON:.03,WIS:.03},st:'regen',fx:{cd:1}}}
  ],
  brawler:[
   {id:'asura_fist',name:'จ้าวหมัดอสุรา',desc:'รัวหมัดเพลิง 3 ฮิตต่อเนื่อง คริแรงสุดขีด',bonus:{STR:3,DEX:2,hp:6},grow:{STR:2,DEX:1},
-   ab:{name:'หมัดอสุรา 3 ทิศ',desc:'กระหน่ำต่อยธาตุไฟ 3 ฮิต คริได้',type:'damage',dt:'phys',el:'fire',hits:3,power:5,cost:4,crit:1,sc:{STR:.035,DEX:.025},fx:{cd:1}}},
+   ab:{name:'หมัดอสุรา 3 ทิศ',desc:'กระหน่ำต่อยธาตุไฟ 3 ฮิต คริได้',type:'damage',targetType:'single_enemy',dt:'phys',el:'fire',hits:3,power:5,cost:4,crit:1,sc:{STR:.035,DEX:.025},fx:{cd:1}}},
   {id:'wind_monk',name:'นักพรตปราณลม',desc:'สายปราณวายุ โจมตีธาตุลมพร้อมล้างดีบัฟและฟื้น ST',bonus:{DEX:3,WIS:2,sta:4},grow:{DEX:2,WIS:1},
-   ab:{name:'ฝ่ามือวายุบริสุทธิ์',desc:'ซัดคลื่นลมใส่ศัตรู พร้อมล้างดีบัฟและฟื้น ST +3',type:'damage',dt:'phys',el:'wind',cleanse:true,staGain:3,power:9,cost:3,sc:{DEX:.035,WIS:.02},fx:{cd:1}}}
+   ab:{name:'ฝ่ามือวายุบริสุทธิ์',desc:'ซัดคลื่นลมใส่ศัตรู พร้อมล้างดีบัฟและฟื้น ST +3',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',cleanse:true,staGain:3,power:9,cost:3,sc:{DEX:.035,WIS:.02},fx:{cd:1}}}
  ],
  archer:[
   {id:'shadow_sniper',name:'สไนเปอร์เงา',desc:'เล็งยิงจุดตายธาตุมืด เจาะเกราะและคริสูงมาก',bonus:{DEX:4,STR:1,atk:2},grow:{DEX:2,STR:1},
-   ab:{name:'ศรเงาปลิดชีพ',desc:'ยิงธาตุมืดเจาะเกราะ คริแรงมาก',type:'damage',dt:'phys',el:'dark',pierce:true,power:12,cost:4,crit:1,sc:{DEX:.045,STR:.015},fx:{cd:1}}},
+   ab:{name:'ศรเงาปลิดชีพ',desc:'ยิงธาตุมืดเจาะเกราะ คริแรงมาก',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',pierce:true,power:12,cost:4,crit:1,sc:{DEX:.045,STR:.015},fx:{cd:1}}},
   {id:'storm_archer',name:'นักธนูพายุ',desc:'ฝนธนูธาตุลมโจมตีหมู่ ลดเกราะ Toughness ได้ไว',bonus:{DEX:3,WIS:2,sta:3},grow:{DEX:2,WIS:1},
-   ab:{name:'ฝนศรพายุคลั่ง',desc:'ยิงธนูธาตุลมใส่ศัตรูทุกตัว คริได้',type:'damage',dt:'phys',el:'wind',aoe:true,power:8,cost:4,crit:1,sc:{DEX:.04},st:'slow',fx:{cd:1}}}
+   ab:{name:'ฝนศรพายุคลั่ง',desc:'ยิงธนูธาตุลมใส่ศัตรูทุกตัว คริได้',type:'damage',targetType:'all_enemies',dt:'phys',el:'wind',aoe:true,power:8,cost:4,crit:1,sc:{DEX:.04},st:'slow',fx:{cd:1}}}
  ],
  thief:[
   {id:'dark_assassin',name:'แอสซาซินทมิฬ',desc:'แทงธาตุมืดคริหนักพร้อมดูดเลือดฟื้นตัวเอง',bonus:{DEX:4,atk:2,hp:4},grow:{DEX:2,STR:1},
-   ab:{name:'คมมีดดูดวิญญาณ',desc:'แทงธาตุมืดคริแรงและดูดเลือด 50%',type:'drain',dt:'phys',el:'dark',lifesteal:.5,power:11,cost:4,crit:1,sc:{DEX:.045},fx:{cd:1}}},
+   ab:{name:'คมมีดดูดวิญญาณ',desc:'แทงธาตุมืดคริแรงและดูดเลือด 50%',type:'drain',targetType:'single_enemy',dt:'phys',el:'dark',lifesteal:.5,power:11,cost:4,crit:1,sc:{DEX:.045},fx:{cd:1}}},
   {id:'phantom_rogue',name:'จอมโจรลวงตา',desc:'สาย Priority บัฟจดจ่อ+โล่ และลดพลังศัตรู',bonus:{DEX:3,CHA:3,sta:3},grow:{DEX:2,CHA:1},
-   ab:{name:'เงาลวงตา',desc:'ออกก่อน (Priority) ได้โล่+จดจ่อและฟื้น ST +3',type:'shield',el:'dark',prio:1,staGain:3,power:7,cost:2,sc:{DEX:.03,CHA:.025},st:'focus',fx:{cd:1}}}
+   ab:{name:'เงาลวงตา',desc:'ออกก่อน (Priority) ได้โล่+จดจ่อและฟื้น ST +3',type:'shield',targetType:'self',el:'dark',prio:1,staGain:3,power:7,cost:2,sc:{DEX:.03,CHA:.025},st:'focus',fx:{cd:1}}}
  ],
  scout:[
   {id:'beast_hunter',name:'พรานล่าอสูร',desc:'ชำนาญจุดอ่อนอสูร ยิงพิษและทำดาเมจหนัก',bonus:{DEX:3,WIS:2,atk:2},grow:{DEX:2,WIS:1},
-   ab:{name:'ศรล่าอสูรอาบพิษ',desc:'ยิงธาตุดินคริได้และติดพิษรุนแรง',type:'damage',dt:'phys',el:'earth',power:11,cost:4,crit:1,sc:{DEX:.04,WIS:.02},st:'poison',fx:{cd:1}}},
+   ab:{name:'ศรล่าอสูรอาบพิษ',desc:'ยิงธาตุดินคริได้และติดพิษรุนแรง',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',power:11,cost:4,crit:1,sc:{DEX:.04,WIS:.02},st:'poison',fx:{cd:1}}},
   {id:'forest_warden',name:'ผู้พิทักษ์พงไพร',desc:'สายซัพพอร์ตปาร์ตี้ บัฟความแม่นยำและฟื้นฟูหมู่',bonus:{WIS:3,DEX:2,mp:5},grow:{WIS:2,DEX:1},
-   ab:{name:'เสียงเพรียกแห่งพงไพร',desc:'ออกก่อน (Priority) บัฟจดจ่อและฟื้น HP ทั้งปาร์ตี้',type:'heal',el:'wind',aoe:true,prio:1,power:8,cost:5,sc:{WIS:.035,DEX:.02},st:'focus',fx:{cd:1}}}
+   ab:{name:'เสียงเพรียกแห่งพงไพร',desc:'ออกก่อน (Priority) บัฟจดจ่อ (+2 เต๋า d20 · 4 เทิร์น) และฟื้น HP ทั้งปาร์ตี้',type:'heal',targetType:'all_allies',el:'wind',aoe:true,prio:1,power:8,cost:4,sc:{WIS:.035,DEX:.02},st:'focus',fx:{cd:1}}}
  ],
  apprentice:[
   {id:'archmage',name:'มหาจอมเวทธาตุ',desc:'สายเวททำลายล้าง ยิงเวทไฟหมู่สุดรุนแรง',bonus:{INT:4,mp:8,mdef:2},grow:{INT:2,WIS:1},
-   ab:{name:'เพลิงสุริยันล้างผลาญ',desc:'ร่ายมหาเวทไฟโจมตีศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',dt:'magic',el:'fire',aoe:true,power:11,cost:7,sc:{INT:.045},st:'burn',fx:{cd:1}}},
+   ab:{name:'เพลิงสุริยันล้างผลาญ',desc:'ร่ายมหาเวทไฟโจมตีศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',targetType:'all_enemies',dt:'magic',el:'fire',aoe:true,power:11,cost:7,sc:{INT:.045},st:'burn',fx:{cd:1}}},
   {id:'warlock',name:'จอมขมังเวทมืด',desc:'เวทมืดสูบพลังชีวิตพร้อมสาปศัตรูให้อ่อนแรง',bonus:{INT:3,CON:2,mp:6,hp:6},grow:{INT:2,CON:1},
-   ab:{name:'คลื่นอเวจีสูบวิญญาณ',desc:'ยิงเวทมืดดูดเลือด 50% และทำให้ศัตรูอ่อนแรง',type:'drain',dt:'magic',el:'dark',lifesteal:.5,power:11,cost:6,sc:{INT:.04},st:'weak',fx:{cd:1}}}
+   ab:{name:'คลื่นอเวจีสูบวิญญาณ',desc:'ยิงเวทมืดดูดเลือด 50% และทำให้ศัตรูอ่อนแรง',type:'drain',targetType:'single_enemy',dt:'magic',el:'dark',lifesteal:.5,power:11,cost:6,sc:{INT:.04},st:'weak',fx:{cd:1}}}
  ],
  herbalist:[
   {id:'alchemist',name:'นักเล่นแร่แปรธาตุ',desc:'ระเบิดขวดเคมีหมู่สร้างความเสียหายและติดพิษ',bonus:{INT:3,DEX:2,mp:5},grow:{INT:2,DEX:1},
-   ab:{name:'ระเบิดเคมีกรดพิษ',desc:'ปาขวดเคมีธาตุน้ำโจมตีหมู่และติดพิษ',type:'damage',dt:'magic',el:'water',aoe:true,power:9,cost:5,sc:{INT:.035,DEX:.02},st:'poison',fx:{cd:1}}},
-  {id:'field_medic',name:'แพทย์สนาม',desc:'สายฟื้นฟูเต็มตัว ฮีลหมู่ ล้างดีบัฟ และฟื้น ST ทีม',bonus:{WIS:3,INT:2,mp:6,hp:6},grow:{WIS:2,INT:1},
-   ab:{name:'ยาอายุวัฒนะฉุกเฉิน',desc:'ฮีลทั้งปาร์ตี้ ล้างดีบัฟ และฟื้น ST +2',type:'heal',el:'water',aoe:true,cleanse:true,staGain:2,power:10,cost:6,sc:{WIS:.04,INT:.02},fx:{cd:1}}}
+   ab:{name:'ระเบิดเคมีกรดพิษ',desc:'ปาขวดเคมีธาตุน้ำโจมตีหมู่และติดพิษ',type:'damage',targetType:'all_enemies',dt:'magic',el:'water',aoe:true,power:9,cost:5,sc:{INT:.035,DEX:.02},st:'poison',fx:{cd:1}}},
+  {id:'field_medic',name:'แพทย์สนาม',desc:'สายฟื้นฟูเต็มตัว ฮีลหมู่ ล้างดีบัฟ และฟื้น ST/MP ทีม',bonus:{WIS:3,INT:2,mp:6,hp:6},grow:{WIS:2,INT:1},
+   ab:{name:'ยาอายุวัฒนะฉุกเฉิน',desc:'ฮีลทั้งปาร์ตี้ ล้างดีบัฟ และฟื้น ST +3 / MP +3',type:'heal',targetType:'all_allies',el:'water',aoe:true,cleanse:true,staGain:3,mpGain:3,power:10,cost:5,sc:{WIS:.04,INT:.02},fx:{cd:1}}}
  ],
  acolyte:[
   {id:'inquisitor',name:'อินควิซิเตอร์แสง',desc:'สายเวทแสงโจมตีรุนแรง เจาะเกราะและลดเกราะศัตรู',bonus:{WIS:3,INT:2,mp:6,mdef:2},grow:{WIS:2,INT:1},
-   ab:{name:'ทัณฑ์แสงพิพากษา',desc:'ยิงลำแสงเจาะเกราะใส่ศัตรูและติดเปราะบาง',type:'damage',dt:'magic',el:'light',pierce:true,power:11,cost:6,sc:{WIS:.04,INT:.025},st:'vulnerable',fx:{cd:1}}},
+   ab:{name:'ทัณฑ์แสงพิพากษา',desc:'ยิงลำแสงเจาะเกราะใส่ศัตรูและติดเปราะบาง',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',pierce:true,power:11,cost:6,sc:{WIS:.04,INT:.025},st:'vulnerable',fx:{cd:1}}},
   {id:'high_priest',name:'มหาปุโรหิต',desc:'สุดยอดสายฮีล ชุบชีวิตและฟื้นฟูทั้งปาร์ตี้',bonus:{WIS:4,CON:2,mp:8,hp:6},grow:{WIS:2,CON:1},
-   ab:{name:'พรคืนชีพแห่งแสง',desc:'ชุบชีวิตเพื่อนที่ล้มหรือฮีลใหญ่ทั้งปาร์ตี้',type:'revive',el:'light',aoe:true,revive:true,power:12,cost:7,sc:{WIS:.045},fx:{cd:2}}}
+   ab:{name:'พรวิหารแห่งแสง',desc:'ฟื้น HP ทั้งปาร์ตี้พร้อม Overheal เป็นเกราะ ล้างดีบัฟ และฟื้น MP +3',type:'heal',targetType:'all_allies',el:'light',aoe:true,cleanse:true,mpGain:3,power:12,cost:5,sc:{WIS:.045},st:'fortify',fx:{cd:1}}}
  ],
  bard:[
   {id:'echo_singer',name:'นักร้องเสียงสะท้อน',desc:'บรรเลงคลื่นเสียงธาตุลมโจมตีหมู่และลดพลังศัตรู',bonus:{CHA:3,INT:2,mp:5},grow:{CHA:2,INT:1},
-   ab:{name:'บทเพลงสั่นสะเทือน',desc:'คลื่นเสียงธาตุลมโจมตีศัตรูทุกตัวและติดอ่อนแรง',type:'damage',dt:'magic',el:'wind',aoe:true,power:9,cost:5,sc:{CHA:.035,INT:.025},st:'weak',fx:{cd:1}}},
-  {id:'dawn_conductor',name:'วาทยกรแห่งรุ่งอรุณ',desc:'สายบัฟทีมขั้นสุด ออกก่อน (Priority) เพิ่มพลัง+โล่+ST',bonus:{CHA:4,WIS:2,mp:5},grow:{CHA:2,WIS:1},
-   ab:{name:'ซิมโฟนีแห่งรุ่งอรุณ',desc:'ออกก่อน (Priority) กางโล่หมู่ บัฟฮึกเหิม และฟื้น ST +2 ทั้งทีม',type:'shield',el:'light',aoe:true,prio:1,staGain:2,power:8,cost:5,sc:{CHA:.035,WIS:.025},st:'strong',fx:{cd:1}}}
+   ab:{name:'บทเพลงสั่นสะเทือน',desc:'คลื่นเสียงธาตุลมโจมตีศัตรูทุกตัวและติดอ่อนแรง',type:'damage',targetType:'all_enemies',dt:'magic',el:'wind',aoe:true,power:9,cost:5,sc:{CHA:.035,INT:.025},st:'weak',fx:{cd:1}}},
+  {id:'dawn_conductor',name:'วาทยกรแห่งรุ่งอรุณ',desc:'สายบัฟทีมขั้นสุด ออกก่อน (Priority) เพิ่มพลัง+โล่+ST+MP',bonus:{CHA:4,WIS:2,mp:5},grow:{CHA:2,WIS:1},
+   ab:{name:'ซิมโฟนีแห่งรุ่งอรุณ',desc:'ออกก่อน (Priority) กางโล่หมู่ บัฟฮึกเหิม (+30% ดาเมจ · 4 เทิร์น) และฟื้น ST +3 / MP +3 ทั้งทีม',type:'shield',targetType:'all_allies',el:'light',aoe:true,prio:1,staGain:3,mpGain:3,power:8,cost:4,sc:{CHA:.035,WIS:.025},st:'strong',fx:{cd:1}}}
  ]
 },
 
