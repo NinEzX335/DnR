@@ -149,10 +149,14 @@ input[type=checkbox]{width:auto;margin-right:8px}
 .actban{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:4;background:#0c1524f2;border:1px solid var(--warn);color:#fff6e0;padding:8px 16px;border-radius:8px;font-size:15px;font-weight:600;max-width:min(540px,76vw);text-align:center;box-shadow:0 6px 24px #000a;cursor:pointer}
 .foe.acting,.pc.acting{border-color:var(--warn)!important;box-shadow:0 0 18px #e0b04a99!important}
 @media(max-width:680px){.orderbar{width:112px}.ord{font-size:11px;padding:3px 5px}}
-.bgmbar{position:fixed;right:12px;bottom:10px;z-index:50;display:flex;align-items:center;gap:6px;background:#0e1522e8;border:1px solid #354c6b;border-radius:20px;padding:4px 10px;font-size:12px;color:#cfe2f7;box-shadow:0 4px 14px #0008}
+.bgmbar{position:fixed;right:56px;bottom:10px;z-index:50;display:flex;align-items:center;gap:6px;background:#0e1522e8;border:1px solid #354c6b;border-radius:20px;padding:4px 10px;font-size:12px;color:#cfe2f7;box-shadow:0 4px 14px #0008}
 .bgmbar button{margin:0;padding:2px 7px;font-size:13px;background:#20324a;color:#fff;border-radius:12px}
 .bgmbar input[type=range]{width:62px;padding:0;margin:0;accent-color:var(--ac);background:transparent;border:0}
 .bgmbar span{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.helpfab{position:fixed;right:12px;bottom:10px;z-index:52;width:36px;height:36px;margin:0;padding:0;border-radius:50%;background:#1c2d42;color:#ffd066;border:1.5px solid #4a6b91;font:700 18px/1 Sarabun,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px #0009}
+.helpfab:hover{background:#28405c;border-color:var(--warn)}
+.tmbadge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:14px;background:#2b2312;border:1px solid var(--warn);color:#ffe08a;font-size:12px;font-weight:700}
+.tmbadge.urg{background:#3d1616;border-color:var(--hp);color:#ffb3a7;animation:blink 1s infinite}
 .tghb{height:5px;background:#0c0f15;border-radius:4px;overflow:hidden;margin-bottom:3px}.tghb i{display:block;height:100%;background:linear-gradient(90deg,#e9f2ff,#fff)}
 .weaks{display:flex;gap:4px;align-items:center;justify-content:center;font-size:12px;min-height:18px}
 .wk{padding:0 5px;border-radius:8px;background:#101724cc;border:1px solid #354760;font-size:11px}
@@ -196,7 +200,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const set=h=>app.innerHTML=h, warn=()=>G.warn?`<div class=warn>${esc(G.warn)}</div>`:'';
 const STATS=['STR','DEX','CON','INT','WIS','CHA'],BUDGET=4;
-const G={key:'',model:'gemini-4-hydrogen',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{},partyDiceMod:0,foeDiceMod:0};
+const G={key:'',model:'gemini-4-hydrogen',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{},partyDiceMod:0,foeDiceMod:0,stateVersion:0,timer:null};
 
 /* ---------- ระบบเวลา กลางวัน–กลางคืน (1 วินาทีจริง = 1 นาทีในเกม) ---------- */
 let CLK_IV=null;
@@ -232,6 +236,76 @@ function openElemGuide(){
   </div></div>`;
   o.onclick=e=>{if(e.target===o)o.remove()};
   document.body.appendChild(o);
+}
+
+/* ---------- คู่มือค่าสเตตัส & บัฟ/ดีบัฟ (ปุ่ม ? มุมขวาล่าง) ---------- */
+function statusEffectDesc(id,s){
+  const parts=[];
+  if(s.dot)parts.push(`เสีย HP ${s.dot} ทุกต้นเทิร์น`);
+  if(s.regen)parts.push(`ฟื้น HP +${s.regen} ทุกต้นเทิร์น`);
+  if(s.dmgDealt)parts.push(`ดาเมจที่ทำ ${sg(s.dmgDealt)}`);
+  if(s.dmgTaken)parts.push(`ดาเมจที่ได้รับ ${sg(s.dmgTaken)}`);
+  if(s.hitMod)parts.push(`ความแม่นยำ ${sg(s.hitMod)}`);
+  if(s.spdMod)parts.push(`ความเร็ว SPD ${sg(s.spdMod)}`);
+  if(s.skip)parts.push('ข้ามเทิร์น (ออกแอคชั่นไม่ได้)');
+  if(s.confuse)parts.push('สับสน สุ่มโจมตีพวกเดียวกันเอง');
+  if(s.seal)parts.push('ผนึกสกิล บังคับใช้ท่าพื้นฐานแทน');
+  if(s.taunt)parts.push('ดึงดูดการโจมตีเดี่ยวของศัตรูมาที่ตัวเอง');
+  if(s.diceMod)parts.push(`ปรับผลทอยเต๋า d20 ${sg(s.diceMod)}`);
+  return `${parts.join(' · ')||'สถานะพิเศษ'} (พื้นฐาน ${s.dur} เทิร์น)`;
+}
+function openStatusGuide(){
+  if(typeof document==='undefined'||!document.body)return;
+  const old=document.getElementById('statusOvl');if(old){old.remove();return}
+  const o=document.createElement('div');o.id='statusOvl';o.className='ovl';o.style.justifyContent='center';o.style.zIndex='125';
+  const statRows=[
+    ['STR','พลังโจมตีกายภาพ',STAT_HINT.STR],
+    ['DEX','ความคล่องแคล่ว',STAT_HINT.DEX],
+    ['CON','ความอึดและร่างกาย',STAT_HINT.CON],
+    ['INT','สติปัญญาและเวทมนตร์',STAT_HINT.INT+` · INT ≥ ${TUNE.weakSense} เห็นจุดอ่อนธาตุ · INT ≥ ${TUNE.intSense} เห็นสกิลและเป้าหมายที่มอนเล็ง`],
+    ['WIS','ปัญญาและการฟื้นฟู',STAT_HINT.WIS+` · WIS ≥ ${TUNE.weakSense} เห็นจุดอ่อนธาตุ`],
+    ['CHA','เสน่ห์และโชค',STAT_HINT.CHA],
+    ['SPD','ความเร็วออกเทิร์น','กำหนดลำดับการลงมือใน Turn Order (10 + DEX × 1.5 + บัฟ/ดีบัฟ · ท่า Priority ออกก่อนเสมอ)'],
+    ['HP','พลังชีวิต','หากเหลือ 0 จะหมดสภาพ (โรงเตี๊ยม/แคมป์ไม่ชุบ ต้องใช้โบสถ์หรือขนนกฟีนิกซ์)'],
+    ['MP','มานา (พลังเวทย์)','ใช้ร่ายเวทย์ ฮีล ชุบชีวิต และสกิลนามธรรม · ฟื้น: ยา (+10) > ชาร์จ (+5) > แอคชั่นไม่ใช้ MP (+2)'],
+    ['ST','สตามินา (พลังกาย)','ใช้โจมตีธรรมดาและสกิลกายภาพ/โล่ · ฟื้นจากการตั้งการ์ดหรือชาร์จพลัง']
+  ].map(([k,nm,desc])=>`<div class=abmini style="margin-bottom:5px"><b style="color:var(--ac)">${k}</b> <span style="color:#fff">(${nm})</span><br><span class=mu>${esc(desc)}</span></div>`).join('');
+  const buffs=Object.entries(STATUS).filter(([,s])=>s.k==='buff').map(([id,s])=>`<div class=abmini style="margin-bottom:5px;border-color:#2f6b45"><span class="chip b">▲ ${esc(s.n)}</span> <span class=mu>${esc(statusEffectDesc(id,s))}</span></div>`).join('');
+  const debuffs=Object.entries(STATUS).filter(([,s])=>s.k==='debuff').map(([id,s])=>`<div class=abmini style="margin-bottom:5px;border-color:#7a3434"><span class="chip d">▼ ${esc(s.n)}</span> <span class=mu>${esc(statusEffectDesc(id,s))}</span></div>`).join('');
+  o.innerHTML=`<div class=pnl style="width:min(580px,96vw)"><h3 style="display:flex;justify-content:space-between;align-items:center"><span>❓ คู่มือค่าสเตตัส & สถานะทั้งหมด</span><button class=mini onclick="document.getElementById('statusOvl').remove()">ปิด</button></h3>
+  <div class=desc style="max-height:76vh;overflow:auto">
+    <h2 style="color:var(--warn);margin-bottom:6px">📊 ค่าสเตตัสและทรัพยากร (10 ค่า)</h2>${statRows}
+    <h2 style="color:#7fd69a;margin:12px 0 6px">▲ บัฟทั้งหมด (Buffs)</h2>${buffs}
+    <h2 style="color:#f08a8a;margin:12px 0 6px">▼ ดีบัฟทั้งหมด (Debuffs)</h2>${debuffs}
+  </div></div>`;
+  o.onclick=e=>{if(e.target===o)o.remove()};
+  document.body.appendChild(o);
+}
+function mountHelpBtn(){
+  if(typeof document==='undefined'||!document.body)return;
+  if(document.getElementById('statHelpBtn'))return;
+  const b=document.createElement('button');b.id='statHelpBtn';b.className='helpfab';b.type='button';
+  b.title='คู่มือค่าสเตตัส บัฟ และดีบัฟ';b.setAttribute('aria-label','คู่มือค่าสเตตัสและสถานะ');
+  b.textContent='?';b.onclick=openStatusGuide;
+  document.body.appendChild(b);
+}
+const leavePartyBtn=()=>`<button class=mini style="background:#3a1d1d;color:#ffd7cf;border-color:#8a4038" onclick="openLeaveModal()">🚪 ออกปาร์ตี้</button>`;
+function openLeaveModal(){
+  if(typeof document==='undefined'||!document.body)return;
+  const old=document.getElementById('leaveOvl');if(old){old.remove();return}
+  const o=document.createElement('div');o.id='leaveOvl';o.className='ovl';o.style.justifyContent='center';o.style.zIndex='130';
+  const hostNote=isHost()?'<br><b style="color:var(--warn)">หมายเหตุ:</b> คุณเป็นผู้สร้างห้อง ระบบจะโอนสิทธิ์ Host ให้เพื่อนคนถัดไปโดยอัตโนมัติ':'';
+  o.innerHTML=`<div class=pnl style="width:min(420px,94vw)"><h3>🚪 ออกจากปาร์ตี้กลางคัน</h3>
+  <div class=desc>ต้องการออกจากปาร์ตี้ตอนนี้หรือไม่?<br><span class=mu>• ตัวละครจะถูกลบออกจาก Turn Order ทันที<br>• ระบบจะแจ้งเตือนใน Log และปรับสเกลความยากให้เหมาะกับสมาชิกที่เหลือ</span>${hostNote}</div>
+  <div class=pfoot><button style="background:#c8553d;color:#fff" onclick="document.getElementById('leaveOvl').remove();leaveParty()">ยืนยันออกจากปาร์ตี้</button><button style="background:#35506b;color:#fff" onclick="document.getElementById('leaveOvl').remove()">ยกเลิก</button></div></div>`;
+  o.onclick=e=>{if(e.target===o)o.remove()};
+  document.body.appendChild(o);
+}
+function timerRemSec(){return G.timer?Math.max(0,Math.ceil((G.timer.endsAt-Date.now())/1000)):0}
+function timerBadgeHtml(){
+  if(!G.timer)return'';
+  const s=timerRemSec(),lbl=G.timer.kind==='create'?'สร้างตัวละคร':'เวลาตัดสินใจ';
+  return`<span id=tmLbl class="tmbadge${s<=10?' urg':''}">⏱ ${lbl} ${s} วิ</span>`;
 }
 
 /* ---------- ระบบ Save / Load + สารานุกรม (Bestiary & Endings Gallery) + สถิติ MVP ---------- */
@@ -351,25 +425,128 @@ function vCodex(){
   </div>${body}</div>`);
 }
 
-/* ---------- ระบบออนไลน์ (PeerJS WebRTC · Host สร้างรหัสห้อง / Guest ใส่รหัสเข้าร่วม) ---------- */
-const NET={mode:'local',peer:null,code:'',myIdx:0,conns:[],hostConn:null,lobby:[],status:'',screen:'vSetup',localView:'vSetup',parentView:'vSetup',connected:false,hostName:'',joinName:'',joinCode:''};
+/* ---------- ระบบออนไลน์ (PeerJS WebRTC · Anti-Rollback stateVersion + Auto Host Migration + Mid-game Leave + Timers) ---------- */
+const NET={mode:'local',peer:null,code:'',myIdx:0,hostPid:0,conns:[],hostConn:null,lobby:[],status:'',screen:'vSetup',localView:'vSetup',parentView:'vSetup',connected:false,hostName:'',joinName:'',joinCode:'',lastStateVer:0,lastHostSeen:0,hbIv:null,wdIv:null,reconnTimer:null};
 const SUB_VIEWS=new Set(['vShop','vSheet','vCraft','vChurch','vTrade','vRelics','vQuests','vUseItem','vCodex']);
+const ALLOWED_GUEST_ACTS=new Set(['create','nextChar','ready','diceRoll','vote','evv','pick','unpick','finalVote','vAct','shop','sheet','useItem','npc','npcQ','relicPick','promo','craft','puzzle','trade','chat','leaveParty']);
 const mkCode=()=>{const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:6},()=>ch[Math.floor(Math.random()*ch.length)]).join('')};
+const hostPeerId=(code,hPid)=>'dnr-room-'+code+(hPid?'-h'+hPid:'');
 const isHost=()=>NET.mode==='host', isGuest=()=>NET.mode==='guest', isOnline=()=>NET.mode!=='local';
+
+/* ---------- ระบบจับเวลา (60 วิ สร้างตัวละคร / 30 วิ หลังมีคน Ready ≥ 1 คน) ---------- */
+let TM_IV=null;
+function clearGameTimer(){
+  G.timer=null;
+  if(TM_IV){clearInterval(TM_IV);TM_IV=null}
+}
+function ensureTimerTick(){
+  if(TM_IV||!G.timer)return;
+  TM_IV=setInterval(()=>tickGameTimer(),500);
+}
+function startCreateTimer(){
+  const key='create_'+G.i;
+  if(G.timer&&G.timer.kind==='create'&&G.timer.key===key)return;
+  clearGameTimer();
+  G.timer={kind:'create',scope:'create',key,endsAt:Date.now()+60000,sec:60};
+  ensureTimerTick();
+}
+function startReadyTimer(scope,aliveOnly){
+  if(G.timer&&G.timer.kind==='ready'&&G.timer.scope===scope)return;
+  clearGameTimer();
+  G.timer={kind:'ready',scope,aliveOnly:!!aliveOnly,key:'ready_'+scope+'_'+(G.turn||0)+'_'+(G.node||0),endsAt:Date.now()+30000,sec:30};
+  ensureTimerTick();
+}
+function updateTimerDOM(){
+  if(typeof document==='undefined')return;
+  const el=document.getElementById('tmLbl');
+  if(!el||!G.timer)return;
+  const s=timerRemSec(),lbl=G.timer.kind==='create'?'สร้างตัวละคร':'เวลาตัดสินใจ';
+  el.textContent=`⏱ ${lbl} ${s} วิ`;
+  el.className='tmbadge'+(s<=10?' urg':'');
+}
+function onTimerExpire(now=Date.now()){
+  const tm=G.timer;if(!tm)return;
+  if(tm.kind==='create'){
+    if(!G.cur||G.cur.ability){clearGameTimer();return}
+    if(isGuest()){
+      if(G.i===NET.myIdx){clearGameTimer();submitChar()}
+      return;
+    }
+    if(isHost()&&G.i!==NET.myIdx&&now<tm.endsAt+1000)return;
+    clearGameTimer();
+    if(isHost()&&G.i!==NET.myIdx){
+      const nm=(NET.lobby[G.i]&&NET.lobby[G.i].name)||('ผู้เล่น '+(G.i+1));
+      submitChar({name:nm,cls:G.theme.classes[0].name,race:G.theme.races[0].name,intro:'',skill:''});
+    }else{
+      submitChar();
+    }
+    return;
+  }
+  if(tm.kind==='ready'){
+    if(isGuest())return;
+    const scope=tm.scope;
+    clearGameTimer();
+    if(scope==='turn'){
+      if(G.playing)return;
+      const U=G.ui;
+      G._turnPreLog=G._turnPreLog||[];
+      G.players.forEach((p,i)=>{
+        if(p.hp>0&&!p.isBot&&U&&!U.picked[i]){
+          G.choice[i]='grd';U.picked[i]=true;
+          const note=`⏱ หมดเวลา! ${p.name} ไม่ได้เลือกแอคชั่น จึงตั้งการ์ดป้องกันอัตโนมัติ`;
+          G._turnPreLog.push(note);lg(note);pushChat('ระบบ',note);
+        }
+      });
+      clearReady('turn');
+      vCombat();
+      endTurn();
+      return;
+    }
+    lg('⏱ หมดเวลา! ดำเนินการต่ออัตโนมัติด้วยตัวเลือกปัจจุบัน');
+    onReadyTrigger(scope);
+  }
+}
+function tickGameTimer(now=Date.now()){
+  if(!G.timer){if(TM_IV){clearInterval(TM_IV);TM_IV=null}return}
+  updateTimerDOM();
+  if(now>=G.timer.endsAt)onTimerExpire(now);
+}
+
+function stopNetLoops(){
+  if(NET.hbIv){clearInterval(NET.hbIv);NET.hbIv=null}
+  if(NET.wdIv){clearInterval(NET.wdIv);NET.wdIv=null}
+  if(NET.reconnTimer){clearTimeout(NET.reconnTimer);NET.reconnTimer=null}
+}
+function startHostHeartbeat(){
+  stopNetLoops();
+  NET.hbIv=setInterval(()=>{
+    if(!isHost())return;
+    netBroadcast({type:'heartbeat',ts:Date.now(),stateVersion:G.stateVersion||0,hostPid:NET.myIdx});
+  },4000);
+}
+function startGuestWatchdog(){
+  stopNetLoops();
+  NET.lastHostSeen=Date.now();
+  NET.wdIv=setInterval(()=>{
+    if(!isGuest()||!NET.connected)return;
+    checkHostTimeout(Date.now());
+  },2000);
+}
 function netReset(){
+  stopNetLoops();
+  clearGameTimer();
   try{NET.conns.forEach(c=>c.close())}catch(e){}
   try{if(NET.hostConn)NET.hostConn.close()}catch(e){}
   try{if(NET.peer)NET.peer.destroy()}catch(e){}
-  NET.mode='local';NET.peer=null;NET.code='';NET.myIdx=0;NET.conns=[];NET.hostConn=null;NET.lobby=[];NET.status='';NET.connected=false;
+  NET.mode='local';NET.peer=null;NET.code='';NET.myIdx=0;NET.hostPid=0;NET.conns=[];NET.hostConn=null;NET.lobby=[];NET.status='';NET.connected=false;NET.lastStateVer=0;NET.lastHostSeen=0;G.stateVersion=0;
 }
 function netBroadcast(msg){
   if(!isHost()||!NET.conns.length)return;
   NET.conns.forEach(c=>{if(c.open)try{c.send(msg)}catch(e){}});
 }
-function netSync(scr){
-  if(scr)NET.screen=scr;
-  if(!isHost()||!NET.conns.length)return;
-  const snap=JSON.parse(JSON.stringify({
+function buildSnap(){
+  return JSON.parse(JSON.stringify({
+    stateVersion:G.stateVersion||0,timer:G.timer||null,
     n:G.n,players:G.players,log:G.log,node:G.node,prog:G.prog,route:G.route,forkNow:G.forkNow,
     campKits:G.campKits,day:G.day,min:G.min,seenMoves:G.seenMoves,mats:G.mats,quests:G.quests,fame:G.fame,
     theme:G.theme,enemies:G.enemies,used:G.used,votes:G.votes,ev:G.ev,evv:G.evv,npc:G.npc,stock:G.stock,
@@ -378,11 +555,45 @@ function netSync(scr){
     farmCrew:G.farmCrew,story:G.story,chatLog:G.chatLog,cBiome:G.cBiome,cRate:G.cRate,farm:G.farm,
     campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes,rPick:G.rPick?{offers:G.rPick.offers,done:G.rPick.done}:null,act1Choice:G.act1Choice,promoDone:G.promoDone,partyDiceMod:G.partyDiceMod||0,foeDiceMod:G.foeDiceMod||0
   }));
-  netBroadcast({type:'state',screen:NET.screen,snap,lobby:NET.lobby});
+}
+function netSync(scr){
+  if(scr)NET.screen=scr;
+  if(!isHost())return;
+  G.stateVersion=(G.stateVersion||0)+1;
+  NET.lastStateVer=G.stateVersion;
+  if(!NET.conns.length)return;
+  netBroadcast({type:'state',stateVersion:G.stateVersion,hostPid:NET.myIdx,screen:NET.screen,snap:buildSnap(),lobby:NET.lobby});
 }
 function netSend(kind,payload){
   if(!isGuest()||!NET.hostConn||!NET.hostConn.open)return false;
+  if(!ALLOWED_GUEST_ACTS.has(kind))return false;
+  // ห้าม Client ส่ง Full State มาทับห้อง ส่งได้เฉพาะ Action คำสั่งเท่านั้น
   NET.hostConn.send({type:'act',from:NET.myIdx,kind,payload});return true;
+}
+function bindHostConn(conn){
+  NET.conns.push(conn);
+  conn.on('data',msg=>{
+    if(!msg||typeof msg!=='object')return;
+    // ปฏิเสธ Full State จาก Client เด็ดขาด (Host เป็นผู้คำนวณ State กลางเท่านั้น)
+    if(msg.type==='state'||msg.snap)return;
+    if(msg.type==='join'){
+      if(NET.lobby.length>=5){conn.send({type:'full'});setTimeout(()=>conn.close(),300);return}
+      const idx=NET.lobby.length;conn._pid=idx;
+      NET.lobby.push({idx,name:String(msg.name||'ผู้เล่น '+(idx+1)).slice(0,24),peerId:conn.peer});
+      conn.send({type:'welcome',myIdx:idx,hostPid:NET.myIdx,code:NET.code,lobby:NET.lobby});
+      netBroadcast({type:'lobby',lobby:NET.lobby});
+      vSetup();
+    }else if(msg.type==='reconnect'){
+      const pid=msg.pid;conn._pid=pid;
+      const nm=(G.players.find(p=>p&&p.pid===pid)||{}).name||String(msg.name||'เพื่อน');
+      pushChat('ระบบ',`🔄 ${nm} เชื่อมต่อกลับมาแล้ว`);
+      G.stateVersion=Math.max(1,(G.stateVersion||0)+1);NET.lastStateVer=G.stateVersion;
+      conn.send({type:'state',stateVersion:G.stateVersion,hostPid:NET.myIdx,screen:NET.screen,snap:buildSnap(),lobby:NET.lobby,isReconnect:true});
+    }else if(msg.type==='act'){
+      handleGuestAct(msg);
+    }
+  });
+  conn.on('close',()=>{NET.conns=NET.conns.filter(c=>c!==conn)});
 }
 function hostCreateRoom(){
   const kEl=$('#key'),mEl=$('#model'),hEl=$('#hname');
@@ -391,29 +602,110 @@ function hostCreateRoom(){
   if(hEl)NET.hostName=hEl.value.trim();
   if(typeof Peer==='undefined'){NET.status='ไม่สามารถเชื่อมต่อระบบออนไลน์ได้ (PeerJS ไม่พร้อม) สามารถเล่นโหมดเครื่องเดียวได้ทันที';vSetup();return}
   const savedName=NET.hostName;
-  netReset();NET.hostName=savedName;NET.mode='host';NET.code=mkCode();NET.myIdx=0;NET.connected=true;
+  netReset();NET.hostName=savedName;NET.mode='host';NET.code=mkCode();NET.myIdx=0;NET.hostPid=0;NET.connected=true;
   const hName=savedName||'ผู้เล่น 1';
   NET.lobby=[{idx:0,name:hName,peerId:'host'}];NET.status='กำลังสร้างห้องออนไลน์…';vSetup();
   try{
-    NET.peer=new Peer('dnr-room-'+NET.code);
-    NET.peer.on('open',()=>{NET.status='ห้องพร้อมแล้ว! ส่งรหัสห้องให้เพื่อนได้เลย';vSetup()});
+    NET.peer=new Peer(hostPeerId(NET.code,0));
+    NET.peer.on('open',()=>{NET.status='ห้องพร้อมแล้ว! ส่งรหัสห้องให้เพื่อนได้เลย';startHostHeartbeat();vSetup()});
     NET.peer.on('error',err=>{NET.status='เชื่อมต่อห้องไม่สำเร็จ: '+(err.message||err.type);vSetup()});
-    NET.peer.on('connection',conn=>{
-      conn.on('open',()=>{
-        if(NET.lobby.length>=5){conn.send({type:'full'});setTimeout(()=>conn.close(),300);return}
-        const idx=NET.lobby.length;NET.conns.push(conn);
-        conn.on('data',msg=>{
-          if(!msg)return;
-          if(msg.type==='join'){
-            NET.lobby.push({idx,name:String(msg.name||'ผู้เล่น '+(idx+1)).slice(0,24),peerId:conn.peer});
-            conn.send({type:'welcome',myIdx:idx,code:NET.code,lobby:NET.lobby});
-            netBroadcast({type:'lobby',lobby:NET.lobby});
-            vSetup();
-          }else if(msg.type==='act'){handleGuestAct(msg)}
-        });
-      });
-    });
+    NET.peer.on('connection',conn=>{conn.on('open',()=>bindHostConn(conn))});
   }catch(e){NET.status='เริ่มระบบออนไลน์ไม่ได้: '+e.message;vSetup()}
+}
+function handleGuestData(msg,code){
+  if(!msg||typeof msg!=='object')return;
+  NET.lastHostSeen=Date.now();
+  if(msg.type==='heartbeat'){if(msg.hostPid!=null)NET.hostPid=msg.hostPid;return}
+  if(msg.type==='full'){netReset();NET.status='ห้องเต็มแล้ว (5/5)';vSetup()}
+  else if(msg.type==='welcome'){NET.myIdx=msg.myIdx;NET.hostPid=msg.hostPid||0;NET.code=msg.code||code;NET.lobby=msg.lobby||[];NET.connected=true;NET.status='เชื่อมต่อห้อง '+NET.code+' สำเร็จ! กำลังรอผู้สร้างห้องกดเริ่มเกม…';startGuestWatchdog();vSetup()}
+  else if(msg.type==='lobby'){NET.lobby=msg.lobby||[];vSetup()}
+  else if(msg.type==='loading'){loading(msg.txt||'ผู้สร้างห้องกำลังเริ่มเกม…')}
+  else if(msg.type==='prologue'){G.theme=msg.theme;playPrologue(()=>{})}
+  else if(msg.type==='diceShow'){showRemoteDice(msg)}
+  else if(msg.type==='diceSpin'){if(ACTIVE_DICE&&ACTIVE_DICE.id===msg.id)ACTIVE_DICE.startSpin(msg.r)}
+  else if(msg.type==='hostTransfer'){
+    if(msg.lobby)NET.lobby=msg.lobby;
+    if(msg.snap)applyHostSnap(msg.screen,msg.snap,msg.stateVersion);
+    if(msg.newHostPid===NET.myIdx){
+      promoteSelfToHost(null,'Host เดิมออกจากปาร์ตี้');
+    }else if(msg.newHostPid!=null){
+      NET.hostPid=msg.newHostPid;NET.lastHostSeen=Date.now();
+      connectToNewHost(msg.newHostPid);
+    }
+  }
+  else if(msg.type==='state'){
+    if(msg.hostPid!=null)NET.hostPid=msg.hostPid;
+    if(msg.lobby)NET.lobby=msg.lobby;
+    applyHostSnap(msg.screen,msg.snap,msg.stateVersion);
+  }
+}
+function reconnectToRoom(targetHostPid){
+  if(!isGuest()||!NET.code)return false;
+  const hPid=targetHostPid!=null?targetHostPid:NET.hostPid;
+  // ล้าง State เก่าฝั่ง Client เพื่อให้ดึง State ล่าสุดจากห้องมาแสดงผลทันทีโดยไม่ย้อนหลัง
+  NET.lastStateVer=0;G.stateVersion=0;G.ready={};G.ui=null;
+  NET.hostPid=hPid;
+  if(typeof Peer==='undefined'||!NET.peer)return false;
+  try{
+    if(NET.hostConn)try{NET.hostConn.close()}catch(e){}
+    const conn=NET.peer.connect(hostPeerId(NET.code,hPid),{reliable:true});
+    NET.hostConn=conn;
+    conn.on('open',()=>{NET.connected=true;NET.lastHostSeen=Date.now();conn.send({type:'reconnect',pid:NET.myIdx,name:NET.joinName})});
+    conn.on('data',msg=>handleGuestData(msg,NET.code));
+    return true;
+  }catch(e){return false}
+}
+function connectToNewHost(newHostPid){
+  NET.hostPid=newHostPid;NET.lastHostSeen=Date.now();
+  showToast('🔄 กำลังเชื่อมต่อกับ Host คนใหม่…');
+  if(NET.reconnTimer)clearTimeout(NET.reconnTimer);
+  NET.reconnTimer=setTimeout(()=>reconnectToRoom(newHostPid),600);
+}
+function pickNextHostPid(excludePid){
+  const humans=G.players.filter(p=>p&&!p.isBot&&(p.pid!=null?p.pid:G.players.indexOf(p))!==excludePid);
+  if(humans.length){
+    const pids=humans.map(p=>p.pid!=null?p.pid:G.players.indexOf(p)).sort((a,b)=>a-b);
+    return pids[0];
+  }
+  const lob=(NET.lobby||[]).filter(x=>x.idx!==excludePid).sort((a,b)=>a.idx-b.idx);
+  return lob.length?lob[0].idx:null;
+}
+function promoteSelfToHost(deadHostPid,reason){
+  const code=NET.code,myPid=NET.myIdx,curScr=NET.localView||NET.screen||'vNode';
+  stopNetLoops();
+  try{if(NET.hostConn)NET.hostConn.close()}catch(e){}
+  NET.hostConn=null;NET.mode='host';NET.hostPid=myPid;NET.conns=[];NET.connected=true;
+  if(deadHostPid!=null&&G.players.some(p=>p&&(p.pid!=null?p.pid:G.players.indexOf(p))===deadHostPid)){
+    removePlayerFromParty(deadHostPid,reason||'Host ขาดการเชื่อมต่อเกิน 15 วินาที',true);
+  }
+  const myName=(G.players.find(p=>p&&p.pid===myPid)||{}).name||NET.joinName||('ผู้เล่น '+(myPid+1));
+  const notice=`👑 โอนสิทธิ์ Host อัตโนมัติให้ ${myName}${reason?` (${reason})`:''}`;
+  lg(notice);pushChat('ระบบ',notice);showToast(notice);
+  G.stateVersion=(G.stateVersion||0)+1;NET.lastStateVer=G.stateVersion;
+  if(typeof Peer!=='undefined'&&code){
+    try{
+      if(NET.peer)try{NET.peer.destroy()}catch(e){}
+      NET.peer=new Peer(hostPeerId(code,myPid));
+      NET.peer.on('open',()=>{startHostHeartbeat()});
+      NET.peer.on('connection',conn=>{conn.on('open',()=>bindHostConn(conn))});
+    }catch(e){}
+  }
+  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vFinalChoice};
+  if(views[curScr])views[curScr]();
+  return true;
+}
+function checkHostTimeout(now=Date.now()){
+  if(!isGuest()||!NET.connected||!NET.lastHostSeen||!G.players.length)return false;
+  if(now-NET.lastHostSeen<=15000)return false;
+  const oldHost=NET.hostPid;
+  const nextHostPid=pickNextHostPid(oldHost);
+  if(nextHostPid==null)return false;
+  if(nextHostPid===NET.myIdx){
+    promoteSelfToHost(oldHost,'Host เดิมไม่ตอบสนองเกิน 15 วินาที');
+    return'promoted';
+  }
+  connectToNewHost(nextHostPid);
+  return'reconnecting';
 }
 function guestJoinRoom(){
   const cEl=$('#jcode'),nEl=$('#jname');
@@ -422,28 +714,116 @@ function guestJoinRoom(){
   if(typeof Peer==='undefined'){NET.status='ไม่สามารถเชื่อมต่อระบบออนไลน์ได้ (PeerJS ไม่พร้อม)';vSetup();return}
   const code=NET.joinCode,gName=NET.joinName||'นักผจญภัย';
   if(!code){NET.status='กรุณาใส่รหัสห้อง';vSetup();return}
-  netReset();NET.joinCode=code;NET.joinName=gName;NET.mode='guest';NET.code=code;NET.status='กำลังเชื่อมต่อห้อง '+code+'…';vSetup();
+  netReset();NET.joinCode=code;NET.joinName=gName;NET.mode='guest';NET.code=code;NET.hostPid=0;NET.status='กำลังเชื่อมต่อห้อง '+code+'…';vSetup();
   try{
     NET.peer=new Peer();
     NET.peer.on('open',()=>{
-      const conn=NET.peer.connect('dnr-room-'+code,{reliable:true});NET.hostConn=conn;
+      const conn=NET.peer.connect(hostPeerId(code,0),{reliable:true});NET.hostConn=conn;
       conn.on('open',()=>{conn.send({type:'join',name:gName})});
-      conn.on('data',msg=>{
-        if(!msg)return;
-        if(msg.type==='full'){netReset();NET.status='ห้องเต็มแล้ว (5/5)';vSetup()}
-        else if(msg.type==='welcome'){NET.myIdx=msg.myIdx;NET.code=msg.code||code;NET.lobby=msg.lobby||[];NET.connected=true;NET.status='เชื่อมต่อห้อง '+NET.code+' สำเร็จ! กำลังรอผู้สร้างห้องกดเริ่มเกม…';vSetup()}
-        else if(msg.type==='lobby'){NET.lobby=msg.lobby||[];vSetup()}
-        else if(msg.type==='loading'){loading(msg.txt||'ผู้สร้างห้องกำลังเริ่มเกม…')}
-        else if(msg.type==='prologue'){G.theme=msg.theme;playPrologue(()=>{})}
-        else if(msg.type==='diceShow'){showRemoteDice(msg)}
-        else if(msg.type==='diceSpin'){if(ACTIVE_DICE&&ACTIVE_DICE.id===msg.id)ACTIVE_DICE.startSpin(msg.r)}
-        else if(msg.type==='state'){if(msg.lobby)NET.lobby=msg.lobby;applyHostSnap(msg.screen,msg.snap)}
+      conn.on('data',msg=>handleGuestData(msg,code));
+      conn.on('close',()=>{
+        if(isGuest()&&G.players.length){
+          showToast('⚠ การเชื่อมต่อหลุด กำลังเชื่อมต่อใหม่…');
+          if(NET.reconnTimer)clearTimeout(NET.reconnTimer);
+          NET.reconnTimer=setTimeout(()=>reconnectToRoom(NET.hostPid),1500);
+        }
       });
       conn.on('error',err=>{NET.connected=false;NET.status='เข้าห้องไม่สำเร็จ: '+(err.message||err.type);vSetup()});
     });
     NET.peer.on('error',err=>{NET.connected=false;NET.status='เชื่อมต่อล้มเหลว: '+(err.message||err.type);vSetup()});
   }catch(e){NET.connected=false;NET.status='เข้าห้องไม่ได้: '+e.message;vSetup()}
 }
+function rescaleCombatForParty(oldN,newN){
+  if(!G.enemies||!G.enemies.length||oldN===newN)return;
+  const hpRatio=TUNE.partyHp(Math.max(1,newN))/TUNE.partyHp(Math.max(1,oldN));
+  const atkRatio=TUNE.partyAtk(Math.max(1,newN))/TUNE.partyAtk(Math.max(1,oldN));
+  const validPids=new Set(G.players.filter(p=>p.hp>0).map((p,i)=>p.pid!=null?p.pid:i));
+  G.enemies.forEach(e=>{
+    if(e.hp<=0)return;
+    const pct=e.max?e.hp/e.max:1;
+    e.max=Math.max(4,Math.round(e.max*hpRatio));
+    e.hp=Math.max(1,Math.min(e.max,Math.round(e.max*pct)));
+    e.atk=Math.max(2,Math.round(e.atk*atkRatio));
+    if(e.intent&&e.intent.tgtPid!=null&&!validPids.has(e.intent.tgtPid)){
+      const tg=resolveEnemyTarget(e);
+      e.intent.tgtPid=tg?(tg.pid!=null?tg.pid:G.players.indexOf(tg)):null;
+    }
+  });
+}
+function removePlayerFromParty(leavingPid,reason,silentRender){
+  const idx=G.players.findIndex((p,i)=>(p.pid!=null?p.pid:i)===leavingPid);
+  if(idx<0)return false;
+  const oldN=G.n||G.players.length;
+  const leaver=G.players[idx];
+  const leaverName=leaver?leaver.name:('ผู้เล่น '+(leavingPid+1));
+  G.players.splice(idx,1);
+  if(Array.isArray(G.choice))G.choice.splice(idx,1);
+  if(Array.isArray(G.votes))G.votes.splice(idx,1);
+  if(Array.isArray(G.evv))G.evv.splice(idx,1);
+  if(Array.isArray(G.finalVotes))G.finalVotes.splice(idx,1);
+  if(G.ui&&Array.isArray(G.ui.picked))G.ui.picked.splice(idx,1);
+  if(Array.isArray(G.allPlayers)){
+    const ai=G.allPlayers.findIndex((p,i)=>(p.pid!=null?p.pid:i)===leavingPid);
+    if(ai>=0)G.allPlayers.splice(ai,1);
+  }
+  if(Array.isArray(G.farmCrew))G.farmCrew=G.farmCrew.filter(x=>x!==leavingPid);
+  NET.lobby=(NET.lobby||[]).filter(x=>x.idx!==leavingPid);
+  if(G.ready)Object.keys(G.ready).forEach(sc=>{if(G.ready[sc])delete G.ready[sc][leavingPid]});
+  G.n=Math.max(1,G.players.length);
+  if(G.ui&&G.ui.sel>=G.players.length)G.ui.sel=Math.max(0,G.players.findIndex(p=>p.hp>0&&!p.isBot));
+  if(G.ui&&G.ui.sel<0)G.ui.sel=0;
+  rescaleCombatForParty(oldN,G.n);
+  const note=`🚪 ${leaverName} ออกจากปาร์ตี้แล้ว${reason?` (${reason})`:''} · ปรับสเกลความยากสำหรับ ${G.players.length} คน`;
+  lg(note);G.msg=note;pushChat('ระบบ',note);
+  if(silentRender)return true;
+  if(!G.players.length){netReset();vSetup();return true}
+  // ตรวจว่าสมาชิกที่เหลือพร้อมครบแล้วหรือยัง เพื่อไม่ให้ห้องค้างรอคนที่ออกไปแล้ว
+  const curScreen=isOnline()?NET.screen:NET.localView;
+  const scopeMap={vCombat:'turn',vNode:'node',vEvent:'ev',vEvRes:'evDone',vVillage:'leave',vFinalChoice:'final',vNpc:'npcEnd',vWin:'win',fled:'fled'};
+  const activeScope=scopeMap[curScreen]||null;
+  if(activeScope&&G.ready&&G.ready[activeScope]&&readyInfo(activeScope,activeScope==='turn'||activeScope==='ev').allDone){
+    onReadyTrigger(activeScope);
+    return true;
+  }
+  if(!isOnline()&&curScreen==='vCombat'&&!G.playing&&G.ui&&humanIdxs(true).length&&humanIdxs(true).every(k=>G.ui.picked[k])){
+    clearGameTimer();vCombat();endTurn();
+    return true;
+  }
+  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vFinalChoice,fled:renderFled};
+  const scr=NET.localView||NET.screen;
+  if(views[scr])views[scr]();
+  else if(isHost())netSync();
+  return true;
+}
+function leaveParty(targetPid){
+  if(isGuest()){
+    netSend('leaveParty',{pid:NET.myIdx});
+    netReset();G.msg='';vSetup();showToast('🚪 ออกจากปาร์ตี้แล้ว');
+    return;
+  }
+  if(isHost()){
+    const myPid=NET.myIdx;
+    const nextHostPid=pickNextHostPid(myPid);
+    if(nextHostPid!=null){
+      removePlayerFromParty(myPid,'Host ออกจากปาร์ตี้',true);
+      const nextName=(G.players.find(p=>p&&p.pid===nextHostPid)||{}).name||('ผู้เล่น '+(nextHostPid+1));
+      const tMsg=`👑 โอนสิทธิ์ Host อัตโนมัติให้ ${nextName}`;
+      lg(tMsg);pushChat('ระบบ',tMsg);
+      G.stateVersion=(G.stateVersion||0)+1;
+      netBroadcast({type:'hostTransfer',newHostPid:nextHostPid,stateVersion:G.stateVersion,screen:NET.screen,snap:buildSnap(),lobby:NET.lobby,code:NET.code});
+    }
+    netReset();G.msg='';vSetup();showToast('🚪 ออกจากปาร์ตี้และโอนสิทธิ์ Host เรียบร้อยแล้ว');
+    return;
+  }
+  // โหมด Local
+  const idx=targetPid!=null?targetPid:(G.ui&&G.ui.sel!=null?G.ui.sel:0);
+  const p=G.players[idx];
+  const pid=p?(p.pid!=null?p.pid:idx):idx;
+  if(G.players.length<=1){clearGameTimer();G.players=[];vSetup();showToast('🚪 ออกจากปาร์ตี้แล้ว');return}
+  removePlayerFromParty(pid,'ผู้เล่นขอออก',false);
+  showToast('🚪 ออกจากปาร์ตี้แล้ว');
+}
+
 function myCombatIdx(){
   if(!isOnline())return 0;
   const byPid=G.players.findIndex(p=>p&&p.pid===NET.myIdx);
@@ -462,7 +842,7 @@ function readyInfo(scope,aliveOnly){
   const cnt=hs.filter(i=>m[keyOf(i)]).length;
   return{cnt,total:hs.length,allDone:hs.length>0&&cnt>=hs.length,mine:!!m[NET.myIdx]};
 }
-function clearReady(scope){if(!G.ready)G.ready={};if(scope)delete G.ready[scope];else G.ready={}}
+function clearReady(scope){if(!G.ready)G.ready={};if(scope)delete G.ready[scope];else G.ready={};if(!scope||(G.timer&&G.timer.kind==='ready'&&G.timer.scope===scope))clearGameTimer()}
 function onReadyTrigger(scope){
   clearReady(scope);
   if(scope==='leave')vLeave();
@@ -480,7 +860,7 @@ function markReady(scope,aliveOnly,payload){
   if(isGuest()){
     if(!G.ready)G.ready={};if(!G.ready[scope])G.ready[scope]={};
     G.ready[scope][NET.myIdx]=true;
-    const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice};
+    const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice,npcEnd:vNpc,fled:renderFled};
     if(rMap[scope])rMap[scope]();
     netSend('ready',{scope,aliveOnly:!!aliveOnly,payload});
     return;
@@ -489,57 +869,70 @@ function markReady(scope,aliveOnly,payload){
 }
 function applyReadyFrom(from,scope,aliveOnly,payload){
   if(!G.ready)G.ready={};if(!G.ready[scope])G.ready[scope]={};
-  if(scope==='node'&&payload!=null)G.votes[from]=payload;
-  if(scope==='ev'&&payload!=null)G.evv[from]=payload;
-  if(scope==='final'&&payload!=null){if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[from]=payload}
+  const fi=idxByPid(from);
+  if(scope==='node'&&payload!=null)G.votes[fi]=payload;
+  if(scope==='ev'&&payload!=null)G.evv[fi]=payload;
+  if(scope==='final'&&payload!=null){if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[fi]=payload}
   G.ready[scope][from]=true;
   const info=readyInfo(scope,aliveOnly);
   if(info.allDone){onReadyTrigger(scope);return}
+  // มีผู้เล่นอย่างน้อย 1 คนกดพร้อมแล้ว → เริ่มนับถอยหลัง 30 วินาที
+  if(info.cnt>=1)startReadyTimer(scope,aliveOnly);
   const rMap={leave:vVillage,node:vNode,ev:vEventRender,evDone:renderEvRes,turn:vCombat,win:vWin,final:vFinalChoice,npcEnd:vNpc,fled:renderFled};
   if(SUB_VIEWS.has(NET.localView)){if(isHost())netSync();return}
   if(rMap[scope])rMap[scope]();
 }
 function handleGuestAct(msg){
+  if(!msg||msg.type==='state'||msg.snap||!ALLOWED_GUEST_ACTS.has(msg.kind))return;
   const {from,kind,payload}=msg;
   if(kind==='create'&&from===G.i){submitChar(payload)}
   else if(kind==='nextChar'&&from===G.i){nextChar()}
   else if(kind==='ready'){applyReadyFrom(from,payload.scope,payload.aliveOnly,payload.payload)}
+  else if(kind==='leaveParty'){removePlayerFromParty(from,'ผู้เล่นออกจากปาร์ตี้',false)}
   else if(kind==='diceRoll'){if(ACTIVE_DICE&&ACTIVE_DICE.id===payload.id&&(ACTIVE_DICE.ownerIdx==null||ACTIVE_DICE.ownerIdx===from)){netBroadcast({type:'diceSpin',id:ACTIVE_DICE.id,r:ACTIVE_DICE.r});ACTIVE_DICE.startSpin()}}
-  else if(kind==='vote'){G.votes[from]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vNode()}
-  else if(kind==='evv'){G.evv[from]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vEventRender()}
+  else if(kind==='vote'){const ti=idxByPid(from);G.votes[ti]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vNode()}
+  else if(kind==='evv'){const ti=idxByPid(from);G.evv[ti]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vEventRender()}
   else if(kind==='pick'){const ti=idxByPid(from);if(G.players[ti]&&G.players[ti].hp>0&&!G.playing){G.choice[ti]=payload;if(G.ui)G.ui.picked[ti]=true;applyReadyFrom(from,'turn',true)}}
-  else if(kind==='unpick'){const ti=idxByPid(from);if(G.players[ti]&&!G.playing){if(G.ui)G.ui.picked[ti]=false;if(G.ready&&G.ready.turn)delete G.ready.turn[from];vCombat()}}
-  else if(kind==='finalVote'){if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[from]=payload;vFinalChoice()}
+  else if(kind==='unpick'){const ti=idxByPid(from);if(G.players[ti]&&!G.playing){if(G.ui)G.ui.picked[ti]=false;if(G.ready&&G.ready.turn)delete G.ready.turn[from];if(readyInfo('turn',true).cnt===0)clearGameTimer();vCombat()}}
+  else if(kind==='finalVote'){const ti=idxByPid(from);if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[ti]=payload;vFinalChoice()}
   else if(kind==='vAct'){if(payload==='rest')vRest();else if(payload==='ask')vAsk()}
-  else if(kind==='shop'){if(payload.t==='pot')buyPot(from);else if(payload.t==='camp')buyCamp(from);else if(payload.t==='it')buyIt(payload.idx,from);else if(payload.t==='mat')buyMat(payload.idx,from);else if(payload.t==='sell')sellItem(payload.idx,from);else if(payload.t==='rev')buyRevive(from);else if(payload.t==='chRev')churchRevive(payload.i,true)}
-  else if(kind==='sheet'){if(payload.t==='stat')addStat(from,payload.s,true);else if(payload.t==='eq')equip(from,payload.sl,payload.val,true);else if(payload.t==='learn')learn(from,payload.id,true);else if(payload.t==='forget')forget(from,payload.j,true)}
-  else if(kind==='useItem'){if(payload.t==='pot')useRoadPot(from,payload.ti,true);else if(payload.t==='rev')useRoadRevive(from,payload.ti,true)}
-  else if(kind==='npc'&&G.npc&&G.npc.spk===from){sendNpc(payload)}
-  else if(kind==='npcQ'&&G.npc&&G.npc.spk===from){if(payload==='accept')acceptNpcQuest();else declineNpcQuest()}
-  else if(kind==='relicPick'&&G.rPick){applyRelicPick(from,payload.id,payload.swapIdx,payload.skip)}
-  else if(kind==='promo'){applyPromo(from,payload)}
-  else if(kind==='craft'){doCraft(payload,from)}
+  else if(kind==='shop'){const ti=idxByPid(from);if(payload.t==='pot')buyPot(ti);else if(payload.t==='camp')buyCamp(ti);else if(payload.t==='it')buyIt(payload.idx,ti);else if(payload.t==='mat')buyMat(payload.idx,ti);else if(payload.t==='sell')sellItem(payload.idx,ti);else if(payload.t==='rev')buyRevive(ti);else if(payload.t==='chRev')churchRevive(payload.i,true)}
+  else if(kind==='sheet'){const ti=idxByPid(from);if(payload.t==='stat')addStat(ti,payload.s,true);else if(payload.t==='eq')equip(ti,payload.sl,payload.val,true);else if(payload.t==='learn')learn(ti,payload.id,true);else if(payload.t==='forget')forget(ti,payload.j,true)}
+  else if(kind==='useItem'){const ti=idxByPid(from);if(payload.t==='pot')useRoadPot(ti,payload.ti,true);else if(payload.t==='rev')useRoadRevive(ti,payload.ti,true)}
+  else if(kind==='npc'&&G.npc&&G.npc.spk===idxByPid(from)){sendNpc(payload)}
+  else if(kind==='npcQ'&&G.npc&&G.npc.spk===idxByPid(from)){if(payload==='accept')acceptNpcQuest();else declineNpcQuest()}
+  else if(kind==='relicPick'&&G.rPick){applyRelicPick(idxByPid(from),payload.id,payload.swapIdx,payload.skip)}
+  else if(kind==='promo'){applyPromo(idxByPid(from),payload)}
+  else if(kind==='craft'){doCraft(payload,idxByPid(from))}
   else if(kind==='puzzle'){solvePuzzle(payload.id,payload.ans)}
-  else if(kind==='trade'){if(payload.t==='gold')sendGold(from,payload.to,payload.amt);else if(payload.t==='pot')sendPot(from,payload.to);else if(payload.t==='bag')sendBag(payload.idx,from,payload.to)}
-  else if(kind==='chat'){pushChat(G.players[from]?G.players[from].name:'เพื่อน',payload);netSync()}
+  else if(kind==='trade'){const ti=idxByPid(from);if(payload.t==='gold')sendGold(ti,payload.to,payload.amt);else if(payload.t==='pot')sendPot(ti,payload.to);else if(payload.t==='bag')sendBag(payload.idx,ti,payload.to)}
+  else if(kind==='chat'){const ti=idxByPid(from);pushChat(G.players[ti]?G.players[ti].name:'เพื่อน',payload);netSync()}
 }
-function applyHostSnap(scr,snap){
+function applyHostSnap(scr,snap,incomingVer){
+  const ver=incomingVer!=null?incomingVer:(snap&&snap.stateVersion!=null?snap.stateVersion:0);
+  // Anti-Rollback Guard: ปฏิเสธ State ที่เก่ากว่าหรือซ้ำกับ stateVersion ปัจจุบันเด็ดขาด
+  if(ver<=(NET.lastStateVer||0))return false;
+  NET.lastStateVer=ver;
+  NET.lastHostSeen=Date.now();
   const prevNode=G.node,prevTurn=G.turn,prevUi=G.ui;
   const keepSub=SUB_VIEWS.has(NET.localView)&&(scr==='vVillage'||scr==='vNode')&&scr===NET.parentView&&snap.node===prevNode;
   const sameVn=(scr==='vEvent'&&snap.ev&&snap.ev.eid&&snap.ev.eid===window._vnLastKey)||(scr==='vEvRes'&&snap.evRes&&snap.evRes.eid&&snap.evRes.eid===window._vnLastKey);
   if(!keepSub&&!sameVn){vnClose();if(typeof document!=='undefined'&&document.querySelectorAll)document.querySelectorAll('.prol').forEach(el=>el.remove())}
   const uiPicked=snap.uiPicked;delete snap.uiPicked;
   Object.assign(G,snap);
+  G.stateVersion=ver;
+  if(G.timer)ensureTimerTick();else if(TM_IV){clearInterval(TM_IV);TM_IV=null}
   if(scr==='vCombat'){
     const mi=myCombatIdx(),sel0=(mi>=0&&G.players[mi]&&G.players[mi].hp>0)?mi:0;
     const sameTurn=prevUi&&prevTurn===G.turn&&!G.playing&&NET.localView==='vCombat';
     G.ui=sameTurn?Object.assign({},prevUi,{sel:sel0,picked:uiPicked||prevUi.picked}):{sel:sel0,tgt:Math.max(0,G.enemies.findIndex(e=>e.hp>0)),foeIdx:0,panel:null,pop:null,pick:0,log:false,picked:uiPicked||G.players.map(p=>p.hp<=0)};
   }
-  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:NET.myIdx),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,fled:renderFled,finish:renderFinishGuest};
-  if(keepSub&&views[NET.localView]){views[NET.localView]();return}
+  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:myCombatIdx()),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,fled:renderFled,finish:renderFinishGuest};
+  if(keepSub&&views[NET.localView]){views[NET.localView]();return true}
   NET.localView=scr;
   if(scr==='vVillage'||scr==='vNode')NET.parentView=scr;
   if(views[scr])views[scr]();
+  return true;
 }
 function renderFinishGuest(){
   if(G.lastEnd)renderFinishView(G.lastEnd);
@@ -738,6 +1131,7 @@ async function mkRoom(){
   const kEl=$('#key'),fxEl=$('#fx'),mEl=$('#model'),nEl=$('#n'),ubEl=$('#useBots');
   if(kEl)G.key=kEl.value.trim();if(fxEl)FX.on=fxEl.checked;if(mEl)G.model=mEl.value.trim()||G.model;if(ubEl)G.useBots=ubEl.checked;
   if(nEl)G.n=clamp(+nEl.value||1,1,5);else if(isHost())G.n=clamp(NET.lobby.length||1,1,5);
+  clearGameTimer();G.stateVersion=0;NET.lastStateVer=0;
   G.players=[];G.warn='';G.i=0;G.node=0;G.prog=0;G.route='forest';G.stepsSinceFork=0;G.forkNow=false;G.campKits=1;G.day=1;G.min=600;G.clkOn=false;G.seenMoves={};G.mats={};G.quests=[];G.fame=0;G.relics=[];G.allPlayers=null;G.farmCrew=[];G.aiEv=[];G.aiShown=0;G.seenNode={};G.buyer=0;G.tFrom=0;G.tTo=G.n>1?1:0;G.sheetTab='stat';
   let recent=[];try{recent=JSON.parse(localStorage.getItem('dnr_themes')||'[]')}catch(e){}
   const pk=a=>a[Math.floor(Math.random()*a.length)],S=SEEDS;
@@ -817,7 +1211,7 @@ function pushBot(){
   G.players.push(p);G.n=G.players.length;return p;
 }
 function fillBots(){while(G.players.length<5)pushBot();G.n=G.players.length;G.tTo=G.n>1?1:0}
-function newChar(){const st={};STATS.forEach(s=>st[s]=d(20));G.cur={stats:st,ability:null};vCreate()}
+function newChar(){const st={};STATS.forEach(s=>st[s]=d(20));G.cur={stats:st,ability:null};startCreateTimer();vCreate()}
 const totalGold=()=>G.players.reduce((s,p)=>s+(p.gold||0),0);
 const totalPots=()=>G.players.reduce((s,p)=>s+(p.pots||0),0);
 const totalRevives=()=>G.players.reduce((s,p)=>s+(p.revives||0),0);
@@ -960,7 +1354,7 @@ function vCreate(){
     </div>
   </div>`;
   }
-  set(`<div class=scr><div class=hdr><h1>${esc(t.theme)} <small>สร้างตัวละคร ${G.i+1}/${G.n}</small></h1></div>${warn()}${content}</div>`);
+  set(`<div class=scr><div class=hdr><h1>${esc(t.theme)} <small>สร้างตัวละคร ${G.i+1}/${G.n}</small></h1><div class=hdr-r>${!a?timerBadgeHtml():''}</div></div>${warn()}${content}</div>`);
   if(!a&&(!isOnline()||G.i===NET.myIdx))hint();
   if(isHost())netSync('vCreate');
 }
@@ -978,13 +1372,18 @@ UNIQUE Skill: ${gS?c.skill:'(เว้นว่าง ให้สุ่ม UNIQ
 ตอบ JSON เท่านั้น ภาษาไทย:
 {"intro":"${gI?'':'บทนำที่สุ่ม'}","name":"ชื่อ UNIQUE Skill ตามที่ผู้เล่นเขียน","desc":"อธิบายผลตรงตามไอเดียผู้เล่น","type":"damage|heal|shield|buff|debuff|revive|drain|hybrid","dt":"phys|magic","el":"earth|water|wind|fire|light|dark หรือ null","power":1-20,"crit":false,"aoe":false,"hits":1,"lifesteal":0,"pierce":false,"cleanse":false,"revive":false,"instakill":false,"staGain":0,"prio":false,"taunt":false,"rewind":false,"swapHp":false,"luckShift":0,"abstract":false,"status":null,"selfStatus":null,"cond":{"dc":0,"coin":false,"doubleCoin":false,"hpBelow":0,"minTurn":0,"needBuff":false,"cd":0} (หมายเหตุ: ค่า dc ถ้ามีใช้ได้ 1-13 และถ้าสกิลโกงมาก/abstract ให้ตั้ง cd 3-4 หรือ afterFx เช่น ดีบัฟ/ข้ามเทิร์น 1 เทิร์น),"afterFx":{"hpLoss":0,"mpLoss":0,"staLoss":0,"selfSt":null,"selfStDur":2,"exhaust":false},"scale":{"STR":0,"DEX":0,"CON":0,"INT":0,"WIS":0,"CHA":0},"passive":{"name":"","desc":"","pb":{"key":0},"goodBio":["forest"],"badBio":["cave"]}}`;
 async function submitChar(remote){
+  clearGameTimer();
   const c=G.cur,t=G.theme,pk=a=>a[Math.floor(Math.random()*a.length)];
   if(remote&&typeof remote==='object'&&remote.cls){
     c.name=String(remote.name||'ผู้เล่น '+(G.i+1)).slice(0,30);c.cls=remote.cls;c.race=remote.race;
     c.intro=String(remote.intro||'').slice(0,600);c.skill=String(remote.skill||'').slice(0,600);
   }else{
-    c.name=$('#nm').value.trim()||'ผู้เล่น '+(G.i+1);c.cls=$('#cl').value;c.race=$('#rc').value;
-    c.intro=$('#in').value.trim().slice(0,600);c.skill=$('#sk').value.trim().slice(0,600);
+    const nmEl=$('#nm'),clEl=$('#cl'),rcEl=$('#rc'),inEl=$('#in'),skEl=$('#sk');
+    c.name=(nmEl&&nmEl.value.trim())||c.name||'ผู้เล่น '+(G.i+1);
+    c.cls=(clEl&&clEl.value)||c.cls||(t.classes[0]&&t.classes[0].name);
+    c.race=(rcEl&&rcEl.value)||c.race||(t.races[0]&&t.races[0].name);
+    c.intro=(inEl?inEl.value.trim():(c.intro||'')).slice(0,600);
+    c.skill=(skEl?skEl.value.trim():(c.skill||'')).slice(0,600);
     if(isGuest()){
       netSend('create',{name:c.name,cls:c.cls,race:c.race,intro:c.intro,skill:c.skill});
       loading('กำลังส่งข้อมูลตัวละครให้ผู้สร้างห้องประมวลผล…');return;
@@ -1077,6 +1476,8 @@ function vet(a,main){
     el,power,cost,aoe,hits,lifesteal,pierce,cleanse,revive,instakill,staGain,prio,taunt,rewind,swapHp,luckShift,abstract,st,selfSt,sc,src:'custom',cond,afterFx,fx:cond,note};
 }
 async function nextChar(){
+  clearGameTimer();
+  G.cur.pl.pid=G.i;
   G.players.push(G.cur.pl);G.i++;
   if(G.i<G.n)return newChar();
   if(G.useBots)fillBots();else{G.n=G.players.length;G.tTo=G.n>1?1:0}
@@ -1231,14 +1632,14 @@ function vNode(){
   const beat=(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||'เส้นทางข้างหน้ายังอีกไกล';
   const where=nd.boss?'เส้นทางสู่ห้องบอส':BIO[G.route].n;
   set(`<div class=scr><div class=hdr><h1>บท ${chLbl(G.node)} · ${esc(where)} <small>ระยะทาง ${G.prog}/${nd.dist}</small></h1>
-    <div class=hdr-r>${clkBadge()}${elemBtn()}${saveBtn()}${codexBtn('vNode')}<button class=mini onclick="openUseItem('vNode')">ใช้ไอเทม (${totalPots()+totalRevives()})</button><button id=campBtn class=mini onclick=vCamp()${G.campKits<1?' disabled':''}>ตั้งแคมป์ (${G.campKits})</button>${relicBtn('vNode')}${questBtn('vNode')}${craftBtn('vNode')}${tradeBtn('vNode')}${sheetBtn('vNode')}</div></div>
+    <div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${elemBtn()}${saveBtn()}${codexBtn('vNode')}<button class=mini onclick="openUseItem('vNode')">ใช้ไอเทม (${totalPots()+totalRevives()})</button><button id=campBtn class=mini onclick=vCamp()${G.campKits<1?' disabled':''}>ตั้งแคมป์ (${G.campKits})</button>${relicBtn('vNode')}${questBtn('vNode')}${craftBtn('vNode')}${tradeBtn('vNode')}${sheetBtn('vNode')}${leavePartyBtn()}</div></div>
   ${bar()}${warn()}
   <div class=card><div class=bar style="margin:0 0 6px"><i style="width:${Math.min(100,G.prog/nd.dist*100)}%;background:var(--ac)"></i></div>
     <p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:6px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
   <div class=g2>
     <div class=card><h2>ทางเลือกการเดินทาง</h2>
-      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select aria-label="โหวตของ ${esc(p.name)}" onchange="G.votes[${i}]=this.value;if(isGuest())netSend('vote',this.value)"${isOnline()&&i!==NET.myIdx?' disabled':''}>${opts.map(a=>`<option value="${a[0]}"${G.votes[i]===a[0]?' selected':''}>${esc(a[1])}</option>`).join('')}</select></div>`).join('')}</div>
-      ${(()=>{const r=readyInfo('node',false);return`<button style="width:100%" onclick="markReady('node',false,G.votes[NET.myIdx])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ยืนยันทางเลือก (${r.cnt}/${r.total})`):'ดำเนินการ'}</button>`})()}</div>
+      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select aria-label="โหวตของ ${esc(p.name)}" onchange="G.votes[${i}]=this.value;if(isGuest())netSend('vote',this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${opts.map(a=>`<option value="${a[0]}"${G.votes[i]===a[0]?' selected':''}>${esc(a[1])}</option>`).join('')}</select></div>`).join('')}</div>
+      ${(()=>{const r=readyInfo('node',false),mi=myCombatIdx();return`<button style="width:100%" onclick="markReady('node',false,G.votes[${mi}])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ยืนยันทางเลือก (${r.cnt}/${r.total})`):'ดำเนินการ'}</button>`})()}</div>
     <div class=card><h2>บันทึกการเดินทาง</h2><div class=log style="margin:0;flex:1;overflow:auto">${esc(G.log.join('\n')||'เลือกเส้นทางที่ต้องการเดินต่อ หรือสำรวจพื้นที่รอบ ๆ เพื่อหาวัตถุดิบ')}</div></div>
   </div></div>`);
   if(isHost())netSync('vNode');
@@ -1304,11 +1705,11 @@ function vEvent(forced){
   const ev=pickEvent(forced);clearReady('ev');G.ev={...ev,eid:'ev_'+Date.now()+'_'+Math.random()};G.evv=G.players.map(()=>0);vEventRender();}
 function vEventRender(){
   const ev=G.ev;
-  set(`<div class=scr><div class=hdr><h1>เหตุการณ์ · ${BIO[G.route]?BIO[G.route].n:'ระหว่างทาง'}${ev.ai?' · เรื่องราวของตัวละคร':''}</h1>${clkBadge()}</div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>เหตุการณ์ · ${BIO[G.route]?BIO[G.route].n:'ระหว่างทาง'}${ev.ai?' · เรื่องราวของตัวละคร':''}</h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${leavePartyBtn()}</div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p></div>
-    <div class=card><h2>ตัดสินใจ</h2><div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':(p.hp>0?`<div class=row><b>${esc(p.name)}</b><select aria-label="ตัวเลือกของ ${esc(p.name)}" onchange="G.evv[${i}]=+this.value;if(isGuest())netSend('evv',+this.value)"${isOnline()&&i!==NET.myIdx?' disabled':''}>${ev.opts.map((o,j)=>`<option value=${j}${G.evv[i]===j?' selected':''}${o.need&&(p.gold<o.need.gold&&totalGold()<o.need.gold)?' disabled':''}>${esc(o.label)}${o.check?` [${needTxt(p,o.check)}]`:''}</option>`).join('')}</select></div>`:`<div class="row dead"><b>${esc(p.name)}</b><span>ล้มลง</span></div>`)).join('')}</div>
-      ${(()=>{const r=readyInfo('ev',true);return`<button style="width:100%" onclick="markReady('ev',true,G.evv[NET.myIdx])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ยืนยันตัวเลือก (${r.cnt}/${r.total})`):'ตัดสินใจ'}</button>`})()}</div>
+    <div class=card><h2>ตัดสินใจ</h2><div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':(p.hp>0?`<div class=row><b>${esc(p.name)}</b><select aria-label="ตัวเลือกของ ${esc(p.name)}" onchange="G.evv[${i}]=+this.value;if(isGuest())netSend('evv',+this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${ev.opts.map((o,j)=>`<option value=${j}${G.evv[i]===j?' selected':''}${o.need&&(p.gold<o.need.gold&&totalGold()<o.need.gold)?' disabled':''}>${esc(o.label)}${o.check?` [${needTxt(p,o.check)}]`:''}</option>`).join('')}</select></div>`:`<div class="row dead"><b>${esc(p.name)}</b><span>ล้มลง</span></div>`)).join('')}</div>
+      ${(()=>{const r=readyInfo('ev',true),mi=myCombatIdx();return`<button style="width:100%" onclick="markReady('ev',true,G.evv[${mi}])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ยืนยันตัวเลือก (${r.cnt}/${r.total})`):'ตัดสินใจ'}</button>`})()}</div>
   </div></div>`);
   const k=ev.eid||('ev_'+ev.title+'_'+ev.text);
   if(window._vnLastKey!==k){window._vnLastKey=k;vnShow(ev.text,null,ev.title)}
@@ -1353,7 +1754,7 @@ const resolveEv=once(async()=>{
 function renderEvRes(){
   const er=G.evRes;if(!er)return vNode();
   const r=readyInfo('evDone',false);
-  set(`<div class=scr><div class=hdr><h1>${esc(er.title)}</h1>${clkBadge()}</div>${bar()}${warn()}<div class=card><p>${esc(er.txt)}</p><p class=mu>${esc(er.fxs)}</p><div class=log>${esc((er.log||[]).join('\n'))}</div><button onclick="markReady('evDone',false)">${isOnline()?(r.mine?`✓ พร้อมแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`กลับสู่การเดินทาง (${r.cnt}/${r.total})`):'กลับสู่การเดินทาง'}</button></div></div>`);
+  set(`<div class=scr><div class=hdr><h1>${esc(er.title)}</h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${leavePartyBtn()}</div></div>${bar()}${warn()}<div class=card><p>${esc(er.txt)}</p><p class=mu>${esc(er.fxs)}</p><div class=log>${esc((er.log||[]).join('\n'))}</div><button onclick="markReady('evDone',false)">${isOnline()?(r.mine?`✓ พร้อมแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`กลับสู่การเดินทาง (${r.cnt}/${r.total})`):'กลับสู่การเดินทาง'}</button></div></div>`);
   const k=er.eid||('evr_'+er.title+'_'+er.txt);
   if(window._vnLastKey!==k){window._vnLastKey=k;vnShow(er.txt,null,er.title)}
   if(isHost())netSync('vEvRes');
@@ -1383,7 +1784,7 @@ function vNpc(){
   const N=G.npc;if(!N)return vNode();
   NET.localView='vNpc';
   const spkP=G.players[N.spk]||G.players[0];
-  const canTalk=!isOnline()||N.spk===NET.myIdx;
+  const canTalk=!isOnline()||N.spk===myCombatIdx();
   const rEnd=readyInfo('npcEnd',false);
   const spkCtrl=!isOnline()||isHost()
     ?`<label for=nspk>ผู้พูด ${isHost()?'<small class=mu>(ผู้สร้างห้องเลือกคนคุย)</small>':''}</label><select id=nspk onchange="G.npc.spk=+this.value;vNpc()"${N.done?' disabled':''}>${G.players.map((p,i)=>`<option value=${i}${i===N.spk?' selected':''}${p.hp<=0||p.isBot?' disabled':''}>${esc(p.name)} (CHA ${sv(p,'CHA')})</option>`).join('')}</select>`
@@ -1394,7 +1795,7 @@ function vNpc(){
     ?`<label for=nin>ข้อความของคุณ</label><textarea id=nin style="flex:1" maxlength=240 placeholder="พิมพ์ข้อความโต้ตอบ..."></textarea>
       ${N.qOffered&&!N.qGiven&&N.quest?`<div class=abmini style="margin-top:6px;border-color:var(--warn)"><b>ข้อเสนอ Side Quest:</b> ${esc(N.quest.title)}<div class=row style="margin:6px 0 0"><button style="margin:0;flex:1" onclick="if(isGuest())netSend('npcQ','accept');else acceptNpcQuest()">รับเควสนี้</button><button class=mini style="margin:0" onclick="if(isGuest())netSend('npcQ','decline');else declineNpcQuest()">ปฏิเสธ</button></div></div>`:''}`
     :`<div class=abmini style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mu)">⏳ กำลังฟัง <b>${esc(spkP.name)}</b> สนทนากับ ${esc(N.name)}…<br>(ช่องพิมพ์จะขึ้นเฉพาะคนที่ผู้สร้างห้องเลือกให้คุย)</div>`;
-  set(`<div class=scr><div class=hdr><h1>พบ NPC · ${esc(N.name)} <small>${esc(N.role)}</small></h1>${clkBadge()}</div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>พบ NPC · ${esc(N.name)} <small>${esc(N.role)}</small></h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${leavePartyBtn()}</div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>บทสนทนา</h2><div class=chat id=nchat>${N.msgs.map(m=>`<div class="msg ${m.k}">${m.who?`<b>${esc(m.who)}:</b> `:''}${esc(m.txt)}</div>`).join('')}</div></div>
     <div class=card><h2>โต้ตอบกับ ${esc(N.name)}</h2>
@@ -1726,7 +2127,7 @@ function genStock(sh){
 function vVillage(){
   NET.localView='vVillage';NET.parentView='vVillage';BGM.play('village');const localN=G.node>=8?G.node-8:G.node,vIdx=localN===0?0:localN<5?1:2,nm=(G.theme.villages||[])[vIdx]||'เมืองแห่งการผจญภัย',u=G.used||{};
   const beat=(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||'หมู่บ้านที่นักเดินทางแวะพัก เตรียมตัวให้พร้อมก่อนออกเดินทางต่อ';
-  set(`<div class=scr><div class=hdr><h1>บท ${chLbl(G.node)} · ${esc(nm)}</h1><div class=hdr-r>${clkBadge()}${elemBtn()}${saveBtn()}${codexBtn('vVillage')}${relicBtn('vVillage')}${questBtn('vVillage')}${tradeBtn('vVillage')}${sheetBtn('vVillage')}</div></div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>บท ${chLbl(G.node)} · ${esc(nm)}</h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${elemBtn()}${saveBtn()}${codexBtn('vVillage')}${relicBtn('vVillage')}${questBtn('vVillage')}${tradeBtn('vVillage')}${sheetBtn('vVillage')}${leavePartyBtn()}</div></div>${bar()}${warn()}
   <div class=card><p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:6px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
   <div class=card style="flex:1;display:flex;flex-direction:column;justify-content:center"><h2>เตรียมตัวในหมู่บ้าน</h2><div class=btn-grid>
   <button onclick="if(isGuest())netSend('vAct','rest');else vRest()"${totalGold()<price(TUNE.restCost)||u.rest?' disabled':''}>พักโรงเตี๊ยม (${price(TUNE.restCost)} ทอง · ฟื้นเต็ม ตื่น 10:00)</button>
@@ -2133,7 +2534,7 @@ function vCombat(){
   const fl=P.filter((p,i)=>p.hp>0&&U.picked[i]&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length;
   aliveTgt();
   set(`<div class="stage${isNt?' night':''}">
-  <div class=top><div class=tl><span class=mu>เทิร์น ${G.turn}${G.farm?' · ฟาร์ม':G.campAmbush?' · บุกแคมป์':''}</span>${clkBadge()}<button class=mini onclick=toggleLog()>บันทึก</button>${elemBtn()}<button class=mini onclick=toggleChat()>💬 แชท/ปิง</button><button class=mini onclick=toggleFS()>เต็มจอ</button></div>
+  <div class=top><div class=tl><span class=mu>เทิร์น ${G.turn}${G.farm?' · ฟาร์ม':G.campAmbush?' · บุกแคมป์':''}</span>${timerBadgeHtml()}${clkBadge()}<button class=mini onclick=toggleLog()>บันทึก</button>${elemBtn()}<button class=mini onclick=toggleChat()>💬 แชท/ปิง</button><button class=mini onclick=toggleFS()>เต็มจอ</button>${leavePartyBtn()}</div>
    <button class=fleeb onclick=openFlee()${isBoss?' disabled title="บอสหนีไม่ได้"':''}>หลบหนี${isBoss?'':` (${fl}/${Math.ceil(al/2)})`}</button></div>
   ${G.warn?`<div class=warn style="margin:0">${esc(G.warn)}</div>`:''}
   <div class=mid>
@@ -2203,7 +2604,11 @@ function cancelPick(idx){
   if(i<0||!P[i]||P[i].hp<=0||P[i].isBot)return;
   if(isOnline()&&i!==myCombatIdx())return;
   U.picked[i]=false;U.panel=null;U.pop=null;
-  if(!isOnline()){U.sel=i;if(G.ready&&G.ready.turn)delete G.ready.turn[i];vCombat();return}
+  if(!isOnline()){
+    U.sel=i;if(G.ready&&G.ready.turn)delete G.ready.turn[i];
+    if(!humanIdxs(true).some(k=>U.picked[k]))clearGameTimer();
+    vCombat();return;
+  }
   if(isGuest()){
     if(G.ready&&G.ready.turn)delete G.ready.turn[NET.myIdx];
     vCombat();
@@ -2211,6 +2616,7 @@ function cancelPick(idx){
     return;
   }
   if(G.ready&&G.ready.turn)delete G.ready.turn[NET.myIdx];
+  if(readyInfo('turn',true).cnt===0)clearGameTimer();
   vCombat();
 }
 function setPick(v){
@@ -2231,8 +2637,14 @@ function setPick(v){
     return;
   }
   const n=P.findIndex((p,k)=>p.hp>0&&!p.isBot&&!U.picked[k]);
-  if(n>=0){U.sel=n;vCombat()}
-  else{vCombat();endTurn()}
+  if(n>=0){
+    U.sel=n;
+    startReadyTimer('turn',true);
+    vCombat();
+  }else{
+    clearGameTimer();
+    vCombat();endTurn();
+  }
 }
 function doAct(k){
   const p=G.players[G.ui.sel];G.ui.panel=k;G.ui.pop=null;
@@ -2569,6 +2981,7 @@ function runBossMechPre(e){
 }
 async function turn(){
   const P=G.players;G.playing=true;G.log=[`— เทิร์น ${G.turn} —`];
+  if(G._turnPreLog&&G._turnPreLog.length){G._turnPreLog.forEach(x=>lg(x));G._turnPreLog=[]}
   tick();
   if(G.enemies.every(e=>e.hp<=0)){G.playing=false;return won()}
   if(P.every(p=>p.hp<=0)){G.playing=false;return finish(false)}
@@ -2698,7 +3111,7 @@ function vWin(){
   const afterWin=()=>G.farm?(G.msg=G.next,vVillage()):(G.msg=G.next,G.campAmbush=false,vNode());
   window._afterWin=afterWin;
   const go=G.offerRelic?'G.offerRelic=false;openRelicPick(window._afterWin)':'window._afterWin()';
-  set(`<div class=scr><div class=hdr><h1>ชนะ</h1><div class=hdr-r>${clkBadge()}${sheetBtn('vWin')}</div></div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>ชนะ</h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${sheetBtn('vWin')}${leavePartyBtn()}</div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>รางวัลที่ได้รับ</h2><p>${esc(G.next)}</p>
       ${G.qWin?`<p style="color:var(--warn)"><b>★ ${esc(G.qWin)}</b></p>`:''}
@@ -2717,7 +3130,7 @@ function fled(){
 function renderFled(){
   NET.localView='fled';
   const r=readyInfo('fled',false);
-  set(`<div class=scr><div class=hdr><h1>หนีสำเร็จ</h1>${clkBadge()}</div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>หนีสำเร็จ</h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${leavePartyBtn()}</div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><p>${esc(G.next)}</p><button style="margin-top:auto" onclick="markReady('fled',false)">${isOnline()?(r.mine?`✓ พร้อมแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ไปต่อ ▶ (${r.cnt}/${r.total})`):'ไปต่อ ▶'}</button></div>
     <div class=card><h2>บันทึกการต่อสู้</h2><div class=log style="margin:0;flex:1;overflow:auto">${esc(G.log.join('\n'))}</div></div>
@@ -2728,15 +3141,15 @@ function vFinalChoice(){
   restoreFarmParty();G.clkOn=false;BGM.play('main');SFX.play('levelup');
   if(!G.finalVotes||G.finalVotes.length!==G.players.length)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);
   const doneQ=G.quests.filter(q=>q.done).length;
-  set(`<div class=scr><div class=hdr><h1>ชัยชนะเหนือ ${esc(G.theme.boss.name)}! <small>เลือกชะตากรรมตอนจบ</small></h1><div class=hdr-r><span class=clk>ชื่อเสียง ${G.fame} · เควสรอง ${doneQ}</span></div></div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>ชัยชนะเหนือ ${esc(G.theme.boss.name)}! <small>เลือกชะตากรรมตอนจบ</small></h1><div class=hdr-r>${timerBadgeHtml()}<span class=clk>ชื่อเสียง ${G.fame} · เควสรอง ${doneQ}</span>${leavePartyBtn()}</div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>แกนพลังแห่งม่านหมอกอยู่ตรงหน้า…</h2>
       <p>${esc(G.theme.boss.name)} ถูกโค่นลงแล้ว แต่แกนพลังโบราณยังคงส่องแสงเรืองรองตรงหน้าปาร์ตี้ การตัดสินใจครั้งนี้จะกำหนดฉากจบของเรื่องราว!</p>
       ${FINAL_CHOICES.map(c=>`<div class=abmini style="margin-bottom:6px"><b>${c.ic} ${esc(c.label)}</b><br><span class=mu>${esc(c.desc)}</span></div>`).join('')}
     </div>
     <div class=card><h2>โหวตชะตากรรมของปาร์ตี้</h2>
-      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select onchange="G.finalVotes[${i}]=this.value;if(isGuest())netSend('finalVote',this.value)"${isOnline()&&i!==NET.myIdx?' disabled':''}>${FINAL_CHOICES.map(c=>`<option value="${c.id}"${G.finalVotes&&G.finalVotes[i]===c.id?' selected':''}>${c.ic} ${esc(c.label)}</option>`).join('')}</select></div>`).join('')}</div>
-      ${(()=>{const r=readyInfo('final',false);return`<button style="width:100%" onclick="markReady('final',false,G.finalVotes[NET.myIdx])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ตัดสินชะตากรรม ▶ (${r.cnt}/${r.total})`):'ตัดสินชะตากรรม ▶'}</button>`})()}
+      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select onchange="G.finalVotes[${i}]=this.value;if(isGuest())netSend('finalVote',this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${FINAL_CHOICES.map(c=>`<option value="${c.id}"${G.finalVotes&&G.finalVotes[i]===c.id?' selected':''}>${c.ic} ${esc(c.label)}</option>`).join('')}</select></div>`).join('')}</div>
+      ${(()=>{const r=readyInfo('final',false),mi=myCombatIdx();return`<button style="width:100%" onclick="markReady('final',false,G.finalVotes[${mi}])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ตัดสินชะตากรรม ▶ (${r.cnt}/${r.total})`):'ตัดสินชะตากรรม ▶'}</button>`})()}
     </div>
   </div></div>`);
   if(isHost())netSync('vFinalChoice');
@@ -3170,5 +3583,6 @@ const SFX=(()=>{
   return{play,list:()=>['click','type','dice','hit','magic','shield','heal','buff','debuff','crit','fail','coin','craft','quest','levelup']};
 })();
 
+mountHelpBtn();
 vSetup();
 </script></body></html>
