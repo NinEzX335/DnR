@@ -1469,29 +1469,51 @@ const abilPrompt=(c,gI,gS,gSN)=>`สร้าง UNIQUE Skill และพาส
 - ${gSN?`บังคับใช้ฟิลด์ "name" ตรงตามชื่อที่ผู้เล่นตั้งเป๊ะๆ คือ "${c.skillName}" ห้ามเปลี่ยนชื่อ!`:'ตั้งชื่อสกิลให้เท่และตรงกับรายละเอียดที่ผู้เล่นเขียน'}
 - ห้ามปรับเปลี่ยน ลบ หรือลดทอนไอเดียที่ผู้เล่นเขียนมาเด็ดขาด! ยกเว้นผู้เล่นเขียนมาสั้นมากหรือไม่อธิบายอะไรเลยจึงค่อยเติมให้สมบูรณ์
 - ให้คงชื่อ คอนเซ็ปต์ และผลลัพธ์ตรงตามที่ผู้เล่นเขียนให้มากที่สุด เป็นได้ทุกแบบ (ตีหมู่ aoe, ตีหลายฮิต hits 1-5, ดูดเลือด lifesteal 0-1, เจาะเกราะ pierce, ล้างดีบัฟ cleanse, ชุบชีวิต revive, สั่งตาย instakill, ฟื้น ST staGain 0-6, ออกก่อน prio, ยั่วยุศัตรู taunt, ย้อนเวลา rewind, สลับ/เฉลี่ย % HP swapHp, ปรับโบนัสเต๋า d20 luckShift -5 ถึง 5, หรือสถานะพิเศษ confuse ให้ศัตรูตีพวกเดียวกัน / seal ผนึกสกิลศัตรู)
-- ถ้าผู้เล่นเขียนสกิลแนวเปลี่ยนร่าง / สลับโหมด / สลับอาวุธ / แคปซูล ฯลฯ ให้สร้างฟิลด์ "modes" เป็นอาเรย์ 2–4 โหมดตามที่ผู้เล่นคิด แต่ละโหมดมีโครงสร้าง: {"id":"m1","name":"ชื่อโหมด","desc":"คำอธิบายสั้น","dur":3,"cost":3,"dt":"phys|magic","el":"fire|water|wind|earth|light|dark|null","onSwitch":{"type":"damage|heal|shield|buff|debuff|none","power":0,"aoe":false,"cleanse":false,"st":null,"selfSt":null,"prio":true},"mods":{"dmgDealt":0,"dmgTaken":0,"spd":0,"eva":0,"crit":0,"toughBonus":0,"regen":0}} (คุมสมดุล: dur 2-4 เทิร์น, eva สูงสุด +12, โหมดสูงสุด 4 แบบ; ถ้าไม่ใช่สกิลสลับโหมดให้ใส่ "modes":[])
+- ถ้าผู้เล่นเขียนสกิลแนวเปลี่ยนร่าง / สลับโหมด / สลับอาวุธ / แคปซูล ฯลฯ ให้สร้างฟิลด์ "modes" เป็นอาเรย์ 2–4 โหมดตามชื่อโหมดจริงที่ผู้เล่นระบุให้ครบทุกโหมด (ห้ามนำบรรทัดคำอธิบายนำหรือหัวข้อเช่น "รายละเอียดความสามารถ:" มาสร้างเป็นโหมดที่ 1 เด็ดขาด! ให้จับเฉพาะชื่อโหมดจริง เช่นบรรทัดที่มี "ชื่อโหมด : คำอธิบาย") แต่ละโหมดมีโครงสร้าง: {"id":"m1","name":"ชื่อโหมด","desc":"คำอธิบายสั้น","dur":3,"cost":3,"dt":"phys|magic","el":"fire|water|wind|earth|light|dark|null","onSwitch":{"type":"damage|heal|shield|buff|debuff|none","power":0,"aoe":false,"cleanse":false,"st":null,"selfSt":null,"prio":true},"mods":{"dmgDealt":0,"dmgTaken":0,"spd":0,"eva":0,"crit":0,"toughBonus":0,"regen":0}} (คุมสมดุล: dur 2-4 เทิร์น, eva สูงสุด +12, โหมดสูงสุด 4 แบบ; ถ้าไม่ใช่สกิลสลับโหมดให้ใส่ "modes":[])
 - ถ้าผู้เล่นเขียนสกิลแนวนามธรรมสุดขั้ว เปลี่ยนกฎสนามรบ ย้อนเวลา หรือบิดเบือนความจริงที่ไม่ตรงกรอบสกิลปกติ ให้ตั้งค่า "abstract": true และตั้งคูลดาวน์ cond.cd = 3 หรือ 4 (พร้อมใส่ primitive ใกล้เคียงเผื่อโหมดออฟไลน์)
 - หากสกิลแกร่งมาก ให้สร้างสมดุลด้วย "เงื่อนไขก่อนใช้ (cond)" และ "เอฟเฟคหลังใช้ (afterFx)" แค่ 0–1 อย่างที่เบาและสมเหตุสมผล ห้ามใส่ผลเสียให้ตัวเองหนักกว่าผลที่ทำกับศัตรู และ selfStatus ใช้สำหรับบัฟตัวเองเท่านั้น!
 สถานะ: ${Object.keys(STATUS).join(', ')} · สถานที่สำหรับพาสซีฟ: forest, cave, river, mine, swamp, ruins, night
 ค่าพาสซีฟ: ${Object.entries(PASSIVE.keys).map(([k,v])=>`${k} ±${v.max}`).join(', ')}
 ตอบ JSON เท่านั้น ภาษาไทย:
 {"intro":"${gI?'':'บทนำที่สุ่ม'}","name":"${gSN?c.skillName:'ชื่อ UNIQUE Skill ตามที่ผู้เล่นเขียน'}","desc":"อธิบายผลตรงตามไอเดียผู้เล่น","type":"damage|heal|shield|buff|debuff|revive|drain|hybrid","dt":"phys|magic","el":"earth|water|wind|fire|light|dark หรือ null","power":1-20,"crit":false,"aoe":false,"hits":1,"lifesteal":0,"pierce":false,"cleanse":false,"revive":false,"instakill":false,"staGain":0,"prio":false,"taunt":false,"rewind":false,"swapHp":false,"luckShift":0,"abstract":false,"modes":[],"status":null,"selfStatus":null,"cond":{"dc":0,"coin":false,"doubleCoin":false,"hpBelow":0,"minTurn":0,"needBuff":false,"cd":0} (หมายเหตุ: ค่า dc ถ้ามีใช้ได้ 1-13 และถ้าสกิลโกงมาก/abstract ให้ตั้ง cd 3-4 หรือ afterFx เช่น ดีบัฟ/ข้ามเทิร์น 1 เทิร์น),"afterFx":{"hpLoss":0,"mpLoss":0,"staLoss":0,"selfSt":null,"selfStDur":2,"exhaust":false},"scale":{"STR":0,"DEX":0,"CON":0,"INT":0,"WIS":0,"CHA":0},"passive":{"name":"","desc":"","pb":{"key":0},"goodBio":["forest"],"badBio":["cave"]}}`;
-function parseOfflineModes(sk,fallbackDt){
-  const hasModeKw=/เปลี่ยนร่าง|สลับโหมด|สลับอาวุธ|แคปซูล|โหมด|ฟอร์ม|หลายร่าง/.test(sk);
+function parseOfflineModes(sk,fallbackDt,skillName=''){
+  const src=String(sk||'').trim();
+  const hasModeKw=/เปลี่ยนร่าง|สลับโหมด|สลับอาวุธ|แคปซูล|โหมด|ฟอร์ม|หลายร่าง|ไดรเวอร์/.test((skillName+' '+src));
   if(!hasModeKw)return[];
-  const lines=sk.split(/\n|;|(?=\d+[\.\)]\s*)|(?=[•\-]\s+)/).map(s=>s.trim()).filter(s=>s.length>=3);
-  const items=lines.filter(l=>/^(\d+[\.\)]|[•\-]|โหมด|ร่าง|แคปซูล|ฟอร์ม)/.test(l)).slice(0,4);
-  const srcList=items.length>=2?items:lines.slice(0,4);
+  let rawLines=src.split(/\r?\n|;/).map(s=>s.trim()).filter(Boolean);
+  rawLines=rawLines.flatMap(l=>{
+    if((l.match(/\d+[\.\)]\s+/g)||[]).length>=2)return l.split(/(?=\d+[\.\)]\s+)/).map(s=>s.trim()).filter(Boolean);
+    if((l.match(/•/g)||[]).length>=2)return l.split(/(?=•)/).map(s=>s.trim()).filter(Boolean);
+    return[l];
+  });
+  // กรองบรรทัดหัวข้อ/คำอธิบายนำออก ห้ามนำ "รายละเอียดความสามารถ:" มาสร้างเป็นโหมดที่ 1
+  const isHeaderLine=l=>{
+    const t=l.replace(/^(\d+[\.\)]|[•\-*])\s*/,'').trim();
+    if(t.length<3)return true;
+    if(/^(รายละเอียด(?:ความสามารถ|สกิล)?|ความสามารถ(?:พิเศษ)?|คำอธิบาย|เงื่อนไข|หมายเหตุ|รูปแบบ(?:การเปลี่ยนร่าง|โหมด)?|โหมดทั้งหมด|ชื่อสกิล|UNIQUE\s*Skill)\s*[:：]?/i.test(t))return true;
+    if(/[:：]\s*$/.test(t))return true;
+    if(!/^[^:：]{1,36}\s*[:：]\s*\S+/.test(t)&&/(สามารถ.*(เปลี่ยน|สลับ)|เปลี่ยนร่างได้|สลับโหมดได้|มีทั้งหมด\s*\d|แบ่งเป็น\s*\d|\d+\s*(โหมด|ร่าง|รูปแบบ|แบบ|แคปซูล|ฟอร์ม))/.test(t))return true;
+    return false;
+  };
+  const cleanLines=rawLines.filter(l=>!isHeaderLine(l));
+  const colonItems=cleanLines.filter(l=>{
+    const t=l.replace(/^(\d+[\.\)]|[•\-*])\s*/,'').trim();
+    return /^[^:：]{1,36}\s*[:：]\s*\S+/.test(t)||/^[^\-—]{1,36}\s+[\-—]\s+\S+/.test(t);
+  });
+  const kwItems=cleanLines.filter(l=>/^(\d+[\.\)]|[•\-*]|โหมด|ร่าง|แคปซูล|ฟอร์ม)/.test(l));
+  const srcList=colonItems.length>=2?colonItems.slice(0,4):(kwItems.length>=2?kwItems.slice(0,4):cleanLines.slice(0,4));
   const buildFrom=(txt,idx)=>{
-    const clean=txt.replace(/^(\d+[\.\)]|[•\-])\s*/,'').trim();
-    const parts=clean.split(/[:：\-—]/);
-    const name=(parts[0]||('โหมด '+(idx+1))).trim().slice(0,28);
-    const desc=(parts.slice(1).join(' ').trim()||clean).slice(0,110);
-    const el=/ไฟ|เพลิง/.test(clean)?'fire':/น้ำ|น้ำแข็ง/.test(clean)?'water':/ลม|วายุ|พายุ/.test(clean)?'wind':/ดิน|หิน|เกราะ/.test(clean)?'earth':/แสง|ศักดิ์สิทธิ์/.test(clean)?'light':/มืด|เงา/.test(clean)?'dark':null;
-    const isHeal=/ฮีล|ฟื้น|รักษา|ล้าง/.test(clean),isTank=/เกราะ|โล่|ถึก|ป้องกัน|รับ/.test(clean),isFast=/เร็ว|หลบ|วายุ|พริ้ว|ล่องหน/.test(clean),isBrk=/เจาะ|แตก|ทุบ|เบรก|หนัก/.test(clean);
-    const dt=(/เวท|มนต์|ธาตุ/.test(clean)||isHeal||el)?'magic':fallbackDt;
+    const clean=txt.replace(/^(\d+[\.\)]|[•\-*])\s*/,'').trim();
+    const mColon=/^([^:：]{1,36})\s*[:：]\s*(.+)$/.exec(clean);
+    const mDash=!mColon&&/^([^\-—]{1,36})\s+[\-—]\s+(.+)$/.exec(clean);
+    const name=((mColon?mColon[1]:mDash?mDash[1]:clean.split(/[:：\-—]/)[0])||('โหมด '+(idx+1))).trim().slice(0,32);
+    const desc=((mColon?mColon[2]:mDash?mDash[2]:clean.split(/[:：\-—]/).slice(1).join(' '))||clean).trim().slice(0,110);
+    const noPierce=clean.replace(/เจาะเกราะ/g,'');
+    const el=/ไฟ|เพลิง/.test(noPierce)?'fire':/น้ำ|น้ำแข็ง|วารี/.test(noPierce)?'water':/ลม|วายุ|พายุ|สตรีม|stream/i.test(noPierce)?'wind':/ดิน|หิน|ปฐพี/.test(noPierce)?'earth':/แสง|ศักดิ์สิทธิ์/.test(noPierce)?'light':/มืด|เงา/.test(noPierce)?'dark':null;
+    const isHeal=/ฮีล|ฟื้น|รักษา|ล้าง|รีคัฟ|recovery/i.test(clean),isTank=/เกราะ|โล่|ถึก|ป้องกัน|รับ|บาเรีย|barrier/i.test(noPierce),isFast=/เร็ว|หลบ|วายุ|พริ้ว|ล่องหน|สตรีม|stream/i.test(clean),isBrk=/เจาะ|แตก|ทุบ|เบรก|หนัก|อิมแพค|impact/i.test(clean);
+    const dt=(/เวท|มนต์|คาถา/.test(clean)||isHeal)?'magic':fallbackDt;
     const onSwitch=isHeal?{type:'heal',power:5,aoe:/หมู่|ทีม/.test(clean),cleanse:/ล้าง/.test(clean),st:null,selfSt:null,prio:true}
-      :isTank?{type:'shield',power:6,aoe:false,cleanse:false,st:null,selfSt:'fortify',prio:true}
+      :isTank?{type:'shield',power:6,aoe:false,cleanse:/ล้าง/.test(clean),st:null,selfSt:'fortify',prio:true}
       :isFast?{type:'buff',power:0,aoe:false,cleanse:false,st:null,selfSt:'focus',prio:true}
       :{type:'damage',power:5,aoe:/หมู่|ทั้งหมด/.test(clean),cleanse:false,st:isBrk?'vulnerable':null,selfSt:null,prio:false};
     const mods=isHeal?{dmgDealt:0,dmgTaken:-1,spd:0,eva:0,crit:0,toughBonus:0,regen:3}
@@ -1543,7 +1565,7 @@ async function submitChar(remote){
     const isConf=/สับสน|ปั่นหัว|ตีพวกเดียวกัน/.test(txtAll),isSeal=/ผนึกสกิล|ปิดสกิล|ห้ามใช้สกิล|ใบ้/.test(txtAll);
     const lShift=/เปลี่ยนดวง|ปรับโชค|บิดลูกเต๋า|เสริมดวง|ตัดดวง|อับโชค/.test(txtAll)?(/ศัตรู|ตัดดวง|อับโชค/.test(txtAll)?-3:3):0;
     const isAbs=/เปลี่ยนกฎ|บิดเบือนความจริง|ลบความจริง|หยุดเวลา|แทรกแซงมิติ|เขียนกฎใหม่|นามธรรม/.test(txtAll);
-    const modesGuess=parseOfflineModes(txtAll,isMg?'magic':'phys');
+    const modesGuess=parseOfflineModes(sk,isMg?'magic':'phys',c.skillName);
     const stGuess=isConf?'confuse':isSeal?'seal':null;
     const tpGuess=modesGuess.length?'buff':/ชุบ|ปลุก/.test(txtAll)?'revive':/ฮีล|รักษา|ฟื้นฟู/.test(txtAll)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(txtAll)?'heal':(/โล่|ป้องกัน|เกราะ/.test(txtAll)||isTaunt)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(txtAll)?'shield':(isConf||isSeal)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(txtAll)?'debuff':(isRewind||isSwap||lShift>0||isAbs)&&!/โจมตี|ฟัน|ยิง|ระเบิด/.test(txtAll)?'buff':/ดูดเลือด|สูบ/.test(txtAll)?'drain':'damage';
     const fallbackName=c.skillName||(gS?(sk.split(/[:\-\n]/)[0].trim().slice(0,32)||('พลังของ '+c.name)):ru.name);
@@ -2721,7 +2743,7 @@ function choiceLabel(i){
 function abDesc(p,a){
   const tags=abTags(a),cond=a.src==='custom'?condTxt(a.cond||a.fx):fxTxt(a.fx),aft=afterFxTxt(a.afterFx);
   const hasM=Array.isArray(a.modes)&&a.modes.length;
-  return`${a.prio?'<b style="color:var(--warn)">⚡ Priority Skill (ออกก่อน)</b><br>':''}${a.el?elTag(a.el)+' · ':''}${hasM?`<b>สลับโหมด (${a.modes.length} รูปแบบ)</b>`:`${typeLbl(a)} ≈ ${amt(p,a)} · <b style="color:${usesMp(a)?'#7cb8ff':'#7fd69a'}">ใช้ ${abCost(a)} ${abResLbl(a)}</b>`}${a.crit&&!hasM?' · คริได้':''}${a.st?` · ${STATUS[a.st].n}`:''}${tags?' · '+tags:''}<br>${esc(a.desc)}<br><span class=mu>ตัวคูณ ${scTxt(a.sc)} · เงื่อนไข: ${cond}${aft?' · ผลหลังใช้: '+aft:''}</span>${abModesHtml(a)}`;
+  return`${a.prio?'<b style="color:var(--warn)">⚡ Priority Skill (ออกก่อน)</b><br>':''}${a.el?elTag(a.el)+' · ':''}${hasM?`<b>สลับโหมด (${a.modes.length} รูปแบบ)</b>`:`${typeLbl(a)} ≈ ${amt(p,a)} · <b style="color:${usesMp(a)?'#7cb8ff':'#7fd69a'}">ใช้ ${abCost(a)} ${abResLbl(a)}</b>`}${a.crit&&!hasM?' · คริได้':''}${a.st?` · ${STATUS[a.st].n}`:''}${tags?' · '+tags:''}<br>${esc(a.desc)}<br><span class=mu>ตัวคูณ ${scTxt(a.sc)} · เงื่อนไข: ${cond}${aft?' · ผลหลังใช้: '+aft:''}</span>${hasM?'<br><span style="color:#d6c7ff">แตะแถวสกิลด้านบนเพื่อเปิด/ปิดรายการโหมดย่อย แล้วแตะเลือกโหมดที่ต้องการ</span>':''}`;
 }
 function basicRange(p){const D=der(p),b=bonus(p,'atk'),dt=(EQUIP[p.eq.weapon]||{}).dt||'phys';let lo=1+b,hi=6+b;
   if(dt==='phys'){lo+=D.physBase;hi+=D.physBase}else{lo=Math.round(lo*(1+D.magAmp/100));hi=Math.round(hi*(1+D.magAmp/100))}return[lo,hi,dt,D]}
@@ -2729,7 +2751,6 @@ function aliveTgt(){const U=G.ui;if(G.enemies[U.tgt]&&G.enemies[U.tgt].hp>0)retu
 function panelHtml(){
   const U=G.ui,p=G.players[U.sel],e=aliveTgt(),curPick=U.picked[U.sel]?G.choice[U.sel]:null,curBase=choiceBase(curPick);
   const foot=`<div class=pfoot><button onclick=closePanel() style="background:#35506b;color:#fff">กลับ</button></div>`;
-  const hov=j=>`onmouseenter="const d=$('#pdesc');if(d&&window._pdescs&&window._pdescs[${j}]!=null)d.innerHTML=window._pdescs[${j}]"`;
   if(U.panel==='allyPick'&&U.allyPick){
     const ap=U.allyPick,wantDead=ap.targetType==='dead_ally';
     const rows=G.players.map((m,idx)=>{
@@ -2753,34 +2774,40 @@ function panelHtml(){
   if(U.panel==='skill'){
     const hasDown=G.players.some(isPlayerDead);
     const gate=(a)=>a.src==='custom'?uniqueGateErr(p,a):'';
-    const deadErr=(a)=>getTargetType(a)==='dead_ally'&&!hasDown?'ไม่มีเพื่อนที่หมดสติในปาร์ตี้':'';
-    const off=(a,j)=>!canPayAb(p,a)||p.cds[j]>1||!!gate(a)||!!deadErr(a);
+    const deadErr=(a)=>!(Array.isArray(a.modes)&&a.modes.length)&&getTargetType(a)==='dead_ally'&&!hasDown?'ไม่มีเพื่อนที่หมดสติในปาร์ตี้':'';
+    const off=(a,j)=>{
+      const hasM=Array.isArray(a.modes)&&a.modes.length>0;
+      const affordable=hasM?a.modes.some(m=>canPayAb(p,a,m)):canPayAb(p,a);
+      return !affordable||p.cds[j]>1||!!gate(a)||!!deadErr(a);
+    };
     window._pdescs=p.abs.map((x,j)=>{const gErr=gate(x)||deadErr(x);return abDesc(p,x)+(gErr?`<br><b style="color:var(--hp)">เงื่อนไขยังไม่ครบ: ${esc(gErr)}</b>`:'')});
     const row=(a,j)=>{
       const hasM=Array.isArray(a.modes)&&a.modes.length>0,tt=getTargetType(a);
       const code='a'+j,isSel=hasM?(abIdx(curPick)===j):(curBase===code),dis=off(a,j)&&!isSel;
-      const expanded=hasM&&(U.modeSkill===j||isSel);
+      const expanded=hasM&&U.modeSkill===j;
       const needPick=!hasM&&(tt==='single_ally'||tt==='dead_ally');
       const modeBtns=expanded?`<div class=modebox>${a.modes.map((m,mi)=>{
         const mCode=`a${j}:${mi}`,mSel=curBase===mCode,isAct=!!(p.form&&p.form.id===m.id);
         const mOs=m.onSwitch||{},mNeedAlly=!mOs.aoe&&(mOs.type==='heal'||mOs.type==='revive'),mTt=mOs.type==='revive'?'dead_ally':'single_ally';
-        const mDis=(!canPayAb(p,a,m)||p.cds[j]>1||!!gate(a)||(mTt==='dead_ally'&&!hasDown))&&!mSel;
+        const mCanPay=canPayAb(p,a,m);
+        const mDis=(!mCanPay||p.cds[j]>1||!!gate(a)||(mOs.type==='revive'&&!hasDown))&&!mSel;
         const rCol=usesMp(a,m)?'#7cb8ff':'#7fd69a';
         const brief=[modeSwitchTxt(m.onSwitch),modeModTxt(m.mods)].filter(Boolean).join(' · ')||m.desc;
-        const mAct=mDis?`pickRow(${j})`:(mSel?'cancelPick()':(mNeedAlly?`openAllyPick('${mCode}','${mTt}','skill',${j},${mi})`:`setPick('${mCode}')`));
-        return`<button type=button class="modebtn${isAct?' act':''}${mSel?' on':''}${mDis?' off':''}" onclick="event.stopPropagation();${mAct}">
+        const mAct=mSel?'cancelPick()':(mNeedAlly?`openAllyPick('${mCode}','${mTt}','skill',${j},${mi})`:`setPick('${mCode}')`);
+        return`<button type=button class="modebtn${isAct?' act':''}${mSel?' on':''}${mDis?' off':''}"${mDis?' disabled':` onclick="event.stopPropagation();${mAct}"`}>
           <div style="display:flex;justify-content:space-between;gap:4px;align-items:center">
             <b style="font-size:12px;color:${isAct?'#e7dcff':'#fff'}">${isAct?'⚡ ':''}${esc(m.name)}</b>
             <span style="color:${rCol};font-size:11px;white-space:nowrap">${abCost(a,m)} ${abResLbl(a,m)}</span>
           </div>
           <div class=mu style="font-size:11px">${esc(brief)} (${m.dur}t)</div>
+          ${!mCanPay&&!mSel?`<span class=badge style="background:#552328;color:#ffb4b4;align-self:flex-start">${abResLbl(a,m)} ไม่พอ</span>`:''}
           ${isAct?'<span class=badge style="background:#3c2a6e;color:#e7dcff;align-self:flex-start">กำลังเปิดอยู่</span>':''}
           ${mSel?'<span class=badge style="background:var(--warn);color:#1a1304;align-self:flex-start">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}
         </button>`;
       }).join('')}</div>`:'';
       const costTxt=hasM?`${a.modes.length} โหมด ${expanded?'▲':'▼'}`:`${abCost(a)} ${abResLbl(a)}`;
       const onClick=hasM?`toggleModeSkill(${j})`:(dis?`pickRow(${j})`:(isSel?'cancelPick()':(needPick?`openAllyPick('${code}','${tt}','skill',${j})`:`setPick('${code}')`)));
-      return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" ${hov(j)} onclick="${onClick}"><span class="ic ${a.type==='damage'?(a.dt==='magic'?'m':'p'):a.type==='heal'?'h':'s'}"></span><b>${esc(a.name)}${a.prio?' <span class="badge pri">⚡PRI</span>':''}${hasM&&p.form&&a.modes.some(m=>m.id===p.form.id)?` <span class="badge" style="background:#31265a;color:#e7dcff">⚡ ${esc(p.form.name)} (${p.form.dur}t)</span>`:''}${!hasM&&isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}${p.cds[j]>1?` <small class=mu>พัก ${p.cds[j]-1}</small>`:''}</b><span style="color:${hasM?'#d6c7ff':(usesMp(a)?'#7cb8ff':'#7fd69a')}">${costTxt}</span></div>${modeBtns}`;
+      return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" onclick="${onClick}"><span class="ic ${a.type==='damage'?(a.dt==='magic'?'m':'p'):a.type==='heal'?'h':'s'}"></span><b>${esc(a.name)}${a.prio?' <span class="badge pri">⚡PRI</span>':''}${hasM&&p.form&&a.modes.some(m=>m.id===p.form.id)?` <span class="badge" style="background:#31265a;color:#e7dcff">⚡ ${esc(p.form.name)} (${p.form.dur}t)</span>`:''}${!hasM&&isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}${p.cds[j]>1?` <small class=mu>พัก ${p.cds[j]-1}</small>`:''}</b><span style="color:${hasM?'#d6c7ff':(usesMp(a)?'#7cb8ff':'#7fd69a')}">${costTxt}</span></div>${modeBtns}`;
     };
     const showIdx=Math.min(U.pick,p.abs.length-1);
     return`<div class=ovl><div class=pnl><h3>สกิล · ${esc(p.name)} <small class=mu>ST ${p.sta}/${p.staMax} · MP ${p.mp??0}/${p.mpMax??0}</small></h3>
@@ -2797,7 +2824,7 @@ function panelHtml(){
     const r=rows[U.pick]||rows[0];
     return`<div class=ovl><div class=pnl><h3>ทั่วไป · ${esc(p.name)} <small class=mu>ST ${p.sta}/${p.staMax}</small></h3>
     <div class=sec><span>การกระทำทั่วไป (แตะเพื่อยืนยันทันที)</span><span>ST</span></div>
-    ${rows.map((x,j)=>{const isSel=curBase===x[0],dis=x[3]&&!isSel;return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" ${hov(j)} onclick="${dis?`pickRow(${j})`:`setPick('${x[0]}')`}"><span class="ic ${x[0]==='atk'?(dt==='magic'?'m':'p'):x[0]==='grd'?'s':'g'}"></span><b>${x[1]}${isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}</b><span>${x[2]}</span></div>`}).join('')}
+    ${rows.map((x,j)=>{const isSel=curBase===x[0],dis=x[3]&&!isSel;return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" onclick="${dis?`pickRow(${j})`:`setPick('${x[0]}')`}"><span class="ic ${x[0]==='atk'?(dt==='magic'?'m':'p'):x[0]==='grd'?'s':'g'}"></span><b>${x[1]}${isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}</b><span>${x[2]}</span></div>`}).join('')}
     <div id=pdesc class=desc>${r[4]}</div>${foot}</div></div>`;
   }
   const hasDown=G.players.some(isPlayerDead);
@@ -2807,7 +2834,7 @@ function panelHtml(){
   const ir=iRows[U.pick]||iRows[0];
   return`<div class=ovl><div class=pnl><h3>ไอเทม · ${esc(p.name)}</h3>
   <div class=sec><span>ไอเทมส่วนตัว (แตะเพื่อเลือกเป้าหมาย)</span><span>จำนวน</span></div>
-  ${iRows.map((x,j)=>{const isSel=curBase===x[0],dis=x[3]&&!isSel;const act=dis?`pickRow(${j})`:(isSel?'cancelPick()':`openAllyPick('${x[0]}','${x[5]}','item')`);return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" ${hov(j)} onclick="${act}"><span class="ic h"></span><b>${x[1]}${isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}</b><span>×${x[2]}</span></div>`}).join('')}
+  ${iRows.map((x,j)=>{const isSel=curBase===x[0],dis=x[3]&&!isSel;const act=dis?`pickRow(${j})`:(isSel?'cancelPick()':`openAllyPick('${x[0]}','${x[5]}','item')`);return`<div class="it${isSel||U.pick===j?' on':''}${dis?' off':''}" onclick="${act}"><span class="ic h"></span><b>${x[1]}${isSel?' <span class=badge style="background:var(--warn);color:#1a1304">เลือกอยู่ · แตะซ้ำยกเลิก</span>':''}</b><span>×${x[2]}</span></div>`}).join('')}
   <div id=pdesc class=desc>${ir[4]}</div>${foot}</div></div>`;
 }
 function popHtml(){
