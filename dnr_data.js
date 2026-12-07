@@ -3,7 +3,7 @@
    - REACTIONS ปฏิกิริยาธาตุเมื่อตีผสม 2 ธาตุบนเป้าหมายเดียว
    - BIO       เพิ่ม weak (จุดอ่อนธาตุของมอนในพื้นที่) และ tough (เกจเกราะ Toughness) */
 window.DNR_DATA={
-TUNE:{potHeal:7,potSta:5,potCost:8,restCost:5,campCost:12,churchRevive:20,reviveCost:45,fleeDC:12,hitDC:8,staAtk:1,staAbl:2,guardSta:2,chargeSta:5,eHit:6,
+TUNE:{potHeal:7,potSta:5,potMp:10,potCost:8,restCost:5,campCost:12,churchRevive:20,reviveCost:45,fleeDC:12,hitDC:8,staAtk:1,staAbl:2,guardSta:2,chargeSta:5,chargeMp:5,nonMpRegen:2,eHit:6,
   classPick:7, intSense:16, weakSense:15,
   travelMin:45, exploreMin:30, nightStart:18, nightEnd:6,
   nightHp:1.15, nightAtk:1.2, nightDc:2, campAmbushDay:.20, campAmbushNight:.45, guardDrop:.15,
@@ -444,7 +444,7 @@ RANDOM_INTRO:[
  'ศึกษาซากอารยธรรมแอสทรามาตั้งแต่เด็ก ชอบออกสำรวจยามค่ำคืนแต่ไม่ถูกกับหนองน้ำชื้นแฉะ',
  'เคยเป็นนักเดินเรือแห่งเมืองท่าลูนาเรีย อ่านทางน้ำและดวงดาวแม่นยำ แต่ไม่ถนัดพื้นที่แคบ'],
 
-DER:{hpBase:10,hpPerLv:3,hpPerCon:.8,staBase:9,staPerCon:.25,staPerLv:.4,
+DER:{hpBase:10,hpPerLv:3,hpPerCon:.8,staBase:9,staPerCon:.25,staPerLv:.4,mpBase:8,mpPerInt:1,mpPerLv:.6,
  spdBase:10,spdPerDex:1.5,
  physBase:.3,pdef:.3,mdef:.3,defCap:55,
  crit:.6,critLuck:.8,critCap:70,critDmg:150,critDmgDex:1.2,
@@ -469,5 +469,5 @@ ENDINGS:[
 ],
 
 STAT_HINT:{STR:'ดาเมจต้นกายภาพ +0.3/แต้ม · ป้องกันกายภาพ +0.3%/แต้ม',DEX:'SPD +1.5/แต้ม · คริเรท +0.6%/แต้ม · คริเดม +1.2%/แต้ม',CON:'HP +0.8/แต้ม · สตามินา +0.25/แต้ม',
- INT:'ดาเมจสกิลเวทย์ +0.6%/แต้ม · ป้องกันเวทย์ +0.3%/แต้ม',WIS:'ฟื้นฟู/โล่ +1%/แต้ม · ต้านสถานะ 1.2%/แต้ม',CHA:'ส่วนลดร้านค้า 0.8%/แต้ม · โชค +0.5/แต้ม (1 โชค = คริ +0.8%)'}
+ INT:'MP สูงสุด +1/แต้ม · ดาเมจสกิลเวทย์ +0.6%/แต้ม · ป้องกันเวทย์ +0.3%/แต้ม',WIS:'ฟื้นฟู/โล่ +1%/แต้ม · ต้านสถานะ 1.2%/แต้ม',CHA:'ส่วนลดร้านค้า 0.8%/แต้ม · โชค +0.5/แต้ม (1 โชค = คริ +0.8%)'}
 };
