@@ -224,7 +224,8 @@ const {TUNE,ELEM,REACTIONS,RELICS,BOSS_MECHS,BOSS_UNIQUE_SKILLS,CLASSES_T2,ACT2_
 const d=n=>1+Math.floor(Math.random()*n),mod=v=>Math.floor((v-10)/2),sg=m=>m>=0?'+'+m:''+m;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const set=h=>app.innerHTML=h, warn=()=>G.warn?`<div class=warn>${esc(G.warn)}</div>`:'';
+let LOADING_BASE='',LOADING_ON=false;
+const set=h=>{LOADING_ON=false;return app.innerHTML=h}, warn=()=>G.warn?`<div class=warn>${esc(G.warn)}</div>`:'';
 const STATS=['STR','DEX','CON','INT','WIS','CHA'],BUDGET=4;
 const G={key:'',model:'gemini-4-hydrogen',n:2,players:[],log:[],warn:'',node:0,prog:0,route:'forest',stepsSinceFork:0,forkNow:false,campKits:1,day:1,min:600,clkOn:false,seenMoves:{},mats:{},quests:[],fame:0,buyer:0,tFrom:0,tTo:1,sheetTab:'stat',enemies:[],used:{},votes:[],setupMode:'local',chatLog:[],chatOpen:false,relics:[],allPlayers:null,farmCrew:[],useBots:true,ready:{},evRes:null,act1Choice:null,promoDone:{},partyDiceMod:0,foeDiceMod:0,domain:null,stateVersion:0,timer:null};
 
@@ -1158,69 +1159,130 @@ function chatBoxHtml(){
 
 /* ---------- AI adapter ---------- */
 const AI_DEFAULT_MODEL='gemini-4-hydrogen';
-const AI_FALLBACKS=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+const AI_FALLBACKS=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
+const AI_FAST_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
 const AI_MODELS=[AI_DEFAULT_MODEL,...AI_FALLBACKS];
-const AI_COOLDOWN={},AI_DEAD={};
+const AI_TIMEOUT_MS=15000;
+const AI_COOLDOWN={},AI_COOLDOWN_KIND={},AI_DEAD={},AI_NO_THINK={};
 let AI_LAST_KEY='';
-async function ai(prompt,check){
+function buildGenCfg(mdl,allowThink=true){
+  const cfg={responseMimeType:'application/json',temperature:1};
+  if(!allowThink||AI_NO_THINK[mdl])return cfg;
+  if(/^gemini-2\.5/i.test(mdl))cfg.thinkingConfig={thinkingBudget:0};
+  else cfg.thinkingConfig={thinkingLevel:'minimal'};
+  return cfg;
+}
+async function ai(prompt,check,opts){
   if(!G.key){G.warn='โหมดออฟไลน์: ไม่มี API key จึงใช้ข้อความสำเร็จรูป';return null}
-  if(G.key!==AI_LAST_KEY){AI_LAST_KEY=G.key;Object.keys(AI_COOLDOWN).forEach(k=>delete AI_COOLDOWN[k])}
-  const models=[...new Set([G.model,...AI_FALLBACKS])];
+  if(G.key!==AI_LAST_KEY){
+    AI_LAST_KEY=G.key;
+    Object.keys(AI_COOLDOWN).forEach(k=>{delete AI_COOLDOWN[k];delete AI_COOLDOWN_KIND[k]});
+  }
+  const o=opts||{};
+  const timeoutMs=Math.max(1000,+o.timeoutMs||AI_TIMEOUT_MS);
+  const fastList=AI_FAST_MODELS.filter(m=>!AI_DEAD[m]);
+  const baseOrder=o.fast?[...fastList,G.model,...AI_FALLBACKS]:[G.model,...AI_FALLBACKS];
+  const queue=[...new Set(baseOrder.filter(Boolean))];
   G.warn='';
-  const tryModel=async mdl=>{
+  const tryModel=async(mdl,allowThink=true)=>{
+    const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+    let timedOut=false,timer=null;
+    const timeoutP=new Promise((_,rej)=>{
+      timer=setTimeout(()=>{
+        timedOut=true;
+        if(ctrl)try{ctrl.abort()}catch(e){}
+        const err=new Error('AI timeout');err.name='AbortError';rej(err);
+      },timeoutMs);
+    });
     try{
-      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent`,{method:'POST',
-        headers:{'Content-Type':'application/json','x-goog-api-key':G.key},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1}})});
-      const j=await r.json().catch(()=>({}));
+      const r=await Promise.race([
+        fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent`,{
+          method:'POST',
+          headers:{'Content-Type':'application/json','x-goog-api-key':G.key},
+          body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:buildGenCfg(mdl,allowThink)}),
+          signal:ctrl?ctrl.signal:undefined
+        }),
+        timeoutP
+      ]);
+      const j=await Promise.race([r.json().catch(()=>({})),timeoutP]);
       if(!r.ok){
         const msg=(j.error&&j.error.message)||String(r.status);
+        if(r.status===400&&allowThink&&!AI_NO_THINK[mdl]&&/thinking|unknown name|generationConfig|budget|level|not supported/i.test(msg)){
+          AI_NO_THINK[mdl]=true;
+          clearTimeout(timer);timer=null;
+          return await tryModel(mdl,false);
+        }
         if(r.status===401||r.status===403||/api key not valid|invalid api key/i.test(msg)){
           G.err=`[${mdl}] ${msg}`;
           return{authFail:true};
         }
         if(r.status===404||/not found|no longer available|deprecated|not supported/i.test(msg)){
           AI_DEAD[mdl]=true;G.err=`[${mdl}] ${msg}`;
-          return{ok:false};
+          return{ok:false,dead:true};
         }
         if(r.status===429||/quota|rate.?limit|resource.?exhausted/i.test(msg)){
-          AI_COOLDOWN[mdl]=Date.now()+45000;G.err=`[${mdl}] ${msg}`;
-          return{ok:false};
+          AI_COOLDOWN[mdl]=Date.now()+45000;AI_COOLDOWN_KIND[mdl]='429_503';G.err=`[${mdl}] ${msg}`;
+          return{ok:false,retryable:true};
         }
         if(r.status===503||/high demand|overloaded|unavailable/i.test(msg)){
-          AI_COOLDOWN[mdl]=Date.now()+15000;G.err=`[${mdl}] ${msg}`;
-          return{ok:false};
+          AI_COOLDOWN[mdl]=Date.now()+15000;AI_COOLDOWN_KIND[mdl]='429_503';G.err=`[${mdl}] ${msg}`;
+          return{ok:false,retryable:true};
         }
         G.err=`[${mdl}] ${msg}`;
         return{ok:false};
       }
-      const t=j.candidates[0].content.parts.map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();
-      const o=JSON.parse(t);
-      if(check(o)){delete AI_COOLDOWN[mdl];return{ok:true,data:o}}
+      const parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
+      const t=parts.filter(p=>!p.thought).map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();
+      const parsed=JSON.parse(t);
+      if(check(parsed)){delete AI_COOLDOWN[mdl];delete AI_COOLDOWN_KIND[mdl];return{ok:true,data:parsed}}
       G.err=`[${mdl}] JSON ไม่ตรง schema`;
-      return{ok:false};
+      return{ok:false,schemaFail:true};
     }catch(e){
+      if(timedOut||(e&&e.name==='AbortError')){
+        AI_COOLDOWN[mdl]=Date.now()+20000;AI_COOLDOWN_KIND[mdl]='timeout';
+        G.err=`[${mdl}] หมดเวลา (${Math.round(timeoutMs/1000)} วิ)`;
+        return{ok:false,timedOut:true};
+      }
       G.err=e instanceof TypeError?'เชื่อมต่อ Google ไม่ได้ (เครือข่ายหรือส่วนเสริมของเบราว์เซอร์บล็อก)':`[${mdl}] ${e.message}`;
-      return{ok:false};
+      return{ok:false,schemaFail:e instanceof SyntaxError};
+    }finally{
+      if(timer)clearTimeout(timer);
     }
   };
-  // Pass 1: ลองเฉพาะโมเดลที่ยังไม่พังถาวรและพ้น cooldown แล้ว
-  const now=Date.now();
-  for(let mi=0;mi<models.length;mi++){
-    const mdl=models[mi];
-    if(AI_DEAD[mdl]||now<(AI_COOLDOWN[mdl]||0))continue;
-    const res=await tryModel(mdl);
+  // Pass 1: ลองทีละโมเดล (โมเดลละ 1 ครั้ง) ถ้าตัวหลักติด timeout ให้รีบสลับไปรุ่น flash-lite ทันที
+  const now=Date.now(),tried=new Set(),retry429_503=[];
+  let hadSchemaOrTimeout=false;
+  while(queue.length){
+    const mdl=queue.shift();
+    if(tried.has(mdl)||AI_DEAD[mdl])continue;
+    if(now<(AI_COOLDOWN[mdl]||0)){
+      if(AI_COOLDOWN_KIND[mdl]==='429_503')retry429_503.push(mdl);
+      continue;
+    }
+    tried.add(mdl);
+    if(typeof setLoadingModel==='function')setLoadingModel(mdl);
+    const res=await tryModel(mdl,true);
     if(res.authFail){G.warn='API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน: '+G.err;return null}
     if(res.ok)return res.data;
+    if(res.retryable)retry429_503.push(mdl);
+    if(res.schemaFail||res.timedOut)hadSchemaOrTimeout=true;
+    if(res.timedOut&&!AI_FAST_MODELS.includes(mdl)){
+      const fastRest=queue.filter(m=>AI_FAST_MODELS.includes(m));
+      const slowRest=queue.filter(m=>!AI_FAST_MODELS.includes(m));
+      queue.length=0;queue.push(...fastRest,...slowRest);
+      if(queue[0]&&typeof setLoadingModel==='function')setLoadingModel(queue[0],'รุ่นหลักช้า สลับไปรุ่นไวกว่า…');
+    }
   }
-  // Pass 2 (Re-sweep): ถ้ารอบแรกไม่ผ่านเลย (หรือติด cooldown ทุกตัว) รอ 1500ms แล้วไล่เช็กทุกตัวที่ยังไม่ตายใหม่อีก 1 รอบ
-  const live=models.filter(m=>!AI_DEAD[m]);
-  if(live.length){
+  // Pass 2 (Re-sweep): ทำเฉพาะเมื่อติด 429/503 เท่านั้น ห้ามวนซ้ำถ้าติด schema หรือ timeout
+  const sweepList=[...new Set(retry429_503)].filter(m=>!AI_DEAD[m]);
+  if(sweepList.length&&!hadSchemaOrTimeout){
+    if(typeof setLoadingModel==='function')setLoadingModel(sweepList[0],'ติดคิว 429/503 กำลังลองใหม่…');
     await new Promise(res=>setTimeout(res,1500));
-    for(let mi=0;mi<live.length;mi++){
-      const mdl=live[mi];
+    for(let mi=0;mi<sweepList.length;mi++){
+      const mdl=sweepList[mi];
       if(AI_DEAD[mdl])continue;
-      const res=await tryModel(mdl);
+      if(typeof setLoadingModel==='function')setLoadingModel(mdl,'ลองใหม่ (429/503)…');
+      const res=await tryModel(mdl,true);
       if(res.authFail){G.warn='API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน: '+G.err;return null}
       if(res.ok)return res.data;
     }
@@ -1836,7 +1898,7 @@ async function submitChar(remote){
   c.carch=t.classes.find(x=>x.name===c.cls).arch;c.rarch=t.races.find(x=>x.name===c.race).arch;
   const gI=!!c.intro,gSN=!!c.skillName,gS=!!c.skill,hasSk=gSN||gS;c.rI=!gI;c.rS=!hasSk;
   loading('AI กำลังสร้าง UNIQUE Skill และพาสซีฟ…');
-  let a=await ai(abilPrompt(c,gI,gS,gSN),o=>o&&o.name&&(isFinite(+o.power)||(Array.isArray(o.modes)&&o.modes.length>=2)));
+  let a=await ai(abilPrompt(c,gI,gS,gSN),o=>!!(o&&o.name&&(isFinite(+o.power)||o.abstract||(Array.isArray(o.modes)&&o.modes.length))));
   if(a&&gSN)a.name=c.skillName;
   if(!gI)c.intro=String((a&&a.intro)||pk(RANDOM_INTRO)).slice(0,400);
   if(!a){
@@ -2090,7 +2152,25 @@ const dmgTo=(src,tgt,dm)=>{
   return Math.max(1,Math.round(flat*mult));
 };
 const bar=()=>`<div class=barline><span>บท ${chLbl(G.node)} (${G.node+1}/${NODES.length}) · ทองรวม ${totalGold()} · ยา ${totalPots()} · แคมป์ ${G.campKits} · วัตถุดิบ ${totalMats()} · ชื่อเสียง ${G.fame}</span><span>${G.players.map(p=>`${esc(p.name)}${p.isBot?'[บอท]':''} Lv${p.lv} (${p.hp}/${p.max} HP · ${p.sta}/${p.staMax} ST · ${p.mp??0}/${p.mpMax??0} MP · ${p.gold}G)`).join(' · ')}</span></div>`;
-const loading=t=>set(`<div class=center-wrap><div class=card style="text-align:center">${t}</div></div>`);
+function loading(t,modelHint=''){
+  LOADING_BASE=String(t||'กำลังโหลด…');
+  const txt=modelHint?`${LOADING_BASE} (${modelHint})`:LOADING_BASE;
+  set(`<div class=center-wrap><div class=card style="text-align:center"><div id=loadTxt>${esc(txt)}</div><div id=loadSub class=mu style="font-size:12px;margin-top:6px">${modelHint?'กำลังรอคำตอบจาก AI (ตัดจบอัตโนมัติใน 15 วิ)…':''}</div></div></div>`);
+  LOADING_ON=true;
+}
+function setLoadingModel(mdl,note=''){
+  if(!LOADING_ON)return;
+  const full=`${LOADING_BASE} (${mdl}${note?' · '+note:''})`;
+  const subTxt=note||'กำลังรอคำตอบจาก AI (ตัดจบอัตโนมัติใน 15 วิ)…';
+  const el=$('#loadTxt'),sub=$('#loadSub');
+  if(el){
+    el.textContent=full;
+    if(sub)sub.textContent=subTxt;
+  }else{
+    set(`<div class=center-wrap><div class=card style="text-align:center"><div id=loadTxt>${esc(full)}</div><div id=loadSub class=mu style="font-size:12px;margin-top:6px">${esc(subTxt)}</div></div></div>`);
+    LOADING_ON=true;
+  }
+}
 const fxTxt=fx=>{const t=[];if(fx.hp)t.push(`เสีย HP ${fx.hp}`);if(fx.sta)t.push(`เสียสตามินาเพิ่ม ${fx.sta}`);if(fx.cd)t.push(`พัก ${fx.cd} เทิร์น`);
   if(fx.coin)t.push('ทอยหัวก้อย');if(fx.dc)t.push(`ทอย d20 ≥ ${fx.dc}`);if(fx.fail)t.push(`พลาดได้ ${Math.round(fx.fail*100)}%`);if(fx.self)t.push('ติด '+Object.entries(fx.self).map(([k,v])=>STATUS[k].n+' '+v+' เทิร์น').join(', '));return t.join(' · ')||'ไม่มี'};
 function majority(a){const c={};a.forEach(v=>c[v]=(c[v]||0)+1);const m=Math.max(...Object.values(c)),top=Object.keys(c).filter(k=>c[k]===m);return{win:top[Math.floor(Math.random()*top.length)],c,tie:top.length>1}}
@@ -2187,7 +2267,7 @@ function roll(label,sides=20,auto=false,ownerIdx=null){return new Promise(res=>{
   mountDiceUI({id,label:lbl,sides:s,r,auto,ownerIdx,onFinish:res});
 })}
 async function rumor(){
-  const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ชาวบ้านคนหนึ่งกระซิบเบาะแสหรือข่าวลือสั้น ๆ 1-2 ประโยคที่เชื่อมโยงกับเรื่องราวและอันตรายข้างหน้า (บอสคือ "${G.theme.boss.name}") ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string');
+  const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ชาวบ้านคนหนึ่งกระซิบเบาะแสหรือข่าวลือสั้น ๆ 1-2 ประโยคที่เชื่อมโยงกับเรื่องราวและอันตรายข้างหน้า (บอสคือ "${G.theme.boss.name}") ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string',{fast:true});
   return o?o.text:'ชาวบ้านกระซิบว่า ระหว่างทางมีทางแยกหลายสาย ทั้งป่า ถ้ำ และแม่น้ำ แถมบางครั้งก็มีคนเดินทางที่กำลังเดือดร้อนรอความช่วยเหลืออยู่';
 }
 
@@ -2362,7 +2442,7 @@ async function startNpc(){
   const fb=NPCS[Math.floor(Math.random()*NPCS.length)];
   const q=Math.random()<.55?pickSideQuest():null;
   const hasProblem=!!q;
-  const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ปาร์ตี้เจอบุคคล (NPC) ระหว่างเดินทาง สร้าง NPC 1 คน ${hasProblem?`โดย NPC คนนี้กำลังมีปัญหาและเปรยออกมาเป็นนัย ๆ ในคำทักทายเกี่ยวกับ "${q.title}" (${q.type==='puzzle'?'แทรกคำใบ้เป็นนัย ๆ: '+q.hint:'บอกใบ้ว่ามีอสูรอยู่แถว '+BIO[q.bio].n})`:'โดย NPC คนนี้ไม่มีปัญหาหรือภารกิจใด ๆ แค่เดินทางผ่านมาเฉย ๆ ห้ามพูดถึงปัญหาหรือขอให้ช่วย'} ตอบ JSON {"name":"ชื่อ","role":"บทบาทสั้น ๆ","greet":"คำทักทาย 1-2 ประโยค"}`,x=>x&&x.name&&x.greet);
+  const o=await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ปาร์ตี้เจอบุคคล (NPC) ระหว่างเดินทาง สร้าง NPC 1 คน ${hasProblem?`โดย NPC คนนี้กำลังมีปัญหาและเปรยออกมาเป็นนัย ๆ ในคำทักทายเกี่ยวกับ "${q.title}" (${q.type==='puzzle'?'แทรกคำใบ้เป็นนัย ๆ: '+q.hint:'บอกใบ้ว่ามีอสูรอยู่แถว '+BIO[q.bio].n})`:'โดย NPC คนนี้ไม่มีปัญหาหรือภารกิจใด ๆ แค่เดินทางผ่านมาเฉย ๆ ห้ามพูดถึงปัญหาหรือขอให้ช่วย'} ตอบ JSON {"name":"ชื่อ","role":"บทบาทสั้น ๆ","greet":"คำทักทาย 1-2 ประโยค"}`,x=>x&&x.name&&x.greet,{fast:true});
   let greet=o?o.greet:fb.greet;
   if(!o&&hasProblem)greet+=` (ดูเหมือนเขาจะกลุ้มใจเรื่องบางอย่าง... "${q.type==='puzzle'?'ข้าเจอบันทึกปริศนาประหลาดแต่ไขไม่ออกเสียที':'แถว'+BIO[q.bio].n+'มีเรื่องเดือดร้อนเกิดขึ้นน่ะ'}")`;
   G.npc={name:String((o&&o.name)||fb.name).slice(0,40),role:String((o&&o.role)||fb.role).slice(0,40),hasProblem,quest:q,qOffered:false,qGiven:false,turns:0,done:false,spk:0,msgs:[{k:'npc',who:(o&&o.name)||fb.name,txt:greet}]};
@@ -2428,7 +2508,7 @@ const sendNpc=once(async(remoteTxt)=>{
   if(N.hasProblem&&!N.qOffered&&!N.qGiven&&askingProblem&&N.quest){
     N.qOffered=true;
     const q=N.quest;
-    const aiOffer=await ai(`คุณสวมบทบาทเป็น NPC "${N.name}" (${N.role}) ในเกม D&D ภาษาไทย ผู้เล่นถามว่า "<player_text>${txt}</player_text>" เล่าปัญหาเกี่ยวกับ "${q.title}" (${q.desc} · คำใบ้: ${q.hint}) แบบเป็นธรรมชาติ 2-3 ประโยค แล้วถามว่าปาร์ตี้สนใจจะรับช่วยไหม (ห้ามพูดเหมือนเขารับปากแล้ว) ตอบ JSON {"reply":""}`,o=>o&&typeof o.reply==='string');
+    const aiOffer=await ai(`คุณสวมบทบาทเป็น NPC "${N.name}" (${N.role}) ในเกม D&D ภาษาไทย ผู้เล่นถามว่า "<player_text>${txt}</player_text>" เล่าปัญหาเกี่ยวกับ "${q.title}" (${q.desc} · คำใบ้: ${q.hint}) แบบเป็นธรรมชาติ 2-3 ประโยค แล้วถามว่าปาร์ตี้สนใจจะรับช่วยไหม (ห้ามพูดเหมือนเขารับปากแล้ว) ตอบ JSON {"reply":""}`,o=>o&&typeof o.reply==='string',{fast:true});
     const reply=aiOffer?aiOffer.reply:(q.type==='puzzle'?`คืออย่างนี้... ข้าเจอบันทึกปริศนาเรื่อง "${q.title}" คำใบ้เขียนไว้ว่า ${q.hint} ข้าคิดเท่าไหร่ก็ไม่ออก พวกเจ้าพอจะช่วยรับไปไขปริศนานี้ได้ไหม?`:`คืออย่างนี้... ${q.hint} เจ้าตัวการคือ "${q.target}" ถ้าพวกเจ้าช่วยจัดการให้ ข้ามีรางวัลให้แน่นอน สนใจรับงานนี้ไหม?`);
     N.msgs.push({k:'npc',who:N.name,txt:reply});
     vNpc();return;
@@ -2843,7 +2923,7 @@ function vUseItem(){
 async function enterFight(k,rate,farm,campAmbush,customFoe){
   const boss=k==='boss',e=customFoe||(boss?G.theme.boss:enemyOf(k)),where=boss?'ห้องของผู้ครองดินแดน':(BIO[k]?BIO[k].n:'เส้นทาง');
   loading('AI กำลังบรรยาย…');
-  const o=farm?null:await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ปาร์ตี้เผชิญหน้าใน${where} บรรยายต่อจากเนื้อเรื่อง 2-3 ประโยค แล้วให้ "${e.name}" (${e.desc}) ปรากฏตัวเข้าสู่การต่อสู้ ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string');
+  const o=farm?null:await ai(`ผู้เล่าเรื่อง D&D ภาษาไทย ${storyCtx()} ปาร์ตี้เผชิญหน้าใน${where} บรรยายต่อจากเนื้อเรื่อง 2-3 ประโยค แล้วให้ "${e.name}" (${e.desc}) ปรากฏตัวเข้าสู่การต่อสู้ ตอบ JSON {"text":""}`,o=>o&&typeof o.text==='string',{fast:true});
   G.story=o?o.text:`ใน${where} ${e.name} พุ่งออกมาขวางทาง!`;
   startCombat(k,rate||NODES[G.node].rate||1,farm,campAmbush,customFoe);if(!farm)vnShow(G.story,null,'ผู้บรรยาย');
 }
@@ -3677,7 +3757,7 @@ async function runAbstractJudge(p,a,notes){
 ตอบ JSON ตาม schema นี้:
 {"partyDelta":[{"idx":0,"hp":0,"mp":0,"sta":0,"block":0}],"enemyDelta":[{"idx":0,"hp":0,"block":0}],"addSt":[{"side":"party|enemy","idx":0,"id":"confuse","dur":2}],"diceMod":{"party":0,"enemy":0},"narrative":"คำบรรยายผลลัพธ์ภาษาไทย 1-2 ประโยค"}`;
   const okPatch=o=>o&&typeof o==='object'&&(Array.isArray(o.partyDelta)||Array.isArray(o.enemyDelta)||Array.isArray(o.addSt)||(o.diceMod&&typeof o.diceMod==='object')||typeof o.narrative==='string');
-  const patch=await ai(prompt,okPatch);
+  const patch=await ai(prompt,okPatch,{fast:true});
   if(patch){applyAbstractPatch(p,a,patch,notes);return}
   // Fallback ปลอดภัยเมื่อออฟไลน์/AI ไม่ตอบ
   const txt=(a.name||'')+(a.desc||'');
