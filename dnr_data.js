@@ -26,6 +26,17 @@ BOSS_MECHS:[
   {id:'counter_stance',ic:'🪞',n:'ท่วงท่าสวนกลับ',desc:'ทุก 3 เทิร์นจะกางม่านสะท้อน 1 เทิร์น ใครโจมตีกายภาพใส่จะโดนสวนกลับทันที (ต้องใช้เวทย์ บัฟ หรือ Break แทน)'}
 ],
 
+/* Boss UNIQUE Skill สำเร็จรูป (อย่างน้อย 6 รูปแบบที่ใช้ 11 กลไกอนิเมะ — AI สามารถแต่งชื่อ/ธีมให้เข้ากับบอสแต่ละตัว) */
+BOSS_UNIQUE_SKILLS:[
+  {id:'boss_domain',kind:'domain',ic:'🌐',name:'อาณาเขตจักรพรรดิเพลิงทมิฬ',desc:'กางอาณาเขตฝ่ายบอส 3 เทิร์น (เพิ่มดาเมจบอส +3, โจมตีแม่นยำแน่ชัด, เผาปาร์ตี้ทุกจบเทิร์น) พร้อมปลดปล่อยคลื่นธาตุใส่ทั้งปาร์ตี้',el:'fire',col:'#ff5a3c',cd:4,domain:{name:'อาณาเขตเพลิงทมิฬ',dur:3,el:'fire',sureHit:true,dmgBonus:3,dot:3,col:'#ff5a3c'}},
+  {id:'boss_dispel_link',kind:'dispel_link',ic:'⛓️',name:'คลื่นลบล้างและโซ่ตรวนชะตา',desc:'ลบล้างโล่และบัฟทั้งหมดของปาร์ตี้ทันที พร้อมผนึกโซ่เชื่อมชะตา (ดาเมจชิ่ง 35%) และทำให้เปราะบาง 2 เทิร์น',el:'dark',col:'#b980ff',cd:4},
+  {id:'boss_summon',kind:'summon',ic:'👻',name:'อัญเชิญร่างอวตารเงา',desc:'อัญเชิญร่างอวตารเงาลงสนาม 3 เทิร์น (ช่วยโจมตีซ้ำทุกจบเทิร์น) พร้อมกางโล่ปราการหนาให้บอส',el:'dark',col:'#9b7bff',cd:4,summon:{name:'ร่างอวตารเงา',dur:3,act:'atk',power:6,el:'dark'}},
+  {id:'boss_guts',kind:'guts',ic:'🔥',name:'เจตจำนงอมตะ เฟส 2',desc:'ปลุกพลังกัดฟันกันตาย (รอดตาย HP 1 ครั้งแรกแล้วฟื้น HP 25% + คลั่งโจมตีแรงขึ้น + ทะลวงเกราะ) พร้อมฟาดฟันเป้าหมายทันที',el:'fire',col:'#ffaa33',cd:4},
+  {id:'boss_counter_exec',kind:'counter_exec',ic:'⚔️',name:'ท่วงท่าสวนกลับและคมดาบประหาร',desc:'ตั้งท่าสวนกลับ 1 เทิร์น (ลดดาเมจ 40% และสวนกลับทันที) พร้อมปลดปล่อยท่าประหารใส่ผู้เล่นเลือดน้อยที่สุด (×1.7 ถ้า HP ≤ 35%)',el:'wind',col:'#ff7a59',cd:3},
+  {id:'boss_abyss_domain',kind:'abyss_domain',ic:'🌑',name:'อาณาเขตสุญญากาศกลืนวิญญาณ',desc:'กางอาณาเขตความมืด 3 เทิร์น (ดูดพลังชีวิตทั้งปาร์ตี้ทุกจบเทิร์น) พร้อมสูบเลือดฟื้นฟูบอสและสาปให้อ่อนแรง',el:'dark',col:'#a66bff',cd:4,domain:{name:'อาณาเขตสุญญากาศ',dur:3,el:'dark',sureHit:true,dmgBonus:2,dot:3,col:'#a66bff'}},
+  {id:'boss_chain_break',kind:'dispel_exec',ic:'⚡',name:'อัสนีทลายเกราะพิพากษา',desc:'ลบล้างโล่และบัฟของเป้าหมายหลักทั้งหมด แล้วฟาดสายฟ้าทะลวงเกราะใส่เป้าหมายที่ HP ต่ำ (×1.7 ถ้า HP ≤ 35%)',el:'light',col:'#ffd066',cd:3}
+],
+
 /* 6 ธาตุพื้นฐาน */
 ELEM:{
  earth:{n:'ดิน',ic:'🪨',col:'#d4a359'},
@@ -79,7 +90,11 @@ STATUS:{
  seal:{n:'ผนึกสกิล',k:'debuff',seal:1,dur:2,cost:3},
  taunt:{n:'ยั่วยุ',k:'buff',taunt:1,dur:2,cost:2},
  luckUp:{n:'ดวงหนุน',k:'buff',diceMod:3,dur:3,cost:2},
- luckDown:{n:'อับโชค',k:'debuff',diceMod:-3,dur:2,cost:2}
+ luckDown:{n:'อับโชค',k:'debuff',diceMod:-3,dur:2,cost:2},
+ counter:{n:'ตั้งท่าสวน',k:'buff',counter:1,dur:1,cost:3},
+ guts:{n:'กัดฟันกันตาย',k:'buff',guts:1,dur:3,cost:3},
+ cover:{n:'พิทักษ์',k:'buff',cover:1,dur:1,cost:3},
+ linked:{n:'เชื่อมชะตา',k:'debuff',linked:1,dur:2,cost:3}
 },
 
 CONDITIONS:{
@@ -89,6 +104,8 @@ CONDITIONS:{
  hpBelow:{n:'เลือดต่ำกว่าเกณฑ์'},
  minTurn:{n:'ต้องรอถึงเทิร์นที่กำหนด'},
  needBuff:{n:'ต้องมีบัฟติดตัวอยู่'},
+ needStacks:{n:'สะสมเกจปลดปล่อย'},
+ usesPerBattle:{n:'จำกัดจำนวนครั้งต่อศึก'},
  cd:{n:'คูลดาวน์'}
 },
 
