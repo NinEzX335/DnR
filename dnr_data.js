@@ -138,7 +138,7 @@ CONDITIONS:{
 RANDOM_UNIQUE:[
  {name:'ดาบผ่าดารา เอ็กซ์คาลิเบอร์',desc:'ปลดปล่อยคลื่นดาบแสงกวาดศัตรูทุกตัวพร้อมกัน',type:'damage',targetType:'all_enemies',dt:'phys',el:'light',aoe:true,power:9,crit:true,cost:2,sc:{STR:.03,DEX:.02},cond:{dc:11,cd:1}},
  {name:'บทเพลงแห่งรุ่งอรุณ ลูมิน่า',desc:'ฟื้นฟู HP และล้างดีบัฟให้ทั้งปาร์ตี้ก่อนศัตรูลงมือ',type:'heal',targetType:'all_allies',el:'light',aoe:true,cleanse:true,prio:true,power:7,cost:2,sc:{WIS:.035},cond:{cd:2}},
- {name:'คมเขี้ยวโลหิต อีคลิปส์',desc:'โจมตีเวทย์มืดเจาะเกราะทอยเหรียญ 3 เหรียญ ยิ่งออกหัวยิ่งฟาดซ้ำ (สูงสุด 3 ฮิต) พร้อมดูดเลือด 50%',type:'damage',targetType:'single_enemy',dt:'magic',el:'dark',pierce:true,lifesteal:.5,hits:3,power:5,cost:3,sc:{INT:.035},cond:{coin:3,cd:1}},
+ {name:'คมเขี้ยวโลหิต อีคลิปส์',desc:'โจมตีเวทย์มืดเจาะเกราะ ทอย d20 ฮิตแรก แล้วทอยเหรียญตีซ้ำเป้าเดิมทีละเหรียญ ×2 (สูงสุด 3 ฮิต · พลาดหยุดทันที) พร้อมดูดเลือด 50%',type:'damage',targetType:'single_enemy',dt:'magic',el:'dark',pierce:true,lifesteal:.5,hits:3,power:5,cost:3,sc:{INT:.035},cond:{dc:10,coin:2,cd:1}},
  {name:'พายุหมัดวายุ ไรจิน',desc:'กระหน่ำโจมตีธาตุลมใส่เป้าหมาย 3 ครั้งติดกัน',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',hits:3,power:5,crit:true,cost:2,sc:{DEX:.03,STR:.02},cond:{dc:11,cd:1}},
  {name:'ม่านพิทักษ์ เอจิส',desc:'กางโล่ธาตุดินให้เพื่อนทุกคนและมอบสถานะแกร่งก่อนศัตรูลงมือ',type:'shield',targetType:'all_allies',el:'earth',aoe:true,prio:true,power:6,st:'fortify',cost:2,sc:{CON:.03,WIS:.02},cond:{cd:1}},
  {name:'เสียงเรียกแห่งฟีนิกซ์',desc:'ปลุกเพื่อนที่หมดสภาพด้วยเปลวไฟศักดิ์สิทธิ์พร้อมฟื้นฟู HP',type:'revive',targetType:'dead_ally',el:'fire',revive:true,revivePct:.45,power:10,cost:5,sc:{WIS:.04},cond:{minTurn:2,cd:2}}
@@ -471,7 +471,7 @@ BOOKS:{
  bk_spark:{n:'คัมภีร์ประกายแสง',tier:1,cost:28,ab:{name:'ประกายแสง',desc:'ยิงลูกเวทธาตุแสงเร็ว ใช้มานาน้อย',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:4,cost:1,sc:{INT:.025},fx:{}}},
  bk_bolt:{n:'คัมภีร์ลำแสงพิพากษา',tier:2,cost:50,ab:{name:'ลำแสงพิพากษา',desc:'ยิงแสงศักดิ์สิทธิ์จนศัตรูมึนงง',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:6,cost:3,sc:{INT:.035},st:'stun',fx:{cd:2}}},
  bk_ward:{n:'คัมภีร์โล่แสง',tier:2,cost:46,ab:{name:'โล่แสง',desc:'มอบโล่ศักดิ์สิทธิ์และเกราะแกร่ง (ลดดาเมจ -28% · 4 เทิร์น) ให้เพื่อน 1 คน',type:'shield',targetType:'single_ally',el:'light',prio:1,power:6,cost:2,sc:{WIS:.03},st:'fortify',fx:{cd:2}}},
- bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'ยิงเปลวเพลิงทอยเหรียญ 3 เหรียญ ยิ่งออกหัวยิ่งฟาดซ้ำ (สูงสุด 3 ฮิต) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:3,power:6,cost:3,sc:{INT:.04},st:'burn',fx:{coin:3}}},
+ bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'ยิงเปลวเพลิง ทอย d20 ฮิตแรก แล้วทอยเหรียญตีซ้ำเป้าเดิมทีละเหรียญ ×2 (สูงสุด 3 ฮิต · พลาดหยุดทันที) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:3,power:6,cost:3,sc:{INT:.04},st:'burn',fx:{dc:10,coin:2}}},
  bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันธาตุมืดเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}},
  bk_meteor:{n:'คัมภีร์อุกกาบาต',tier:3,cost:95,ab:{name:'ฝนอุกกาบาต',desc:'เวทไฟถล่มศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',targetType:'all_enemies',dt:'magic',el:'fire',aoe:true,power:10,cost:6,sc:{INT:.035},st:'burn',fx:{cd:1}}},
  bk_blizzard:{n:'คัมภีร์พายุหิมะ',tier:3,cost:95,ab:{name:'พายุเหมันต์',desc:'เวทน้ำแข็งโจมตีหมู่และทำให้ศัตรูช้าลง',type:'damage',targetType:'all_enemies',dt:'magic',el:'water',aoe:true,power:9,cost:6,sc:{INT:.035},st:'slow',fx:{cd:1}}},
@@ -543,7 +543,7 @@ CLASSES:{
  apprentice:{name:'ศิษย์เวท',desc:'สายเวทมนตร์ ร่ายคาถาธาตุแรงและต้านเวทย์สูง',main:'INT',wts:['staff','lute'],
   bonus:{INT:2},grow:{INT:2},
   icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},
-  ab:{name:'ลูกไฟ',desc:'ร่ายลูกไฟธาตุไฟทอยเหรียญ 2 เหรียญ ยิ่งออกหัวยิ่งยิงซ้ำ (สูงสุด 2 ฮิต) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:2,power:6,cost:2,sc:{INT:.04},st:'burn',fx:{coin:2}}},
+  ab:{name:'ลูกไฟ',desc:'ร่ายลูกไฟธาตุไฟ ทอย d20 ฮิตแรก แล้วทอยเหรียญตีซ้ำเป้าเดิม ×1 (สูงสุด 2 ฮิต · พลาดหยุดทันที) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:2,power:6,cost:2,sc:{INT:.04},st:'burn',fx:{dc:9,coin:1}}},
  herbalist:{name:'คนปรุงยา',desc:'สายสมุนไพรซัพพอร์ต ผสมยาฟื้นฟู MP/ST และบั่นทอนศัตรู (ฟื้น MP +2/เทิร์น)',main:'INT',wts:['staff','mace'],
   bonus:{INT:1,WIS:1,mp:3},grow:{INT:1,WIS:1},mpRegen:2,
   icon:'<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-9V3"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},
