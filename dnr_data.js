@@ -135,6 +135,12 @@ CONDITIONS:{
  cd:{n:'คูลดาวน์'}
 },
 
+SUMMON_TIERS:{
+ light:{id:'light',ord:0,n:'ระดับเบา',ic:'🔹',col:'#7fd69a',mp:[3,5],hp:[0,0],cd:[1,2],dur:[2,3],pow:[3,5]},
+ mid:{id:'mid',ord:1,n:'ระดับกลาง',ic:'🔸',col:'#ffd066',mp:[6,9],hp:[0,2],cd:[2,3],dur:[3,3],pow:[6,8]},
+ ace:{id:'ace',ord:2,n:'ไม้ตาย (Ace)',ic:'👑',col:'#ff8a7a',mp:[10,14],hp:[0,5],cd:[4,5],dur:[3,4],pow:[9,12]}
+},
+
 RANDOM_UNIQUE:[
  {name:'ดาบผ่าดารา เอ็กซ์คาลิเบอร์',desc:'ปลดปล่อยคลื่นดาบแสงกวาดศัตรูทุกตัวพร้อมกัน',type:'damage',targetType:'all_enemies',dt:'phys',el:'light',aoe:true,power:9,crit:true,cost:2,sc:{STR:.03,DEX:.02},cond:{dc:11,cd:1}},
  {name:'บทเพลงแห่งรุ่งอรุณ ลูมิน่า',desc:'ฟื้นฟู HP และล้างดีบัฟให้ทั้งปาร์ตี้ก่อนศัตรูลงมือ',type:'heal',targetType:'all_allies',el:'light',aoe:true,cleanse:true,prio:true,power:7,cost:2,sc:{WIS:.035},cond:{cd:2}},
