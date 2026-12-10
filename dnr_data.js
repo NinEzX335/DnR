@@ -199,7 +199,7 @@ RECIPES:[
 BIO_MOBS:{
  forest:{
   early:[
-   {name:'สลิมพฤกษา',desc:'สไลม์สีมรกตที่ดูดซับพลังป่า',spr:'forest_slime_idle_sheet.png',sz:112,frames:6},
+   {name:'สไลม์พฤกษา',desc:'สไลม์สีมรกตที่ดูดซับพลังป่า',spr:'forest_slime_idle_sheet.png',sz:112,frames:6},
    {name:'หมาป่าหมอกซิลวา',desc:'หมาป่าเงาที่ซุ่มล่าในพงไพร',spr:'forest_wolf_idle_sheet.png',sz:128,frames:6}
   ],
   deep:[{name:'เฟนริลทมิฬ',desc:'หมาป่าอสูรเขี้ยวเพลิงแห่งป่าลึก'},{name:'เทรนท์ต้องสาป',desc:'ปีศาจต้นไม้โบราณที่ตื่นจากหลับใหล'}]
