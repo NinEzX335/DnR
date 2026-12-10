@@ -205,6 +205,43 @@ input[type=checkbox]{width:auto;margin-right:8px}
 .heal-pop{animation:healPop .38s ease-out;box-shadow:0 0 20px #5ef0a5!important;border-color:#5ef0a5!important}
 @keyframes hitPop{0%{transform:scale(1) translate(0,0);filter:brightness(1.8)}25%{transform:scale(.95) translate(-6px,2px);filter:brightness(1.5)}55%{transform:scale(1.03) translate(5px,-2px);filter:brightness(1.2)}100%{transform:scale(1) translate(0,0);filter:brightness(1)}}
 @keyframes healPop{0%{transform:scale(1);filter:brightness(1.4)}40%{transform:scale(1.04);filter:brightness(1.25)}100%{transform:scale(1);filter:brightness(1)}}
+/* ---------- 2D HD Pixel Monster Sprites & 3-Layer Boss Rig ---------- */
+:root{--spr-sc:1;--boss-sc:.92}
+@media(max-height:840px){:root{--spr-sc:.875;--boss-sc:.80}}
+@media(max-height:700px),(max-width:680px){:root{--spr-sc:.75;--boss-sc:.66}}
+.mon-spr-wrap{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin:4px 0 2px;padding-bottom:6px;transition:transform .25s ease,filter .25s ease}
+.mon-spr-bob{position:relative;z-index:2;display:flex;align-items:center;justify-content:center}
+.mon-spr-wrap.is-float .mon-spr-bob{animation:sprFloat 2.1s ease-in-out infinite}
+.mon-spr{--rsz:calc(var(--sz,128px) * var(--spr-sc,1));width:var(--rsz);height:var(--rsz);background-repeat:no-repeat;background-position:0 0;background-size:calc(var(--rsz) * var(--frames,6)) var(--rsz);image-rendering:crisp-edges;image-rendering:pixelated;animation:sprIdle .85s steps(var(--frames,6)) infinite;filter:drop-shadow(0 4px 6px #0009)}
+.mon-shadow{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:64%;height:13px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.62) 0%,rgba(0,0,0,.28) 55%,rgba(0,0,0,0) 78%);z-index:1;pointer-events:none}
+.mon-spr-wrap.is-float .mon-shadow{width:54%;animation:shFloat 2.1s ease-in-out infinite}
+@keyframes sprIdle{from{background-position:0 0}to{background-position:calc(var(--rsz) * var(--frames,6) * -1) 0}}
+@keyframes sprFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes shFloat{0%,100%{transform:translateX(-50%) scale(1);opacity:.85}50%{transform:translateX(-50%) scale(.78);opacity:.5}}
+/* 3-Layer Boss Rig (Act 1-8 บอสโนอาห์) */
+.boss-rig{position:relative;width:calc(236px * var(--boss-sc,.92));height:calc(198px * var(--boss-sc,.92));margin:2px 0;transition:transform .28s ease,filter .28s ease}
+.boss-rig-inner{position:relative;width:236px;height:198px;transform:scale(var(--boss-sc,.92));transform-origin:top left}
+.boss-rig img{position:absolute;pointer-events:none;user-select:none;image-rendering:crisp-edges;image-rendering:pixelated}
+.boss-rig .mon-shadow.boss-sh{width:154px;height:18px;bottom:0;z-index:0}
+.boss-mist{left:6px;bottom:0;width:224px;height:96px;z-index:1;opacity:.92;animation:bossMist 3.4s ease-in-out infinite;filter:drop-shadow(0 0 10px #4ec2ff55)}
+.boss-body{left:28px;top:0;width:192px;height:192px;z-index:2;animation:bossBodyFloat 2.6s ease-in-out infinite;filter:drop-shadow(0 6px 10px #000a)}
+.boss-sword{left:-4px;top:8px;width:96px;height:160px;z-index:3;transform-origin:48% 36%;animation:bossSwordFloat 2.6s ease-in-out infinite;filter:drop-shadow(0 0 10px #5ce8ff88)}
+@keyframes bossMist{0%,100%{transform:translateX(-4px) scale(1);opacity:.82}50%{transform:translateX(5px) scale(1.04);opacity:1}}
+@keyframes bossBodyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes bossSwordFloat{0%,100%{transform:translateY(-8px) rotate(-4deg)}50%{transform:translateY(6px) rotate(4deg)}}
+/* Combat FX: Attack Lunge, Noah Sword Slash, Hit-Flash & BREAK */
+.foe.atk-lunge .mon-spr-wrap,.foe.atk-lunge .orb{animation:foeLunge .46s cubic-bezier(.22,.9,.32,1)}
+@keyframes foeLunge{0%{transform:translateY(0) scale(1)}22%{transform:translateY(-8px) scale(.96)}52%{transform:translateY(22px) scale(1.1);filter:brightness(1.25)}100%{transform:translateY(0) scale(1)}}
+.foe.boss-slash .boss-sword{animation:noahSwordSlash .58s cubic-bezier(.22,.88,.28,1)!important}
+.foe.boss-slash .boss-body{animation:noahBodyCast .58s ease-out!important}
+@keyframes noahSwordSlash{0%{transform:translate(0,0) rotate(-4deg) scale(1)}30%{transform:translate(-14px,-26px) rotate(-46deg) scale(1.12);filter:drop-shadow(0 0 18px #7cf2ff) brightness(1.5)}58%{transform:translate(38px,34px) rotate(62deg) scale(1.18);filter:drop-shadow(0 0 22px #a4f8ff) brightness(1.85)}78%{transform:translate(28px,24px) rotate(48deg) scale(1.08)}100%{transform:translate(0,-8px) rotate(-4deg) scale(1)}}
+@keyframes noahBodyCast{0%,100%{transform:translateY(0)}32%{transform:translateY(-10px) scale(1.02)}60%{transform:translateY(4px) scale(1.04)}}
+.foe.hit-flash .mon-spr-wrap,.foe.hit-flash .boss-rig,.foe.hit-flash .orb{animation:hitFlash .36s ease-out!important}
+@keyframes hitFlash{0%{transform:translate(0,0) scale(1);filter:brightness(2.8) saturate(.25) drop-shadow(0 0 14px #fff)}25%{transform:translate(-9px,2px) scale(.95);filter:brightness(2.3) saturate(.4)}52%{transform:translate(8px,-2px) scale(1.03);filter:brightness(1.7)}78%{transform:translate(-4px,1px);filter:brightness(1.25)}100%{transform:translate(0,0) scale(1);filter:brightness(1)}}
+.foe.broken{border-color:#66d9ff99;background:#2a486622}
+.foe.broken .mon-spr-wrap,.foe.broken .boss-rig,.foe.broken .orb{transform:rotate(-10deg) translateY(5px);filter:grayscale(.68) brightness(.62) contrast(.92)}
+.foe.broken .mon-spr,.foe.broken .mon-spr-bob,.foe.broken .mon-shadow,.foe.broken .boss-body,.foe.broken .boss-sword,.foe.broken .boss-mist{animation-play-state:paused}
+.foe.dead .mon-spr,.foe.dead .mon-spr-bob,.foe.dead .boss-body,.foe.dead .boss-sword,.foe.dead .boss-mist{animation-play-state:paused}
 .roll-card{background:#141a26f5;border:1px solid #3a5372;border-radius:10px;padding:18px 24px;min-width:min(320px,90vw);box-shadow:0 12px 36px #000c}
 .roll-btn{margin-top:10px;width:100%;padding:10px 18px;font-size:16px;background:var(--warn);color:#1a1304}
 .pingbox{position:fixed;right:12px;bottom:48px;z-index:45;width:min(310px,90vw);background:#0e1726f5;border:1px solid #3a5372;border-radius:8px;padding:8px 10px;box-shadow:0 8px 26px #000b;display:flex;flex-direction:column;gap:6px}
@@ -1217,16 +1254,46 @@ function spawnBurst(col,target=null){
   }
   document.body.appendChild(b);setTimeout(()=>b.remove(),700);
 }
-function flashUnit(target,cls='hit-pop'){
-  if(!FX.on||!target||typeof document==='undefined'||!document.querySelector)return;
+const UNIT_FX={};
+function activeUnitFxCls(kind,idx){
+  const k=`${kind}:${idx}`,fx=UNIT_FX[k];
+  if(!fx)return'';
+  if(Date.now()>=fx.until){delete UNIT_FX[k];return''}
+  return' '+fx.cls;
+}
+function isNoahBoss(e){
+  if(!e||!e.boss)return false;
+  if(e.bossRig==='noah')return true;
+  const act=(G.act!=null?G.act:((NODES[G.node]&&NODES[G.node].act)||(G.node<8?1:2)));
+  return act===1||/โนอาห์|noah/i.test(String(e.baseName||e.name||''));
+}
+function foeVisualHtml(e){
+  if(isNoahBoss(e)){
+    return`<div class="boss-rig" aria-label="${esc(e.name)}"><div class="boss-rig-inner"><div class="mon-shadow boss-sh"></div><img class="boss-mist" src="assets/monsters/noah_mist_224x96.png" alt="" draggable="false"><img class="boss-body" src="assets/monsters/noah_body_192.png" alt="${esc(e.name)}" draggable="false"><img class="boss-sword" src="assets/monsters/noah_sword_96x160.png" alt="" draggable="false"></div></div>`;
+  }
+  if(e&&e.spr){
+    const sz=clamp(Math.round(+e.sz)||128,64,256),fr=clamp(Math.round(+e.frames)||6,1,16);
+    const safeSpr=String(e.spr).replace(/[^a-zA-Z0-9._-]/g,'');
+    return`<div class="mon-spr-wrap${e.float?' is-float':''}"><div class="mon-spr-bob"><div class="mon-spr" style="--sz:${sz}px;--frames:${fr};background-image:url('assets/monsters/${safeSpr}')" role="img" aria-label="${esc(e.name)}"></div></div><div class="mon-shadow"></div></div>`;
+  }
+  return`<div class=orb><b>Lv${e.lv}</b></div>`;
+}
+function flashUnit(target,cls='hit-pop',dur=420){
+  if(!FX.on||!target)return;
+  const addCls=(cls||'hit-pop').split(/\s+/).filter(Boolean);
+  if(target.kind==='foe'&&addCls.includes('hit-pop')&&!addCls.includes('hit-flash'))addCls.push('hit-flash');
+  const fxKey=`${target.kind}:${target.idx}`,exp=Date.now()+dur;
+  UNIT_FX[fxKey]={cls:addCls.join(' '),until:exp};
+  setTimeout(()=>{if(UNIT_FX[fxKey]&&UNIT_FX[fxKey].until<=Date.now())delete UNIT_FX[fxKey]},dur+30);
+  if(typeof document==='undefined'||!document.querySelector)return;
   const sel=target.kind==='foe'?`[data-foe="${target.idx}"]`:(target.kind==='pl'?`[data-pl="${target.idx}"]`:'');
   if(!sel)return;
   const el=document.querySelector(sel);
   if(!el||!el.classList)return;
-  el.classList.remove('hit-pop','heal-pop');
+  el.classList.remove('hit-pop','hit-flash','heal-pop','atk-lunge','boss-slash');
   void el.offsetWidth;
-  el.classList.add(cls||'hit-pop');
-  setTimeout(()=>{if(el&&el.classList)el.classList.remove(cls||'hit-pop')},400);
+  addCls.forEach(c=>el.classList.add(c));
+  setTimeout(()=>{if(el&&el.classList)addCls.forEach(c=>el.classList.remove(c))},dur);
 }
 function shakeStage(){
   if(!FX.on)return;
@@ -1241,13 +1308,19 @@ function playVfxLocal(ev){
   if(ev.kind==='float')spawnFloat(ev.txt||'',ev.cls||'',ev.col||'',ev.target||null,ev.oy||0);
   else if(ev.kind==='burst')spawnBurst(ev.col||'#ffe066',ev.target||null);
   else if(ev.kind==='shake')shakeStage();
-  else if(ev.kind==='hit')flashUnit(ev.target||null,ev.cls||'hit-pop');
+  else if(ev.kind==='hit')flashUnit(ev.target||null,ev.cls||'hit-pop',420);
+  else if(ev.kind==='atk')flashUnit(ev.target||null,ev.cls||'atk-lunge',600);
 }
 function emitVfx(ev,broadcast=true){
   if(!ev||typeof ev!=='object')return;
   const payload={kind:ev.kind||'float',txt:ev.txt||'',cls:ev.cls||'',col:ev.col||'',target:ev.target||null,oy:ev.oy||0,sfx:ev.sfx||''};
   if(broadcast&&isHost())netBroadcast(Object.assign({type:'vfx'},payload));
   playVfxLocal(payload);
+}
+function emitFoeAtkVfx(e){
+  const t=unitTarget(e);
+  if(!t)return;
+  emitVfx({kind:'atk',cls:isNoahBoss(e)?'boss-slash':'atk-lunge',target:t});
 }
 function showCutIn(who,skillName,subText='',tone='hero',broadcast=true){
   const w=String(who||'').slice(0,40),sn=String(skillName||'').slice(0,50),st=String(subText||'').slice(0,80);
@@ -3675,7 +3748,9 @@ function mkEnemy(k,rate,boss,customFoe,cnt,idx){
   const mvList=(bi.mv||B.mv).slice();
   if(isMini&&!mvList.includes('sweep'))mvList.push('sweep');
   const multiAct=((boss||isMini)&&n>=4)?2:1;
-  return{k,boss,arch,elemShield:!!(arch&&arch.id==='elem_shield'),bombCharging:false,reflectType:null,isSummon:!!(customFoe&&customFoe.isSummon),mech:bMech,uniqueSkill:bUnique,uniqueUsed:false,uniqueCd:0,summon:null,gutsUsed:false,pierceMode:false,multiAct,phase2:false,charging:false,countering:false,hasActedThisRound:false,actionsThisRound:0,aoeCd:0,rate,lv,baseSpd,tough:toughMax,toughMax,weakEl:weakEl.slice(),aura:null,auraDur:0,broken:false,baseName:String(e0.name).slice(0,34),night:nt,isQuest:!!(customFoe&&customFoe.isQuest),isMiniBoss:isMini,name:(String(e0.name).slice(0,34)+suffix),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:tr.startBlock||0,st:{},mv:mvList,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',trait:tr,weak:hp+atk*6<pP*.85};
+  const curAct=(G.act!=null?G.act:((NODES[G.node]&&NODES[G.node].act)||(G.node<8?1:2)));
+  const bossRig=(boss&&(curAct===1||/โนอาห์|noah/i.test(String(e0.name||''))))?'noah':null;
+  return{k,boss,bossRig,spr:e0.spr||null,sz:e0.sz||128,frames:e0.frames||6,float:!!e0.float,arch,elemShield:!!(arch&&arch.id==='elem_shield'),bombCharging:false,reflectType:null,isSummon:!!(customFoe&&customFoe.isSummon),mech:bMech,uniqueSkill:bUnique,uniqueUsed:false,uniqueCd:0,summon:null,gutsUsed:false,pierceMode:false,multiAct,phase2:false,charging:false,countering:false,hasActedThisRound:false,actionsThisRound:0,aoeCd:0,rate,lv,baseSpd,tough:toughMax,toughMax,weakEl:weakEl.slice(),aura:null,auraDur:0,broken:false,baseName:String(e0.name).slice(0,34),night:nt,isQuest:!!(customFoe&&customFoe.isQuest),isMiniBoss:isMini,name:(String(e0.name).slice(0,34)+suffix),desc:String(e0.desc||'').slice(0,160),hp,max:hp,atk,block:tr.startBlock||0,st:{},mv:mvList,dodge:bi.dodge||0,res:bi.res||{phys:0,magic:0},dt:bi.edt||'phys',trait:tr,weak:hp+atk*6<pP*.85};
 }
 function snapshotTurnPlayers(isInit){
   G.players.forEach(p=>{
@@ -4037,18 +4112,18 @@ function vCombat(){
    }).join('')}</div>
    ${G.actMsg?`<div class=actban onclick="skipStep()">${esc(G.actMsg)}</div>`:''}
    ${U.log?`<div class=logp>${esc(G.log.join('\n'))}</div>`:''}
-   <div class=foes>${G.enemies.map((e,idx)=>{const tHint=targetHint(e);const archFlags=[e.arch?{txt:`${e.arch.ic}${e.arch.n}`,id:e.arch.id}:null,e.elemShield?{txt:'🛡️เกราะธาตุ',id:(e.arch&&e.arch.id)||'elem_shield'}:null,e.bombCharging?{txt:'💣ระเบิด!',id:(e.arch&&e.arch.id)||'bomber'}:null,e.reflectType?{txt:(e.reflectType==='magic'?'🪞สะท้อนเวท':'🪞สะท้อนกาย'),id:(e.arch&&e.arch.id)||'reflector'}:null].filter(Boolean);return`<div class="foe${idx===U.tgt?' tgt':''}${G.actNow&&G.actNow.kind==='foe'&&G.actNow.idx===idx?' acting':''}${e.hp>0?'':' dead'}" data-foe="${idx}" onclick="selTgt(${idx})">
+   <div class=foes>${G.enemies.map((e,idx)=>{const tHint=targetHint(e);const archFlags=[e.arch?{txt:`${e.arch.ic}${e.arch.n}`,id:e.arch.id}:null,e.elemShield?{txt:'🛡️เกราะธาตุ',id:(e.arch&&e.arch.id)||'elem_shield'}:null,e.bombCharging?{txt:'💣ระเบิด!',id:(e.arch&&e.arch.id)||'bomber'}:null,e.reflectType?{txt:(e.reflectType==='magic'?'🪞สะท้อนเวท':'🪞สะท้อนกาย'),id:(e.arch&&e.arch.id)||'reflector'}:null].filter(Boolean);return`<div class="foe${idx===U.tgt?' tgt':''}${G.actNow&&G.actNow.kind==='foe'&&G.actNow.idx===idx?' acting':''}${e.broken?' broken':''}${e.hp>0?'':' dead'}${activeUnitFxCls('foe',idx)}" data-foe="${idx}" onclick="selTgt(${idx})">
     <div class=weaks>${(e.weakEl||[]).map(el=>canSeeWeak(e,el)?`<span class=wk style="color:${ELEM[el].col}">${ELEM[el].ic}${ELEM[el].n}</span>`:`<span class=wk style="color:var(--mu)">?</span>`).join('')}</div>
     ${e.aura&&ELEM[e.aura]?`<div class=aura style="color:${ELEM[e.aura].col}" title="ออร่าธาตุค้าง ${e.auraDur||1} เทิร์น — ตีด้วยธาตุอื่นเพื่อทำปฏิกิริยา!">${ELEM[e.aura].ic} ธาตุ${ELEM[e.aura].n}${e.auraDur?` (${e.auraDur}t)`:''}</div>`:''}
-    <button class=ename onclick="event.stopPropagation();showFoe(${idx})">${intentIcon(e)}<span>${esc(e.name)} · Lv ${e.lv}${e.boss?' · บอส':''}${e.charging?' ⚠ชาร์จ!':''}${e.countering?' 🪞สะท้อน':''}</span></button>
+    <button class=ename onclick="event.stopPropagation();showFoe(${idx})">${intentIcon(e)}<span>${esc(e.name)} · Lv ${e.lv}${e.boss?' · บอส':''}${e.broken?' 💥BREAK':''}${e.charging?' ⚠ชาร์จ!':''}${e.countering?' 🪞สะท้อน':''}</span></button>
     ${archFlags.length?`<div class=weaks style="flex-wrap:wrap">${archFlags.map(f=>`<span class=wk style="color:#8cd4ff;border-color:#3a5e85;cursor:pointer" title="คลิกเพื่อดูรายละเอียดกลไกและวิธีรับมือ" onclick="event.stopPropagation();showArchPop('${esc(f.id)}',${idx})">${esc(f.txt)} ⓘ</span>`).join('')}</div>`:''}
     ${tHint?`<div class=wk style="color:#ffd066;border-color:#8a6620;font-weight:600">${esc(tHint)}</div>`:''}
     <div class=ebar><div class=tghb title="Toughness ${e.tough}/${e.toughMax}"><i style="width:${e.toughMax?e.tough/e.toughMax*100:0}%"></i></div><div class=hpb><i style="width:${e.hp/e.max*100}%"></i></div></div>
     <small class=mu>${e.hp}/${e.max}${e.block?` · โล่ ${e.block}`:''}</small>
     <div class=chips style="justify-content:center">${chips(e)}</div>
-    <div class=orb><b>Lv${e.lv}</b></div></div>`}).join('')}</div></div>
+    ${foeVisualHtml(e)}</div>`}).join('')}</div></div>
   <div class=bottom>
-   <div class=party>${P.map((p,i)=>{const canCancel=!G.playing&&p.hp>0&&!p.isBot&&U.picked[i]&&(!isOnline()||i===myCombatIdx());return`<div class="pc${i===U.sel?' sel':''}${G.actNow&&G.actNow.kind==='pl'&&G.actNow.idx===i?' acting':''}${p.hp>0?'':' dead'}" data-pl="${i}" onclick="selPlayer(${i})">
+   <div class=party>${P.map((p,i)=>{const canCancel=!G.playing&&p.hp>0&&!p.isBot&&U.picked[i]&&(!isOnline()||i===myCombatIdx());return`<div class="pc${i===U.sel?' sel':''}${G.actNow&&G.actNow.kind==='pl'&&G.actNow.idx===i?' acting':''}${p.hp>0?'':' dead'}${activeUnitFxCls('pl',i)}" data-pl="${i}" onclick="selPlayer(${i})">
     <div class=r1><div class=por style="border-color:${PCOL[i%5]};color:${PCOL[i%5]}">${esc([...p.name][0]||'?')}</div>
      <div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.isBot?'<span class="badge bot">บอท</span>':''} <small class=mu>Lv${p.lv}</small>
       <div class=hpb><i style="width:${p.hp/p.max*100}%"></i></div><small class=mu>HP ${p.hp}/${p.max}</small>
@@ -4828,7 +4903,7 @@ function runBossMechPre(e){
     if(e.charging){
       e.charging=false;
       notes.push(`☄️ ${e.name} ปล่อยมหาเวทล้างกระดานใส่ทั้งปาร์ตี้!`);
-      emitVfx({kind:'burst',col:'#ff3b3b',target:eTgt,sfx:'crit'});emitVfx({kind:'shake'});
+      emitFoeAtkVfx(e);emitVfx({kind:'burst',col:'#ff3b3b',target:eTgt,sfx:'crit'});emitVfx({kind:'shake'});
       P.forEach(tg=>{if(tg.hp>0)hurt(tg,Math.round(e.atk*1.55),'magic',{attacker:e})});
     }else if(G.turn%3===2){
       e.charging=true;
@@ -4859,6 +4934,7 @@ async function runBossUnique(e){
   const scaleAoe=G.n>=4?.90:(G.n===3?.82:.68);
   const scaleSingle=G.n>=4?1.12:(G.n===3?1.05:.95);
   const eTgt=unitTarget(e);
+  if(u.kind!=='summon'){emitFoeAtkVfx(e);await waitStep(isNoahBoss(e)?360:220)}
   if(u.kind==='domain'||u.kind==='abyss_domain'){
     const prevDom=G.domain;
     const dCfg=u.domain||{name:u.name,dur:3,el:u.el||'dark',sureHit:true,dmgBonus:3,dot:3,col:u.col||'#ff5a3c'};
@@ -5062,9 +5138,11 @@ async function turn(){
           const targets=m.aoe?P.filter(p=>!isPlayerDead(p)):[resolveEnemyTarget(e)].filter(Boolean);
           const foeSureHit=!!(G.domain&&G.domain.ownerSide==='foe'&&G.domain.sureHit);
           let totDealt=0;
+          if(m.aoe&&targets.length){emitFoeAtkVfx(e);await waitStep(isNoahBoss(e)?360:220)}
           for(const tg of targets){
             if(isPlayerDead(tg))continue;
             const r=foeSureHit?20:await roll(`${e.name} ใช้ ${m.lab} ใส่ ${tg.name}`,20,true);
+            if(!m.aoe){emitFoeAtkVfx(e);await waitStep(isNoahBoss(e)?360:220)}
             const effEva=Math.max(0,der(tg).eva-(e.boss?8:Math.min(8,Math.floor((e.lv||1)*.6)))-sumSt(e,'hitMod')*4);const needRoll=1+Math.min(5,Math.round(effEva/5));
             if(foeSureHit||r===20||(r!==1&&r>needRoll)){
               const dm=hurt(tg,dmgTo(e,tg,e.atk+(m.add||0)),m.dt||e.dt,{attacker:e,pierce:!!e.pierceMode});totDealt+=dm;
