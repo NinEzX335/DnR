@@ -276,7 +276,7 @@ input[type=checkbox]{width:auto;margin-right:8px}
 @keyframes cutInWrap{0%{opacity:0;transform:translateX(-18%) scale(.96)}15%{opacity:1;transform:translateX(0) scale(1.02)}24%{opacity:1;transform:translateX(0) scale(1)}80%{opacity:1;transform:translateX(0) scale(1)}100%{opacity:0;transform:translateX(14%) scale(1.03)}}
 </style></head><body><div id="app"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="dnr_data.js"></script>
+<script src="dnr_data.js?v=11.4"></script>
 <script>
 const $=s=>document.querySelector(s),app=$('#app');
 if(!window.DNR_DATA){app.innerHTML='<p style="padding:20px">ไม่พบไฟล์ dnr_data.js กรุณาวางไว้ในโฟลเดอร์เดียวกับ index.html</p>';throw new Error('dnr_data.js missing')}
@@ -1267,14 +1267,30 @@ function isNoahBoss(e){
   const act=(G.act!=null?G.act:((NODES[G.node]&&NODES[G.node].act)||(G.node<8?1:2)));
   return act===1||/โนอาห์|noah/i.test(String(e.baseName||e.name||''));
 }
+function resolveMobSprite(e){
+  if(!e)return null;
+  if(e.spr)return{spr:e.spr,sz:e.sz||128,frames:e.frames||6,float:!!e.float};
+  const rawName=String(e.baseName||e.name||'').replace(/\s+[A-Z]$/,'').trim();
+  if(!rawName||typeof BIO_MOBS==='undefined')return null;
+  for(const bio of Object.values(BIO_MOBS)){
+    for(const tier of ['early','deep']){
+      const arr=bio&&bio[tier];
+      if(!Array.isArray(arr))continue;
+      const m=arr.find(x=>x&&x.spr&&x.name===rawName);
+      if(m)return{spr:m.spr,sz:m.sz||128,frames:m.frames||6,float:!!m.float};
+    }
+  }
+  return null;
+}
 function foeVisualHtml(e){
   if(isNoahBoss(e)){
     return`<div class="boss-rig" aria-label="${esc(e.name)}"><div class="boss-rig-inner"><div class="mon-shadow boss-sh"></div><img class="boss-mist" src="assets/monsters/noah_mist_224x96.png" alt="" draggable="false"><img class="boss-body" src="assets/monsters/noah_body_192.png" alt="${esc(e.name)}" draggable="false"><img class="boss-sword" src="assets/monsters/noah_sword_96x160.png" alt="" draggable="false"></div></div>`;
   }
-  if(e&&e.spr){
-    const sz=clamp(Math.round(+e.sz)||128,64,256),fr=clamp(Math.round(+e.frames)||6,1,16);
-    const safeSpr=String(e.spr).replace(/[^a-zA-Z0-9._-]/g,'');
-    return`<div class="mon-spr-wrap${e.float?' is-float':''}"><div class="mon-spr-bob"><div class="mon-spr" style="--sz:${sz}px;--frames:${fr};background-image:url('assets/monsters/${safeSpr}')" role="img" aria-label="${esc(e.name)}"></div></div><div class="mon-shadow"></div></div>`;
+  const sp=resolveMobSprite(e);
+  if(sp&&sp.spr){
+    const sz=clamp(Math.round(+sp.sz)||128,64,256),fr=clamp(Math.round(+sp.frames)||6,1,16);
+    const safeSpr=String(sp.spr).replace(/[^a-zA-Z0-9._-]/g,'');
+    return`<div class="mon-spr-wrap${sp.float?' is-float':''}"><div class="mon-spr-bob"><div class="mon-spr" style="--sz:${sz}px;--frames:${fr};background-image:url('assets/monsters/${safeSpr}')" role="img" aria-label="${esc(e.name)}"></div></div><div class="mon-shadow"></div></div>`;
   }
   return`<div class=orb><b>Lv${e.lv}</b></div>`;
 }
