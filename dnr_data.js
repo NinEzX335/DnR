@@ -3,7 +3,7 @@
    - REACTIONS ปฏิกิริยาธาตุเมื่อตีผสม 2 ธาตุบนเป้าหมายเดียว
    - BIO       เพิ่ม weak (จุดอ่อนธาตุของมอนในพื้นที่) และ tough (เกจเกราะ Toughness) */
 window.DNR_DATA={
-TUNE:{potHeal:7,potSta:5,potMp:10,potCost:8,restCost:5,campCost:12,churchRevive:20,reviveCost:45,fleeDC:12,hitDC:8,staAtk:1,staAbl:2,guardSta:2,chargeSta:5,chargeMp:5,nonMpRegen:2,eHit:6,
+TUNE:{potHeal:7,potSta:5,potMp:10,potCost:8,restCost:5,campCost:12,churchRevive:20,reviveCost:45,fleeDC:12,hitDC:8,staAtk:1,staAbl:2,guardBlock:10,guardSta:2,chargeSta:5,chargeMp:5,nonMpRegen:2,eHit:6,
   classPick:7, intSense:16, weakSense:12,
   travelMin:45, exploreMin:30, nightStart:18, nightEnd:6,
   nightHp:1.15, nightAtk:1.2, nightDc:2, campAmbushDay:.20, campAmbushNight:.45, guardDrop:.15,
@@ -86,20 +86,20 @@ MOB_ARCHS:{
  elem_shield:{id:'elem_shield',ic:'🛡️',n:'เกราะธาตุพิเศษ',desc:'เริ่มศึกพร้อมเกราะธาตุ ลดดาเมจทั้งหมดลง 50% จนกว่าจะโดนตีจุดอ่อนธาตุหรือติดปฏิกิริยาธาตุ'}
 },
 
-/* พร / Relic ประจำรอบ (จำกัดใส่ได้สูงสุด TUNE.maxRelics = 3 ช่อง) */
+/* พร / Relic ส่วนตัว (จำกัดใส่ได้สูงสุด TUNE.maxRelics = 3 ช่อง · ส่งผลเฉพาะตัวผู้ถือพรเท่านั้น) */
 RELICS:{
- r_turn3crit:{n:'ตราแห่งจังหวะที่สาม',ic:'🎯',desc:'ทุกเทิร์นที่หาร 3 ลงตัว การโจมตีของทั้งทีมคริติคอล 100%'},
- r_priosta:{n:'ขนนกสายลม',ic:'🪶',desc:'เมื่อใช้ Priority Skill (รวมป้องกัน/ชาร์จ) ฟื้นสตามินาเพิ่ม +1 ST'},
- r_startshield:{n:'ม่านปราการเริ่มต้น',ic:'🛡️',desc:'เริ่มการต่อสู้ สมาชิกทุกคนได้โล่ +4 ทันที'},
- r_breakdmg:{n:'ค้อนทำลายเกราะ',ic:'🔨',desc:'ศัตรูที่ติด BREAK จะโดนดาเมจแรงขึ้นเป็น +60% (จาก +30%)'},
- r_reactamp:{n:'ผลึกสะท้อนธาตุ',ic:'💎',desc:'โบนัสดาเมจจากปฏิกิริยาธาตุแรงขึ้น +40%'},
- r_dotamp:{n:'เขี้ยวพิษและเพลิง',ic:'☠️',desc:'ดาเมจต่อเนื่องจาก พิษ และ ไหม้ บนศัตรูแรงขึ้น 2 เท่า'},
- r_lifesteal:{n:'แหวนดูดวิญญาณ',ic:'🩸',desc:'หลังชนะการต่อสู้ สมาชิกที่ยังยืนอยู่ฟื้น HP +4 และ ST +3'},
- r_goldrush:{n:'เหรียญนำโชค',ic:'🪙',desc:'ได้รับทองจากการต่อสู้เพิ่มขึ้น +35%'},
- r_spdboost:{n:'รองเท้าแห่งกาลเวลา',ic:'⚡',desc:'สมาชิกทั้งปาร์ตี้ได้รับ SPD +6 ในทุกการต่อสู้'},
- r_healaura:{n:'หยาดน้ำค้างแสงจันทร์',ic:'🌙',desc:'พลังฟื้นฟูและโล่จากสกิลแรงขึ้น +25%'},
- r_matfinder:{n:'ถุงนักเก็บเกี่ยว',ic:'🎒',desc:'ชนะการต่อสู้ดรอปวัตถุดิบ 100% และได้เพิ่ม +1 ชิ้นเสมอ'},
- r_toughbreak:{n:'คมดาบเจาะจุดอ่อน',ic:'⚔️',desc:'โจมตีตรงจุดอ่อนธาตุ ลดเกจ Toughness เพิ่มขึ้น +1'}
+ r_turn3crit:{n:'ตราแห่งจังหวะที่สาม',ic:'🎯',desc:'ทุกเทิร์นที่หาร 3 ลงตัว การโจมตีของผู้ถือพรจะคริติคอล 100% (เฉพาะตัว)'},
+ r_priosta:{n:'ขนนกสายลม',ic:'🪶',desc:'เมื่อผู้ถือพรใช้ Priority Skill (รวมป้องกัน/ชาร์จ) ฟื้นสตามินาเพิ่ม +1 ST (เฉพาะตัว)'},
+ r_startshield:{n:'ม่านปราการเริ่มต้น',ic:'🛡️',desc:'เริ่มการต่อสู้ ผู้ถือพรได้รับโล่ +4 ทันที (เฉพาะตัว)'},
+ r_breakdmg:{n:'ค้อนทำลายเกราะ',ic:'🔨',desc:'เมื่อผู้ถือพรโจมตีศัตรูที่ติด BREAK ดาเมจแรงขึ้นเป็น +60% จาก +30% (เฉพาะตัว)'},
+ r_reactamp:{n:'ผลึกสะท้อนธาตุ',ic:'💎',desc:'โบนัสดาเมจจากปฏิกิริยาธาตุที่ผู้ถือพรจุดชนวนแรงขึ้น +40% (เฉพาะตัว)'},
+ r_dotamp:{n:'เขี้ยวพิษและเพลิง',ic:'☠️',desc:'ดาเมจต่อเนื่องจาก พิษ และ ไหม้ ที่ผู้ถือพรสร้างบนศัตรูแรงขึ้น 2 เท่า (เฉพาะตัว)'},
+ r_lifesteal:{n:'แหวนดูดวิญญาณ',ic:'🩸',desc:'หลังชนะการต่อสู้ หากผู้ถือพรยังมีชีวิตอยู่ ฟื้น HP +4 และ ST +3 (เฉพาะตัว)'},
+ r_goldrush:{n:'เหรียญนำโชค',ic:'🪙',desc:'หลังชนะการต่อสู้ ผู้ถือพรได้รับทองโบนัสส่วนตัวเพิ่ม +35% (เฉพาะตัว)'},
+ r_spdboost:{n:'รองเท้าแห่งกาลเวลา',ic:'⚡',desc:'ผู้ถือพรได้รับ SPD +6 ในทุกการต่อสู้ (เฉพาะตัว)'},
+ r_healaura:{n:'หยาดน้ำค้างแสงจันทร์',ic:'🌙',desc:'พลังฟื้นฟูและโล่จากสกิลของผู้ถือพรแรงขึ้น +25% (เฉพาะตัว)'},
+ r_matfinder:{n:'ถุงนักเก็บเกี่ยว',ic:'🎒',desc:'หลังชนะการต่อสู้ ผู้ถือพรดรอปวัตถุดิบเข้าคลังตัวเอง 100% และได้เพิ่ม +1 ชิ้นเสมอ (เฉพาะตัว)'},
+ r_toughbreak:{n:'คมดาบเจาะจุดอ่อน',ic:'⚔️',desc:'เมื่อผู้ถือพรโจมตีตรงจุดอ่อนธาตุ ลดเกจ Toughness เพิ่มขึ้น +1 (เฉพาะตัว)'}
 },
 
 STATUS:{
@@ -492,47 +492,47 @@ BOOKS:{
  bk_heal:{n:'คัมภีร์น้ำพุบำบัด',tier:1,cost:30,ab:{name:'น้ำพุบำบัด',desc:'ฟื้น HP เพื่อน 1 คน (บวกตาม % Max HP) ล้างดีบัฟสุ่ม 1 อย่าง และแปลงส่วนเกินเป็นเกราะ',type:'heal',targetType:'single_ally',el:'water',power:6,cost:2,sc:{WIS:.03},fx:{cd:1}}},
  bk_focus:{n:'คัมภีร์สมาธินิ่ง',tier:1,cost:26,ab:{name:'รวมสมาธิ',desc:'มอบโล่และจดจ่อ (+2 เต๋า d20 · 4 เทิร์น) ให้เพื่อน 1 คน',type:'shield',targetType:'single_ally',el:'wind',prio:1,power:4,cost:1,sc:{WIS:.02},st:'focus',fx:{cd:1}}},
  bk_bash:{n:'คัมภีร์กระแทกศิลา',tier:1,cost:30,ab:{name:'กระแทกศิลา',desc:'กระแทกธาตุดินให้ศัตรูอ่อนแรง',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',power:4,cost:1,sc:{CON:.03},st:'weak',fx:{cd:1}}},
- bk_spark:{n:'คัมภีร์ประกายแสง',tier:1,cost:28,ab:{name:'ประกายแสง',desc:'ยิงลูกเวทธาตุแสงเร็ว ใช้มานาน้อย',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:4,cost:1,sc:{INT:.025},fx:{}}},
+ bk_spark:{n:'คัมภีร์ประกายแสง',tier:1,cost:28,ab:{name:'ประกายแสง',desc:'ยิงลูกเวทธาตุแสงเร็ว ใช้มานาน้อย',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:4,cost:1,sc:{INT:.025},fx:{cd:1}}},
  bk_bolt:{n:'คัมภีร์ลำแสงพิพากษา',tier:2,cost:50,ab:{name:'ลำแสงพิพากษา',desc:'ยิงแสงศักดิ์สิทธิ์จนศัตรูมึนงง',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:6,cost:3,sc:{INT:.035},st:'stun',fx:{cd:2}}},
  bk_ward:{n:'คัมภีร์โล่แสง',tier:2,cost:46,ab:{name:'โล่แสง',desc:'มอบโล่ศักดิ์สิทธิ์และเกราะแกร่ง (ลดดาเมจ -28% · 4 เทิร์น) ให้เพื่อน 1 คน',type:'shield',targetType:'single_ally',el:'light',prio:1,power:6,cost:2,sc:{WIS:.03},st:'fortify',fx:{cd:2}}},
- bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'ยิงเปลวเพลิง ทอย d20 ฮิตแรก แล้วทอยเหรียญตีซ้ำเป้าเดิมทีละเหรียญ ×2 (สูงสุด 3 ฮิต · พลาดหยุดทันที) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:3,power:6,cost:3,sc:{INT:.04},st:'burn',fx:{dc:10,coin:2}}},
- bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันธาตุมืดเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11}}},
+ bk_inferno:{n:'คัมภีร์เปลวเพลิงคลั่ง',tier:2,cost:54,ab:{name:'เปลวเพลิงคลั่ง',desc:'ยิงเปลวเพลิง ทอย d20 ฮิตแรก แล้วทอยเหรียญตีซ้ำเป้าเดิมทีละเหรียญ ×2 (สูงสุด 3 ฮิต · พลาดหยุดทันที) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:3,power:6,cost:3,sc:{INT:.04},st:'burn',fx:{dc:10,coin:2,cd:1}}},
+ bk_shadow:{n:'คัมภีร์ฟันเงา',tier:2,cost:52,ab:{name:'ฟันเงา',desc:'ฟันธาตุมืดเร็วเหมือนเงา ต้องทอย d20 ให้ถึง 11',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',power:9,cost:3,sc:{STR:.02,DEX:.03},crit:1,fx:{dc:11,cd:1}}},
  bk_meteor:{n:'คัมภีร์อุกกาบาต',tier:3,cost:95,ab:{name:'ฝนอุกกาบาต',desc:'เวทไฟถล่มศัตรูทุกตัวพร้อมเผาไหม้',type:'damage',targetType:'all_enemies',dt:'magic',el:'fire',aoe:true,power:10,cost:6,sc:{INT:.035},st:'burn',fx:{cd:1}}},
  bk_blizzard:{n:'คัมภีร์พายุหิมะ',tier:3,cost:95,ab:{name:'พายุเหมันต์',desc:'เวทน้ำแข็งโจมตีหมู่และทำให้ศัตรูช้าลง',type:'damage',targetType:'all_enemies',dt:'magic',el:'water',aoe:true,power:9,cost:6,sc:{INT:.035},st:'slow',fx:{cd:1}}},
  bk_sanctuary:{n:'คัมภีร์วิหารศักดิ์สิทธิ์',tier:3,cost:98,ab:{name:'วิหารแห่งแสง',desc:'ฟื้น HP ทั้งปาร์ตี้พร้อมล้างดีบัฟและแปลงส่วนเกินเป็นเกราะ',type:'heal',targetType:'all_allies',el:'light',aoe:true,cleanse:true,power:11,cost:6,sc:{WIS:.04},fx:{cd:2}}},
  /* --- 30 สกิลธาตุใหม่ (ธาตุละ 5 สกิล · ครบ 6 ธาตุ · Tier 1–3) --- */
  /* ธาตุดิน (earth) */
- bk_e_tap:{n:'คัมภีร์ศิลากระตุ้น',tier:1,cost:24,elemBook:1,ab:{name:'ศิลากระตุ้น',desc:'ปาหินเวทออกก่อน (Priority) ใช้ ST น้อย แปะออร่าดินเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',prio:1,power:3,cost:1,sc:{STR:.02,CON:.015},fx:{}}},
+ bk_e_tap:{n:'คัมภีร์ศิลากระตุ้น',tier:1,cost:24,elemBook:1,ab:{name:'ศิลากระตุ้น',desc:'ปาหินเวทออกก่อน (Priority) ใช้ ST น้อย แปะออร่าดินเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',prio:1,power:3,cost:1,sc:{STR:.02,CON:.015},fx:{cd:1}}},
  bk_e_quake:{n:'คัมภีร์สั่นสะเทือนพสุธา',tier:1,cost:32,elemBook:1,ab:{name:'สั่นสะเทือนพสุธา',desc:'กระแทกดินทำให้ศัตรูเปราะบาง (รับดาเมจ +25%)',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',power:4,cost:2,sc:{STR:.025,CON:.02},st:'vulnerable',fx:{cd:1}}},
  bk_e_wall:{n:'คัมภีร์กำแพงศิลา',tier:2,cost:46,elemBook:1,ab:{name:'กำแพงศิลา',desc:'ออกก่อน (Priority) กางโล่ธาตุดินให้ทั้งปาร์ตี้พร้อมติดแกร่ง',type:'shield',targetType:'all_allies',el:'earth',aoe:true,prio:1,power:5,cost:3,sc:{CON:.03,WIS:.015},st:'fortify',fx:{cd:2}}},
  bk_e_crush:{n:'คัมภีร์หอกศิลาทลายเกราะ',tier:2,cost:54,elemBook:1,ab:{name:'หอกศิลาทลายเกราะ',desc:'แทงศิลาธาตุดินเจาะเกราะรุนแรงและคริได้',type:'damage',targetType:'single_enemy',dt:'phys',el:'earth',pierce:true,crit:1,power:8,cost:3,sc:{STR:.035,CON:.02},fx:{cd:1}}},
  bk_e_titan:{n:'คัมภีร์ธรณีพิโรธ',tier:3,cost:94,elemBook:1,ab:{name:'ธรณีพิโรธ',desc:'สั่นสะเทือนพื้นดินถล่มศัตรูทั้งสนามพร้อมทำให้มึนงง',type:'damage',targetType:'all_enemies',dt:'phys',el:'earth',aoe:true,power:9,cost:6,sc:{STR:.035,CON:.025},st:'stun',fx:{cd:2}}},
  /* ธาตุน้ำ (water) */
- bk_wa_drop:{n:'คัมภีร์หยดวารีฉับไว',tier:1,cost:24,elemBook:1,ab:{name:'หยดวารีฉับไว',desc:'ยิงหยดน้ำออกก่อน (Priority) ใช้ MP น้อย แปะออร่าน้ำเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'magic',el:'water',prio:1,power:3,cost:1,sc:{INT:.025},fx:{}}},
+ bk_wa_drop:{n:'คัมภีร์หยดวารีฉับไว',tier:1,cost:24,elemBook:1,ab:{name:'หยดวารีฉับไว',desc:'ยิงหยดน้ำออกก่อน (Priority) ใช้ MP น้อย แปะออร่าน้ำเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'magic',el:'water',prio:1,power:3,cost:1,sc:{INT:.025},fx:{cd:1}}},
  bk_wa_mist:{n:'คัมภีร์หมอกเหมันต์',tier:1,cost:30,elemBook:1,ab:{name:'หมอกเหมันต์',desc:'พ่นหมอกน้ำแข็งธาตุน้ำทำให้ศัตรูอ่อนแรง (ตีเบาลง 25%)',type:'damage',targetType:'single_enemy',dt:'magic',el:'water',power:4,cost:2,sc:{INT:.025,WIS:.015},st:'weak',fx:{cd:1}}},
  bk_wa_veil:{n:'คัมภีร์ม่านวารีฟื้นฟู',tier:2,cost:48,elemBook:1,ab:{name:'ม่านวารีฟื้นฟู',desc:'ออกก่อน (Priority) คลื่นวารีฟื้น HP ทั้งทีมพร้อมติดฟื้นฟูต่อเนื่อง',type:'heal',targetType:'all_allies',el:'water',aoe:true,prio:1,power:5,cost:3,sc:{WIS:.03,INT:.015},st:'regen',fx:{cd:2}}},
  bk_wa_lance:{n:'คัมภีร์หอกธารน้ำแข็ง',tier:2,cost:54,elemBook:1,ab:{name:'หอกธารน้ำแข็ง',desc:'ยิงหอกน้ำแข็งเจาะเกราะแรงและทำให้ศัตรูช้าลง',type:'damage',targetType:'single_enemy',dt:'magic',el:'water',pierce:true,power:8,cost:3,sc:{INT:.035},st:'slow',fx:{cd:1}}},
  bk_wa_tidal:{n:'คัมภีร์มหาคลื่นสึนามิ',tier:3,cost:96,elemBook:1,ab:{name:'มหาคลื่นสึนามิ',desc:'ถล่มคลื่นน้ำยักษ์ใส่ศัตรูทุกตัวพร้อมทำให้เปราะบาง',type:'damage',targetType:'all_enemies',dt:'magic',el:'water',aoe:true,power:10,cost:6,sc:{INT:.04},st:'vulnerable',fx:{cd:2}}},
  /* ธาตุลม (wind) */
- bk_wi_gust:{n:'คัมภีร์สายลมจู่โจม',tier:1,cost:24,elemBook:1,ab:{name:'สายลมจู่โจม',desc:'ฟันลมออกก่อน (Priority) ใช้ ST น้อย แปะออร่าลมเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',prio:1,power:3,cost:1,sc:{DEX:.025},fx:{}}},
+ bk_wi_gust:{n:'คัมภีร์สายลมจู่โจม',tier:1,cost:24,elemBook:1,ab:{name:'สายลมจู่โจม',desc:'ฟันลมออกก่อน (Priority) ใช้ ST น้อย แปะออร่าลมเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',prio:1,power:3,cost:1,sc:{DEX:.025},fx:{cd:1}}},
  bk_wi_gale:{n:'คัมภีร์พายุตัดกำลัง',tier:1,cost:30,elemBook:1,ab:{name:'พายุตัดกำลัง',desc:'ซัดคลื่นวายุทำให้ศัตรูช้าลงและลดความแม่นยำ',type:'damage',targetType:'single_enemy',dt:'magic',el:'wind',power:4,cost:2,sc:{INT:.025,DEX:.015},st:'slow',fx:{cd:1}}},
  bk_wi_tailwind:{n:'คัมภีร์สายลมหนุนหลัง',tier:2,cost:46,elemBook:1,ab:{name:'สายลมหนุนหลัง',desc:'ออกก่อน (Priority) บัฟจดจ่อให้ทั้งทีม (+SPD/+เต๋า) พร้อมฟื้น ST +3',type:'buff',targetType:'all_allies',el:'wind',aoe:true,prio:1,power:4,cost:2,staGain:3,sc:{DEX:.02,CHA:.02},st:'focus',fx:{cd:2}}},
  bk_wi_slash:{n:'คัมภีร์คมดาบสุญญากาศ',tier:2,cost:54,elemBook:1,ab:{name:'คมดาบสุญญากาศ',desc:'ฟันคลื่นลมต่อเนื่อง 2 ฮิต มีโอกาสคริติคอลสูง',type:'damage',targetType:'single_enemy',dt:'phys',el:'wind',hits:2,crit:1,power:4,cost:3,sc:{DEX:.03,STR:.02},fx:{cd:1}}},
  bk_wi_tempest:{n:'คัมภีร์พายุทอร์นาโดสวรรค์',tier:3,cost:94,elemBook:1,ab:{name:'พายุทอร์นาโดสวรรค์',desc:'เรียกพายุหมุนกวาดศัตรูทั้งสนาม คริได้ และทำให้ช้าลง',type:'damage',targetType:'all_enemies',dt:'magic',el:'wind',aoe:true,crit:1,power:9,cost:5,sc:{INT:.03,DEX:.025},st:'slow',fx:{cd:1}}},
  /* ธาตุไฟ (fire) */
- bk_f_ember:{n:'คัมภีร์สะเก็ดเพลิงไว',tier:1,cost:24,elemBook:1,ab:{name:'สะเก็ดเพลิงไว',desc:'ดีดประกายไฟออกก่อน (Priority) ใช้ MP น้อย แปะออร่าไฟเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',prio:1,power:3,cost:1,sc:{INT:.025},fx:{}}},
+ bk_f_ember:{n:'คัมภีร์สะเก็ดเพลิงไว',tier:1,cost:24,elemBook:1,ab:{name:'สะเก็ดเพลิงไว',desc:'ดีดประกายไฟออกก่อน (Priority) ใช้ MP น้อย แปะออร่าไฟเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',prio:1,power:3,cost:1,sc:{INT:.025},fx:{cd:1}}},
  bk_f_cinder:{n:'คัมภีร์เถ้าถ่านแผดเผา',tier:1,cost:32,elemBook:1,ab:{name:'เถ้าถ่านแผดเผา',desc:'พ่นเถ้าเพลิงเผาศัตรูให้ติดไหม้ต่อเนื่อง 2 เทิร์น',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',power:4,cost:2,sc:{INT:.03},st:'burn',fx:{cd:1}}},
  bk_f_roar:{n:'คัมภีร์เปลวใจฮึกเหิม',tier:2,cost:48,elemBook:1,ab:{name:'เปลวใจฮึกเหิม',desc:'ออกก่อน (Priority) ปลุกไฟใจทั้งทีมติดฮึกเหิม (ดาเมจ +30%)',type:'buff',targetType:'all_allies',el:'fire',aoe:true,prio:1,power:4,cost:3,sc:{STR:.02,CHA:.02},st:'strong',fx:{cd:2}}},
  bk_f_flare:{n:'คัมภีร์เพลิงสุริยันทะลวง',tier:2,cost:56,elemBook:1,ab:{name:'เพลิงสุริยันทะลวง',desc:'ยิงลำเพลิงเป้าเดี่ยวรุนแรง คริได้ พร้อมเผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',crit:1,power:9,cost:3,sc:{INT:.04},st:'burn',fx:{cd:1}}},
  bk_f_nova:{n:'คัมภีร์มหาเพลิงซูเปอร์โนวา',tier:3,cost:96,elemBook:1,ab:{name:'มหาเพลิงซูเปอร์โนวา',desc:'ระเบิดเพลิงเจาะเกราะถล่มศัตรูทั้งสนามพร้อมเผาไหม้',type:'damage',targetType:'all_enemies',dt:'magic',el:'fire',aoe:true,pierce:true,power:10,cost:6,sc:{INT:.04},st:'burn',fx:{cd:2}}},
  /* ธาตุแสง (light) */
- bk_l_ray:{n:'คัมภีร์ลำแสงนำทาง',tier:1,cost:24,elemBook:1,ab:{name:'ลำแสงนำทาง',desc:'ยิงลำแสงออกก่อน (Priority) ใช้ MP น้อย แปะออร่าแสงเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',prio:1,power:3,cost:1,sc:{INT:.02,WIS:.015},fx:{}}},
+ bk_l_ray:{n:'คัมภีร์ลำแสงนำทาง',tier:1,cost:24,elemBook:1,ab:{name:'ลำแสงนำทาง',desc:'ยิงลำแสงออกก่อน (Priority) ใช้ MP น้อย แปะออร่าแสงเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',prio:1,power:3,cost:1,sc:{INT:.02,WIS:.015},fx:{cd:1}}},
  bk_l_flash:{n:'คัมภีร์แสงจ้าพร่าตา',tier:1,cost:32,elemBook:1,ab:{name:'แสงจ้าพร่าตา',desc:'ปลดปล่อยแสงเจิดจ้าทำให้ศัตรูอ่อนแรง (ตีเบาลง 25%)',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',power:4,cost:2,sc:{INT:.025,WIS:.02},st:'weak',fx:{cd:1}}},
  bk_l_grace:{n:'คัมภีร์พรแสงชำระล้าง',tier:2,cost:48,elemBook:1,ab:{name:'พรแสงชำระล้าง',desc:'ออกก่อน (Priority) ฟื้น HP เพื่อน 1 คน ล้างดีบัฟทั้งหมด และติดแกร่ง',type:'heal',targetType:'single_ally',el:'light',prio:1,cleanse:true,power:7,cost:3,sc:{WIS:.035},st:'fortify',fx:{cd:2}}},
  bk_l_spear:{n:'คัมภีร์หอกแสงสวรรค์',tier:2,cost:56,elemBook:1,ab:{name:'หอกแสงสวรรค์',desc:'พุ่งหอกแสงเจาะเกราะทะลุการป้องกันและคริติคอลได้',type:'damage',targetType:'single_enemy',dt:'magic',el:'light',pierce:true,crit:1,power:8,cost:3,sc:{INT:.03,WIS:.02},fx:{cd:1}}},
  bk_l_judgment:{n:'คัมภีร์แสงพิพากษาสวรรค์',tier:3,cost:98,elemBook:1,ab:{name:'แสงพิพากษาสวรรค์',desc:'ฟาดลำแสงพิพากษาใส่ศัตรูทั้งสนามพร้อมทำให้เปราะบาง',type:'damage',targetType:'all_enemies',dt:'magic',el:'light',aoe:true,power:10,cost:6,sc:{INT:.035,WIS:.02},st:'vulnerable',fx:{cd:2}}},
  /* ธาตุมืด (dark) */
- bk_d_needle:{n:'คัมภีร์เข็มเงาฉับไว',tier:1,cost:24,elemBook:1,ab:{name:'เข็มเงาฉับไว',desc:'ปาเข็มเงาออกก่อน (Priority) ใช้ ST น้อย แปะออร่ามืดเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',prio:1,power:3,cost:1,sc:{DEX:.025},fx:{}}},
+ bk_d_needle:{n:'คัมภีร์เข็มเงาฉับไว',tier:1,cost:24,elemBook:1,ab:{name:'เข็มเงาฉับไว',desc:'ปาเข็มเงาออกก่อน (Priority) ใช้ ST น้อย แปะออร่ามืดเปิดคอมโบ',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',prio:1,power:3,cost:1,sc:{DEX:.025},fx:{cd:1}}},
  bk_d_hex:{n:'คัมภีร์คำสาปมืดมน',tier:1,cost:32,elemBook:1,ab:{name:'คำสาปมืดมน',desc:'ร่ายคำสาปความมืดใส่ศัตรูให้เปราะบาง (รับดาเมจ +25%)',type:'damage',targetType:'single_enemy',dt:'magic',el:'dark',power:4,cost:2,sc:{INT:.03},st:'vulnerable',fx:{cd:1}}},
  bk_d_cloak:{n:'คัมภีร์ม่านเงาพิทักษ์',tier:2,cost:46,elemBook:1,ab:{name:'ม่านเงาพิทักษ์',desc:'ออกก่อน (Priority) กางโล่เงาหนาให้ตัวเองพร้อมติดจดจ่อ',type:'shield',targetType:'self',el:'dark',prio:1,power:7,cost:2,sc:{DEX:.025,INT:.02},st:'focus',fx:{cd:2}}},
  bk_d_reap:{n:'คัมภีร์เคียวเงาดูดชีพ',tier:2,cost:56,elemBook:1,ab:{name:'เคียวเงาดูดชีพ',desc:'ฟาดเคียวเวทมืดแรงและดูดเลือดฟื้นฟูตัวเอง 50%',type:'drain',targetType:'single_enemy',dt:'magic',el:'dark',lifesteal:.5,power:7,cost:3,sc:{INT:.035},fx:{cd:1}}},
@@ -559,7 +559,7 @@ CLASSES:{
  thief:{name:'หัวขโมย',desc:'สายลอบโจมตี คล่องแคล่ว โชคดีและเน้นคริติคอล',main:'DEX',wts:['dagger','sword'],
   bonus:{DEX:1,CHA:1},grow:{DEX:1,CHA:1},
   icon:'<path d="M12 3l3 9-3 3-3-3z"/><path d="M12 15v6M9 17h6"/>',gear:{weapon:'dagger',body:'leather',feet:'boots'},
-  ab:{name:'แทงเงาจุดตาย',desc:'แทงธาตุมืดแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',crit:1,power:9,cost:2,sc:{DEX:.025,STR:.01},fx:{dc:12}}},
+  ab:{name:'แทงเงาจุดตาย',desc:'แทงธาตุมืดแรงมาก แต่ต้องทอย d20 ให้ถึง 12',type:'damage',targetType:'single_enemy',dt:'phys',el:'dark',crit:1,power:9,cost:2,sc:{DEX:.025,STR:.01},fx:{dc:12,cd:1}}},
  scout:{name:'คนนำทาง',desc:'สายสำรวจ ว่องไว ต้านสถานะดี และชี้จุดอ่อนเก่ง',main:'DEX',wts:['bow','sword'],
   bonus:{DEX:1,WIS:1},grow:{DEX:1,WIS:1},
   icon:'<circle cx="12" cy="12" r="8"/><path d="M12 8l3 4-3 4-3-4z"/>',gear:{weapon:'bow',body:'leather',feet:'boots'},
@@ -567,7 +567,7 @@ CLASSES:{
  apprentice:{name:'ศิษย์เวท',desc:'สายเวทมนตร์ ร่ายคาถาธาตุแรงและต้านเวทย์สูง',main:'INT',wts:['staff','lute'],
   bonus:{INT:2},grow:{INT:2},
   icon:'<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},
-  ab:{name:'ลูกไฟ',desc:'ร่ายลูกไฟธาตุไฟ ทอย d20 ฮิตแรก แล้วทอยเหรียญตีซ้ำเป้าเดิม ×1 (สูงสุด 2 ฮิต · พลาดหยุดทันที) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:2,power:6,cost:2,sc:{INT:.04},st:'burn',fx:{dc:9,coin:1}}},
+  ab:{name:'ลูกไฟ',desc:'ร่ายลูกไฟธาตุไฟ ทอย d20 ฮิตแรก แล้วทอยเหรียญตีซ้ำเป้าเดิม ×1 (สูงสุด 2 ฮิต · พลาดหยุดทันที) + เผาไหม้',type:'damage',targetType:'single_enemy',dt:'magic',el:'fire',hits:2,power:6,cost:2,sc:{INT:.04},st:'burn',fx:{dc:9,coin:1,cd:1}}},
  herbalist:{name:'คนปรุงยา',desc:'สายสมุนไพรซัพพอร์ต ผสมยาฟื้นฟู MP/ST และบั่นทอนศัตรู (ฟื้น MP +2/เทิร์น)',main:'INT',wts:['staff','mace'],
   bonus:{INT:1,WIS:1,mp:3},grow:{INT:1,WIS:1},mpRegen:2,
   icon:'<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-9V3"/>',gear:{weapon:'staff',body:'robe',feet:'boots'},
@@ -578,7 +578,7 @@ CLASSES:{
  acolyte:{name:'ผู้ช่วยนักบวช',desc:'สายฮีลเต็มตัว ฮีลแรงตาม % Max HP ล้างดีบัฟ และชุบชีวิตได้ (ฟื้น MP +2/เทิร์น)',main:'WIS',wts:['mace','staff'],
   bonus:{WIS:2,mdef:1,mp:4},grow:{WIS:2},mpRegen:2,
   icon:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',gear:{weapon:'mace',body:'robe',feet:'boots'},
-  ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP เพื่อน 1 คน (+22% Max HP + ล้างดีบัฟสุ่ม 1 อย่าง + Overheal เป็นเกราะ) พร้อมติดฟื้นฟู 4 เทิร์น',type:'heal',targetType:'single_ally',el:'light',power:7,cost:2,sc:{WIS:.035},st:'regen',fx:{}},
+  ab:{name:'แสงฟื้นฟู',desc:'ฟื้น HP เพื่อน 1 คน (+22% Max HP + ล้างดีบัฟสุ่ม 1 อย่าง + Overheal เป็นเกราะ) พร้อมติดฟื้นฟู 4 เทิร์น',type:'heal',targetType:'single_ally',el:'light',power:7,cost:2,sc:{WIS:.035},st:'regen',fx:{cd:1}},
   extraAbs:[
    {name:'พรคืนชีพ',desc:'ชุบชีวิตเพื่อนที่หมดสติกลับมาพร้อม HP 30%',type:'revive',targetType:'dead_ally',el:'light',revive:true,revivePct:.30,power:6,cost:7,sc:{WIS:.035},fx:{cd:3}}
   ]},
