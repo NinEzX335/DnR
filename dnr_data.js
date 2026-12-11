@@ -157,6 +157,66 @@ SUMMON_TIERS:{
  ace:{id:'ace',ord:2,n:'ไม้ตาย (Ace)',ic:'👑',col:'#ff8a7a',mp:[10,14],hp:[0,5],cd:[4,5],dur:[3,4],pow:[9,12]}
 },
 
+/* คลังพรตามสถานการณ์ (Adaptive Blessing Pool · สไตล์พรแห่งโอด ลากูน่า) — ใช้คีย์เวิร์ดจริงของเอนจินทั้งหมด */
+ADAPTIVE_POOL:[
+ // 1) สายป้องกัน / เอาตัวรอด (เพื่อน HP < 50%, ศัตรูชาร์จท่าแรง, หรือติดดีบัฟ)
+ {id:'bl_heal',cat:'def',kwTag:'[Heal]',col:'#7de2b8',name:'พรสายธารชีวา',mpCost:6,cd:2,dc:0,
+  desc:'ฟื้นฟู HP ทั้งปาร์ตี้ทันที (ออกก่อน · Overheal แปลงเป็นเกราะ)',
+  spec:{type:'heal',dt:'magic',el:'light',power:6,aoe:true,prio:true}},
+ {id:'bl_shield',cat:'def',kwTag:'[Shield]',col:'#7cb8ff',name:'พรปราการนิรันดร์',mpCost:6,cd:2,dc:0,
+  desc:'กางโล่ป้องกันให้ทั้งปาร์ตี้ทันที (ออกก่อน รับดาเมจท่าใหญ่)',
+  spec:{type:'shield',dt:'magic',el:'earth',power:7,aoe:true,prio:true}},
+ {id:'bl_redirect',cat:'def',kwTag:'[Damage Redirect]',col:'#d49eff',name:'พรตาทิพย์รับเคราะห์',mpCost:7,cd:3,dc:0,
+  desc:'กางค่ายกลรับดาเมจแทนเพื่อน 45% + ลดดาเมจ 12% (2 เทิร์น · ออกก่อน)',
+  spec:{type:'shield',dt:'magic',el:'light',power:5,prio:true,redirectDmg:{pct:0.45,dur:2,mitigate:0.12}}},
+ {id:'bl_cleanse',cat:'def',kwTag:'[Cleanse]',col:'#7ce8ff',name:'พรชำระมลทิน',mpCost:5,cd:2,dc:0,
+  desc:'ล้างดีบัฟทั้งหมดของปาร์ตี้ พร้อมฟื้น HP เล็กน้อย (ออกก่อน)',
+  spec:{type:'heal',dt:'magic',el:'water',power:4,aoe:true,cleanse:true,prio:true}},
+ {id:'bl_terr_heal',cat:'def',kwTag:'[Territory]',col:'#f5dc7e',name:'พรเขตแดนบุปผาฟื้นฟู',mpCost:7,cd:3,dc:0,
+  desc:'กาง Territory ฮีลเพื่อนเลือดน้อยที่สุดเมื่อปาร์ตี้โจมตี (3 เทิร์น · สูงสุด 2 ครั้ง/รอบ)',
+  spec:{type:'buff',dt:'magic',el:'light',power:0,prio:true,territory:{name:'เขตแดนพรลากูน่า',kind:'healOnHit',dur:3,val:3,el:'light',col:'#f5dc7e'}}},
+ // 2) สายทะลวงเกราะ / บอส
+ {id:'bl_true_dmg',cat:'pierce',kwTag:'[True DMG]',col:'#ffffff',name:'พรคมดาบสัจธรรม',mpCost:8,cd:2,dc:10,
+  desc:'สร้าง True DMG ทะลุ Block, DEF, เกราะธาตุ และต้านทาน 100%',
+  spec:{type:'damage',dt:'magic',el:'light',power:11,trueDmg:true}},
+ {id:'bl_shred',cat:'pierce',kwTag:'[DEF Shred / Weaken]',col:'#c792ff',name:'พรทลายปราการ',mpCost:7,cd:2,dc:10,
+  desc:'ลบล้างโล่และบัฟศัตรู + เจาะเกราะ + แปะสถานะเปราะบาง (+25% ดาเมจที่รับ)',
+  spec:{type:'damage',dt:'magic',el:'dark',power:9,pierce:true,dispel:true,st:'vulnerable'}},
+ {id:'bl_record',cat:'pierce',kwTag:'[Record DMG]',col:'#ffcb6b',name:'พรตราชั่งสะสมดาเมจ',mpCost:7,cd:2,dc:10,
+  desc:'โจมตีพร้อมปลดปล่อยยอดดาเมจปาร์ตี้ที่บันทึกไว้ทั้งหมดเป็น True DMG ก้อนเดียว',
+  spec:{type:'damage',dt:'magic',el:'dark',power:7,recordDmg:{pct:0.25,release:true}}},
+ // 3) สายระเบิด DoT (เมื่อศัตรูติด Burn/Poison/Bleed)
+ {id:'bl_detonate',cat:'dot',kwTag:'[DoT Detonate]',col:'#ff9040',name:'พรจุดชนวนพิษเพลิง',mpCost:7,cd:2,dc:10,
+  desc:'โจมตีพร้อมระเบิดสถานะ DoT ทั้งหมดบนศัตรูทันที 85% โดยไม่ลบเทิร์นเดิม',
+  spec:{type:'damage',dt:'magic',el:'fire',power:7,detonateDoT:0.85}},
+ // 4) สายศัตรูหลายตัว / อัญเชิญคู่หู
+ {id:'bl_aoe',cat:'multi',kwTag:'[AoE]',col:'#6ee7b7',name:'พรพายุพิพากษาหมู่',mpCost:7,cd:2,dc:0,
+  desc:'ปล่อยพายุเวทโจมตีศัตรูทั้งหมดบนสนามพร้อมกัน',
+  spec:{type:'damage',dt:'magic',el:'wind',power:8,aoe:true}},
+ {id:'bl_bounce',cat:'multi',kwTag:'[Bounce]',col:'#5eead4',name:'พรสายฟ้าชิ่งประสาน',mpCost:7,cd:2,dc:0,
+  desc:'ปล่อยสายฟ้าชิ่งโจมตีสุ่มศัตรูที่ยังมีชีวิต 3 ครั้งต่อเนื่อง',
+  spec:{type:'damage',dt:'magic',el:'wind',power:4,hits:3,bounce:true}},
+ {id:'bl_summon',cat:'multi',kwTag:'[Summon]',col:'#7de6ff',name:'พรอัญเชิญวิญญาณพิทักษ์',mpCost:8,cd:3,dc:0,
+  desc:'อัญเชิญ Memosprite (3 เทิร์น) มีแถบ HP รับเป้าแทน + โจมตีประสานพร้อมเจ้าของ',
+  spec:{type:'buff',dt:'magic',el:'light',power:5,summon:{name:'วิญญาณแห่งพร',dur:3,act:'atk',power:6,el:'light',isMemosprite:true,jointAttack:true,detonateHeal:false}}},
+ // 5) สายคอมโบ / บุกต่อเนื่อง
+ {id:'bl_fua',cat:'combo',kwTag:'[Follow-Up]',col:'#ffd966',name:'พรคมมีดไล่ล่าเสริม',mpCost:7,cd:2,dc:10,
+  desc:'โจมตีและตั้งท่า Follow-Up Attack เมื่อเพื่อนโจมตีจะยิงเสริมอัตโนมัติ (สูงสุด 2/รอบ · 3 เทิร์น)',
+  spec:{type:'damage',dt:'magic',el:'wind',power:6,followUp:{trigger:'allyAtk',power:5,dur:3,maxPerRound:2,el:'wind',dt:'magic'}}},
+ {id:'bl_counter',cat:'combo',kwTag:'[Counter]',col:'#7ce8ff',name:'พรกระจกสะท้อนกลับ',mpCost:6,cd:2,dc:0,
+  desc:'ตั้งท่าเคาน์เตอร์ 1 เทิร์น (ออกก่อน) ลดดาเมจที่รับ 40% และสวนกลับทันทีเมื่อโดนตี',
+  spec:{type:'buff',dt:'magic',el:'water',power:7,counter:true,prio:true}},
+ {id:'bl_shared',cat:'combo',kwTag:'[Shared Stack]',col:'#ff8a7a',name:'พรจังหวะประสานปาร์ตี้',mpCost:6,cd:2,dc:0,
+  desc:'โจมตีพร้อมเติมเกจร่วมปาร์ตี้ +2 (ครบ 6 ล้างดีบัฟควบคุม + โบนัสดาเมจทั้งทีม +25% 2 เทิร์น)',
+  spec:{type:'damage',dt:'magic',el:'fire',power:6,sharedStack:{name:'จังหวะพรลากูน่า',max:6,gain:2,burstDur:2,dmgBonus:0.25}}},
+ {id:'bl_form',cat:'combo',kwTag:'[Form Change]',col:'#d6c7ff',name:'พรจุติพลัง 2 เทิร์น',mpCost:6,cd:2,dc:0,
+  desc:'แปลงร่างรับพลังพร 2 เทิร์น (ดาเมจ +3 · รับดาเมจ -2 · SPD +5 · คริ +12% · ฮึกเหิม · ออกก่อน)',
+  spec:{type:'buff',dt:'magic',el:'light',power:0,prio:true,selfSt:'strong',formBuff:{id:'adapt_form',name:'ร่างพรลากูน่า',dur:2,mods:{dmgDealt:3,dmgTaken:-2,spd:5,eva:6,crit:12,toughBonus:1,regen:1}}}},
+ {id:'bl_stun',cat:'combo',kwTag:'[Stun]',col:'#facc15',name:'พรพันธนาการสยบฟ้า',mpCost:7,cd:3,dc:11,
+  desc:'โจมตีศัตรูพร้อมสตั๊น (ข้าม 1 เทิร์น) หยุดท่าอันตรายของศัตรู',
+  spec:{type:'damage',dt:'magic',el:'earth',power:6,st:'stun'}}
+],
+
 RANDOM_UNIQUE:[
  {name:'ดาบผ่าดารา เอ็กซ์คาลิเบอร์',desc:'ปลดปล่อยคลื่นดาบแสงกวาดศัตรูทุกตัวพร้อมกัน',type:'damage',targetType:'all_enemies',dt:'phys',el:'light',aoe:true,power:9,crit:true,cost:2,sc:{STR:.03,DEX:.02},cond:{dc:11,cd:1}},
  {name:'บทเพลงแห่งรุ่งอรุณ ลูมิน่า',desc:'ฟื้นฟู HP และล้างดีบัฟให้ทั้งปาร์ตี้ก่อนศัตรูลงมือ',type:'heal',targetType:'all_allies',el:'light',aoe:true,cleanse:true,prio:true,power:7,cost:2,sc:{WIS:.035},cond:{cd:2}},
