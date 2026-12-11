@@ -798,7 +798,7 @@ function netReset(){
   try{NET.conns.forEach(c=>c.close())}catch(e){}
   try{if(NET.hostConn)NET.hostConn.close()}catch(e){}
   try{if(NET.peer)NET.peer.destroy()}catch(e){}
-  NET.mode='local';NET.peer=null;NET.code='';NET.myIdx=0;NET.hostPid=0;NET.conns=[];NET.hostConn=null;NET.lobby=[];NET.status='';NET.connected=false;NET.lastStateVer=0;NET.lastHostSeen=0;G.stateVersion=0;
+  NET.mode='local';NET.peer=null;NET.code='';NET.myIdx=0;NET.hostPid=0;NET.conns=[];NET.hostConn=null;NET.lobby=[];NET.status='';NET.screen='vSetup';NET.localView='vSetup';NET.parentView='vSetup';NET.connected=false;NET.lastStateVer=0;NET.lastHostSeen=0;G.stateVersion=0;
 }
 function netBroadcast(msg){
   if(!isHost()||!NET.conns.length)return;
@@ -878,7 +878,18 @@ function handleGuestData(msg,code){
   if(msg.type==='heartbeat'){if(msg.hostPid!=null)NET.hostPid=msg.hostPid;return}
   if(msg.type==='full'){netReset();NET.status='ห้องเต็มแล้ว (5/5)';vSetup()}
   else if(msg.type==='welcome'){NET.myIdx=msg.myIdx;NET.hostPid=msg.hostPid||0;NET.code=msg.code||code;NET.lobby=msg.lobby||[];NET.connected=true;NET.status='เชื่อมต่อห้อง '+NET.code+' สำเร็จ! กำลังรอผู้สร้างห้องกดเริ่มเกม…';startGuestWatchdog();vSetup()}
-  else if(msg.type==='lobby'){NET.lobby=msg.lobby||[];vSetup()}
+  else if(msg.type==='lobby'){NET.lobby=msg.lobby||[];if(NET.localView==='vSetup')vSetup()}
+  else if(msg.type==='chat'){if(msg.from!==NET.myIdx)pushChat(msg.who||'เพื่อน',msg.txt||'')}
+  else if(msg.type==='voteSync'){
+    if((msg.field==='votes'||msg.field==='evv'||msg.field==='finalVotes')&&msg.idx!=null){
+      if(!Array.isArray(G[msg.field]))G[msg.field]=[];
+      G[msg.field][msg.idx]=msg.val;
+      if(typeof document!=='undefined'&&document.querySelector){
+        const sel=document.querySelector(`[data-vote="${msg.field}:${msg.idx}"]`);
+        if(sel&&sel.value!==String(msg.val))sel.value=String(msg.val);
+      }
+    }
+  }
   else if(msg.type==='loading'){loading(msg.txt||'ผู้สร้างห้องกำลังเริ่มเกม…')}
   else if(msg.type==='prologue'){G.theme=msg.theme;playPrologue(()=>{})}
   else if(msg.type==='diceShow'){showRemoteDice(msg)}
@@ -1154,6 +1165,13 @@ function applyReadyFrom(from,scope,aliveOnly,payload){
   if(SUB_VIEWS.has(NET.localView)){if(isHost())netSync();return}
   if(rMap[scope])rMap[scope]();
 }
+function syncVoteChange(field,idx,val){
+  if(typeof document!=='undefined'&&document.querySelector){
+    const sel=document.querySelector(`[data-vote="${field}:${idx}"]`);
+    if(sel&&sel.value!==String(val))sel.value=String(val);
+  }
+  if(isHost())netBroadcast({type:'voteSync',field,idx,val});
+}
 function handleGuestAct(msg){
   if(!msg||msg.type==='state'||msg.snap||!ALLOWED_GUEST_ACTS.has(msg.kind))return;
   const {from,kind,payload}=msg;
@@ -1163,11 +1181,11 @@ function handleGuestAct(msg){
   else if(kind==='leaveParty'){removePlayerFromParty(from,'ผู้เล่นออกจากปาร์ตี้',false)}
   else if(kind==='diceRoll'){if(ACTIVE_DICE&&ACTIVE_DICE.id===payload.id&&(ACTIVE_DICE.ownerIdx==null||ACTIVE_DICE.ownerIdx===from)){netBroadcast({type:'diceSpin',id:ACTIVE_DICE.id,r:ACTIVE_DICE.r});ACTIVE_DICE.startSpin()}}
   else if(kind==='coinFlip'){if(ACTIVE_COIN&&ACTIVE_COIN.id===payload.id&&(ACTIVE_COIN.ownerIdx==null||ACTIVE_COIN.ownerIdx===from)){netBroadcast({type:'coinSpin',id:ACTIVE_COIN.id,flips:ACTIVE_COIN.flips});ACTIVE_COIN.startSpin()}}
-  else if(kind==='vote'){const ti=idxByPid(from);G.votes[ti]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vNode()}
-  else if(kind==='evv'){const ti=idxByPid(from);G.evv[ti]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vEventRender()}
+  else if(kind==='vote'){const ti=idxByPid(from);if(!Array.isArray(G.votes))G.votes=[];G.votes[ti]=payload;syncVoteChange('votes',ti,payload)}
+  else if(kind==='evv'){const ti=idxByPid(from);if(!Array.isArray(G.evv))G.evv=[];G.evv[ti]=payload;syncVoteChange('evv',ti,payload)}
   else if(kind==='pick'){const ti=idxByPid(from);if(G.players[ti]&&!isPlayerDead(G.players[ti])&&!G.playing){const code=(payload&&typeof payload==='object')?(payload.targetId!=null?`${payload.action}@${payload.targetId}`:payload.action):payload;G.choice[ti]=code;if(G.ui)G.ui.picked[ti]=true;applyReadyFrom(from,'turn',true)}}
   else if(kind==='unpick'){const ti=idxByPid(from);if(G.players[ti]&&!G.playing){if(G.ui)G.ui.picked[ti]=false;if(G.ready&&G.ready.turn)delete G.ready.turn[from];if(readyInfo('turn',true).cnt===0)clearGameTimer();if(SUB_VIEWS.has(NET.localView))netSync();else vCombat()}}
-  else if(kind==='finalVote'){const ti=idxByPid(from);if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[ti]=payload;if(SUB_VIEWS.has(NET.localView))netSync();else vFinalChoice()}
+  else if(kind==='finalVote'){const ti=idxByPid(from);if(!G.finalVotes)G.finalVotes=G.players.map(()=>FINAL_CHOICES[0].id);G.finalVotes[ti]=payload;syncVoteChange('finalVotes',ti,payload)}
   else if(kind==='vAct'){if(payload==='rest')vRest(true);else if(payload==='ask')vAsk(true)}
   else if(kind==='shop'){const ti=idxByPid(from);if(payload.t==='pot')buyPot(ti);else if(payload.t==='camp')buyCamp(ti);else if(payload.t==='it')buyIt(payload.idx,ti);else if(payload.t==='mat')buyMat(payload.idx,ti);else if(payload.t==='sell')sellItem(payload.idx,ti);else if(payload.t==='rev')buyRevive(ti);else if(payload.t==='chRev')churchRevive(payload.i,true)}
   else if(kind==='rshop'){const ti=idxByPid(from);if(payload.t==='bk')buyRoadBook(payload.idx,ti);else if(payload.t==='mat')buyRoadMat(payload.idx,ti)}
@@ -1180,7 +1198,36 @@ function handleGuestAct(msg){
   else if(kind==='craft'){doCraft(payload,idxByPid(from))}
   else if(kind==='puzzle'){solvePuzzle(payload.id,payload.ans)}
   else if(kind==='trade'){const ti=idxByPid(from);if(payload.t==='gold')sendGold(ti,payload.to,payload.amt);else if(payload.t==='pot')sendPot(ti,payload.to);else if(payload.t==='bag')sendBag(payload.idx,ti,payload.to)}
-  else if(kind==='chat'){const ti=idxByPid(from);pushChat(G.players[ti]?G.players[ti].name:'เพื่อน',payload);netSync()}
+  else if(kind==='chat'){const ti=idxByPid(from);const who=G.players[ti]?G.players[ti].name:'เพื่อน';pushChat(who,payload);netBroadcast({type:'chat',who,txt:payload,from})}
+}
+function captureLocalDrafts(){
+  const res={vals:{},scrolls:[],focusId:null};
+  if(typeof document==='undefined'||!document.querySelector)return res;
+  if(document.activeElement&&document.activeElement.id)res.focusId=document.activeElement.id;
+  ['pingIn','nin','tg','nm','in','skName','sk'].forEach(id=>{
+    const el=document.getElementById?document.getElementById(id):document.querySelector('#'+id);
+    if(el&&typeof el.value==='string')res.vals[id]=el.value;
+  });
+  if(document.querySelectorAll){
+    document.querySelectorAll('input[id^="pz_"]').forEach(el=>{if(el.id&&typeof el.value==='string')res.vals[el.id]=el.value});
+    document.querySelectorAll('.pnl .list,.logp,.card [style*="overflow:auto"]').forEach((el,i)=>{if(el&&el.scrollTop)res.scrolls.push([i,el.scrollTop])});
+  }
+  return res;
+}
+function restoreLocalDrafts(d){
+  if(!d||typeof document==='undefined'||!document.querySelector)return;
+  Object.entries(d.vals||{}).forEach(([id,val])=>{
+    const el=document.getElementById?document.getElementById(id):document.querySelector('#'+id);
+    if(el&&typeof el.value==='string'&&el.value!==val)el.value=val;
+  });
+  if(d.scrolls&&d.scrolls.length&&document.querySelectorAll){
+    const nodes=document.querySelectorAll('.pnl .list,.logp,.card [style*="overflow:auto"]');
+    d.scrolls.forEach(([i,st])=>{if(nodes[i])nodes[i].scrollTop=st});
+  }
+  if(d.focusId){
+    const fel=document.getElementById?document.getElementById(d.focusId):document.querySelector('#'+d.focusId);
+    if(fel&&typeof fel.focus==='function'){try{fel.focus()}catch(e){}}
+  }
 }
 function applyHostSnap(scr,snap,incomingVer){
   const ver=incomingVer!=null?incomingVer:(snap&&snap.stateVersion!=null?snap.stateVersion:0);
@@ -1188,24 +1235,33 @@ function applyHostSnap(scr,snap,incomingVer){
   if(ver<=(NET.lastStateVer||0))return false;
   NET.lastStateVer=ver;
   NET.lastHostSeen=Date.now();
-  const prevNode=G.node,prevTurn=G.turn,prevUi=G.ui;
-  const keepSub=SUB_VIEWS.has(NET.localView)&&PARENT_VIEWS.has(scr)&&scr===NET.parentView&&snap.node===prevNode;
+  const prevLocalView=NET.localView,prevNode=G.node,prevTurn=G.turn,prevUi=G.ui;
+  const keepSub=SUB_VIEWS.has(prevLocalView)&&PARENT_VIEWS.has(scr)&&scr===NET.parentView&&snap.node===prevNode;
+  const targetView=keepSub?prevLocalView:scr;
+  const sameView=targetView===prevLocalView&&snap.node===prevNode;
+  const drafts=sameView?captureLocalDrafts():null;
+  const prevRelicChosen=(sameView&&targetView==='vRelicPick'&&G.rPick)?G.rPick.chosen:null;
+  const prevFarmCrew=(keepSub&&prevLocalView==='vFarm'&&Array.isArray(G.farmCrew))?G.farmCrew.slice():null;
+  const prevActOpen=(scr==='vCombat'&&prevLocalView==='vCombat'&&((prevUi&&prevUi.actOpen)||(typeof document!=='undefined'&&$('#act')&&$('#act').classList&&$('#act').classList.contains('open'))));
   const sameVn=(scr==='vEvent'&&snap.ev&&snap.ev.eid&&snap.ev.eid===window._vnLastKey)||(scr==='vEvRes'&&snap.evRes&&snap.evRes.eid&&snap.evRes.eid===window._vnLastKey);
   if(!keepSub&&!sameVn){vnClose();if(typeof document!=='undefined'&&document.querySelectorAll)document.querySelectorAll('.prol').forEach(el=>el.remove())}
   const uiPicked=snap.uiPicked;delete snap.uiPicked;
   Object.assign(G,snap);
   G.stateVersion=ver;
+  if(prevRelicChosen&&G.rPick&&!(G.rPick.done&&G.rPick.done[myCombatIdx()>=0?myCombatIdx():NET.myIdx]))G.rPick.chosen=prevRelicChosen;
+  if(prevFarmCrew)G.farmCrew=prevFarmCrew;
   if(G.timer)ensureTimerTick();else if(TM_IV){clearInterval(TM_IV);TM_IV=null}
   if(scr==='vCombat'){
     const mi=myCombatIdx(),sel0=(mi>=0&&G.players[mi]&&G.players[mi].hp>0)?mi:0;
-    const sameTurn=prevUi&&prevTurn===G.turn&&!G.playing&&NET.localView==='vCombat';
-    G.ui=sameTurn?Object.assign({},prevUi,{sel:sel0,picked:uiPicked||prevUi.picked}):{sel:sel0,tgt:Math.max(0,G.enemies.findIndex(e=>e.hp>0)),foeIdx:0,panel:null,pop:null,allyPick:null,pick:0,infoKey:null,log:false,picked:uiPicked||G.players.map(p=>isPlayerDead(p))};
+    const sameTurn=prevUi&&prevTurn===G.turn&&!G.playing&&prevLocalView==='vCombat';
+    G.ui=sameTurn?Object.assign({},prevUi,{sel:sel0,actOpen:!!prevActOpen,picked:uiPicked||prevUi.picked}):{sel:sel0,tgt:Math.max(0,G.enemies.findIndex(e=>e.hp>0)),foeIdx:0,panel:null,pop:null,allyPick:null,pick:0,infoKey:null,actOpen:false,log:false,picked:uiPicked||G.players.map(p=>isPlayerDead(p))};
   }
-  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vRoadShop,vCamp,vFarm,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:myCombatIdx()),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,fled:renderFled,finish:renderFinishGuest};
-  if(keepSub&&views[NET.localView]){views[NET.localView]();return true}
+  const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vRoadShop,vCamp,vFarm,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:Math.max(0,myCombatIdx())),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,fled:renderFled,finish:renderFinishGuest};
+  if(keepSub&&views[prevLocalView]){views[prevLocalView]();if(drafts)restoreLocalDrafts(drafts);return true}
   NET.localView=scr;
   if(PARENT_VIEWS.has(scr))NET.parentView=scr;
   if(views[scr])views[scr]();
+  if(drafts)restoreLocalDrafts(drafts);
   return true;
 }
 function renderFinishGuest(){
@@ -1375,9 +1431,15 @@ function sendPing(txt){
   if(!msg)return;
   if($('#pingIn'))$('#pingIn').value='';
   if(isGuest()){netSend('chat',msg)}
-  pushChat(who,msg);if(isHost())netSync();
+  pushChat(who,msg);
+  if(isHost())netBroadcast({type:'chat',who,txt:msg,from:NET.myIdx});
 }
-function toggleChat(){G.chatOpen=!G.chatOpen;if(G.enemies&&G.enemies.length&&$('.stage'))vCombat();else vNode()}
+function toggleChat(){
+  G.chatOpen=!G.chatOpen;
+  if(NET.localView==='vCombat')vCombat(true);
+  else if(NET.localView==='vVillage')vVillage(true);
+  else if(NET.localView==='vNode')vNode(true);
+}
 function chatBoxHtml(){
   if(!G.chatOpen)return'';
   const pings=['⚠ บอสจะใช้สกิล!','🔥 ตีจุดอ่อนธาตุ!','💚 ขอฮีล/โล่','🛡 เตรียมตั้งรับ'];
@@ -2951,8 +3013,8 @@ function enterNode(msg,noVn){
   const beat=(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||'';
   if(!noVn&&beat&&!G.seenNode[G.node]){G.seenNode[G.node]=1;vnShow(beat,null,`บท ${chLbl(G.node)}`)}
 }
-function vNode(){
-  const nd=NODES[G.node];if(nd.t==='village')return vVillage();
+function vNode(noSync){
+  const nd=NODES[G.node];if(nd.t==='village')return vVillage(noSync);
   NET.localView='vNode';NET.parentView='vNode';
   BGM.play(nd.boss?'boss':(G.route||'forest'));
   const opts=roadOpts(nd),expUsed=!!(G.used&&G.used.explore);
@@ -2966,11 +3028,11 @@ function vNode(){
     <p style="margin:0">${esc(beat)}</p>${G.msg?`<p style="margin:6px 0 0;color:var(--ac)">${esc(G.msg)}</p>`:''}</div>
   <div class=g2>
     <div class=card><h2>ทางเลือกการเดินทาง</h2>
-      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select aria-label="โหวตของ ${esc(p.name)}" onchange="G.votes[${i}]=this.value;if(isGuest())netSend('vote',this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${opts.map(a=>`<option value="${a[0]}"${G.votes[i]===a[0]?' selected':''}>${esc(a[1])}</option>`).join('')}${expUsed?'<option value="" disabled>✓ ตรวจสอบแล้ว (1 ครั้ง/บท)</option>':''}</select></div>`).join('')}${expUsed?'<div class=row style="margin-top:6px"><button type=button disabled style="width:100%;opacity:.65">✓ ตรวจสอบโดยรอบแล้ว (จำกัด 1 ครั้งต่อบท)</button></div>':''}</div>
+      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select data-vote="votes:${i}" aria-label="โหวตของ ${esc(p.name)}" onchange="G.votes[${i}]=this.value;if(isGuest())netSend('vote',this.value);else syncVoteChange('votes',${i},this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${opts.map(a=>`<option value="${a[0]}"${G.votes[i]===a[0]?' selected':''}>${esc(a[1])}</option>`).join('')}${expUsed?'<option value="" disabled>✓ ตรวจสอบแล้ว (1 ครั้ง/บท)</option>':''}</select></div>`).join('')}${expUsed?'<div class=row style="margin-top:6px"><button type=button disabled style="width:100%;opacity:.65">✓ ตรวจสอบโดยรอบแล้ว (จำกัด 1 ครั้งต่อบท)</button></div>':''}</div>
       ${(()=>{const r=readyInfo('node',false),mi=myCombatIdx();return`<button style="width:100%" onclick="markReady('node',false,G.votes[${mi}])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ยืนยันทางเลือก (${r.cnt}/${r.total})`):'ดำเนินการ'}</button>`})()}</div>
     <div class=card><h2>บันทึกการเดินทาง</h2><div class=log style="margin:0;flex:1;overflow:auto">${esc(G.log.join('\n')||'เลือกเส้นทางที่ต้องการเดินต่อ หรือตรวจสอบโดยรอบเพื่อหาวัตถุดิบ (จำกัด 1 ครั้ง/บท)')}</div></div>
   </div></div>`);
-  if(isHost())netSync('vNode');
+  if(isHost()&&!noSync)netSync('vNode');
 }
 
 /* ---------- 4 Encounter ระหว่างทางแบบใหม่ (พ่อค้าเร่, แท่นบูชาธาตุ, กองโจร/มอนพิเศษดักซุ่ม, ซากสนามรบโบราณ) ---------- */
@@ -3144,7 +3206,7 @@ function vEventRender(){
   set(`<div class=scr><div class=hdr><h1>เหตุการณ์ · ${BIO[G.route]?BIO[G.route].n:'ระหว่างทาง'}${ev.ai?' · เรื่องราวของตัวละคร':''}</h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${leavePartyBtn()}</div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>${esc(ev.title)}</h2><p>${esc(ev.text)}</p></div>
-    <div class=card><h2>ตัดสินใจ</h2><div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':(p.hp>0?`<div class=row><b>${esc(p.name)}</b><select aria-label="ตัวเลือกของ ${esc(p.name)}" onchange="G.evv[${i}]=+this.value;if(isGuest())netSend('evv',+this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${ev.opts.map((o,j)=>`<option value=${j}${G.evv[i]===j?' selected':''}${o.need&&(p.gold<o.need.gold&&totalGold()<o.need.gold)?' disabled':''}>${esc(o.label)}${o.check?` [${needTxt(p,o.check)}]`:''}</option>`).join('')}</select></div>`:`<div class="row dead"><b>${esc(p.name)}</b><span>ล้มลง</span></div>`)).join('')}</div>
+    <div class=card><h2>ตัดสินใจ</h2><div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':(p.hp>0?`<div class=row><b>${esc(p.name)}</b><select data-vote="evv:${i}" aria-label="ตัวเลือกของ ${esc(p.name)}" onchange="G.evv[${i}]=+this.value;if(isGuest())netSend('evv',+this.value);else syncVoteChange('evv',${i},+this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${ev.opts.map((o,j)=>`<option value=${j}${G.evv[i]===j?' selected':''}${o.need&&(p.gold<o.need.gold&&totalGold()<o.need.gold)?' disabled':''}>${esc(o.label)}${o.check?` [${needTxt(p,o.check)}]`:''}</option>`).join('')}</select></div>`:`<div class="row dead"><b>${esc(p.name)}</b><span>ล้มลง</span></div>`)).join('')}</div>
       ${(()=>{const r=readyInfo('ev',true),mi=myCombatIdx();return`<button style="width:100%" onclick="markReady('ev',true,G.evv[${mi}])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`ยืนยันตัวเลือก (${r.cnt}/${r.total})`):'ตัดสินใจ'}</button>`})()}</div>
   </div></div>`);
   const k=ev.eid||('ev_'+ev.title+'_'+ev.text);
@@ -3351,7 +3413,7 @@ function curRelicPickerIdx(){
   const next=G.players.findIndex((p,i)=>!p.isBot&&!rp.done[i]);
   return next>=0?next:0;
 }
-function vRelicPick(){
+function vRelicPick(noSync){
   const rp=G.rPick;if(!rp)return;
   NET.localView='vRelicPick';
   const pi=curRelicPickerIdx(),p=G.players[pi]||G.players[0],max=TUNE.maxRelics||3,own=pRelics(p),full=own.length>=max;
@@ -3359,18 +3421,18 @@ function vRelicPick(){
   if(rp.done[pi]){
     set(`<div class=scr><div class=hdr><h1>✨ เลือกพรส่วนตัวสำเร็จ! <small>รอเพื่อน (${doneCnt}/${hs.length})</small></h1></div>
     <div class=center-wrap><div class=card style="text-align:center"><h2>✓ ${esc(p.name)} เลือกพรเรียบร้อยแล้ว</h2><p class=mu>กำลังรอเพื่อนคนอื่นเลือกพรส่วนตัว (${doneCnt}/${hs.length})…</p></div></div></div>`);
-    if(isHost())netSync('vRelicPick');
+    if(isHost()&&!noSync)netSync('vRelicPick');
     return;
   }
   const pool=rp.offers[pi]||[];
   if(rp.chosen&&full){
     const nw=RELICS[rp.chosen];
-    set(`<div class=scr><div class=hdr><h1>พรของ ${esc(p.name)} เต็มแล้ว (${max}/${max}) — เลือกช่องที่จะสลับ</h1><button class=mini onclick="G.rPick.chosen=null;vRelicPick()">ย้อนกลับ</button></div>
+    set(`<div class=scr><div class=hdr><h1>พรของ ${esc(p.name)} เต็มแล้ว (${max}/${max}) — เลือกช่องที่จะสลับ</h1><button class=mini onclick="G.rPick.chosen=null;vRelicPick(true)">ย้อนกลับ</button></div>
     <div class=card><h2>พรใหม่ที่เลือก: ${nw.ic} ${esc(nw.n)}</h2><p class=mu>${esc(nw.desc)}</p></div>
     <div class=card style="flex:1;overflow:auto"><h2>เลือกพรเดิมของ ${esc(p.name)} ที่จะถอดออก</h2>
       ${own.map((id,idx)=>`<div class=row><b>${RELICS[id].ic} ${esc(RELICS[id].n)}</b><span class=mu style="flex:1">${esc(RELICS[id].desc)}</span><button style="margin:0" onclick="swapRelic(${idx})">สลับแทนช่องนี้</button></div>`).join('')}
       <button class=mini style="margin-top:10px" onclick=skipRelic()>ไม่รับพรใหม่ เก็บชุดเดิมไว้</button></div></div>`);
-    if(isHost())netSync('vRelicPick');
+    if(isHost()&&!noSync)netSync('vRelicPick');
     return;
   }
   set(`<div class=scr><div class=hdr><h1>✨ พรส่วนตัวของ ${esc(p.name)}! <small>เลือก 1 อย่าง (มีแล้ว ${own.length}/${max}${isOnline()?` · เสร็จแล้ว ${doneCnt}/${hs.length}`:''})</small></h1><button class=mini onclick=skipRelic()>ข้าม</button></div>
@@ -3379,7 +3441,7 @@ function vRelicPick(){
       <div style="font-size:26px">${r.ic}</div><b>${esc(r.n)}</b><span class=mu style="flex:1">${esc(r.desc)}</span>
       <button style="margin:0;width:100%" onclick="chooseRelic('${id}')">${full?'เลือกสลับแทนพรเดิม':'รับพรนี้'}</button></div>`}).join('')}
   </div></div>`);
-  if(isHost())netSync('vRelicPick');
+  if(isHost()&&!noSync)netSync('vRelicPick');
 }
 function applyRelicPick(pi,id,swapIdx,skip){
   const rp=G.rPick;if(!rp||rp.done[pi])return;
@@ -3396,7 +3458,7 @@ function applyRelicPick(pi,id,swapIdx,skip){
 }
 function chooseRelic(id){
   const pi=curRelicPickerIdx(),own=pRelics(G.players[pi]),max=TUNE.maxRelics||3;
-  if(own.length>=max){G.rPick.chosen=id;vRelicPick();return}
+  if(own.length>=max){G.rPick.chosen=id;vRelicPick(true);return}
   if(isGuest()){G.rPick.done[pi]=true;netSend('relicPick',{id,swapIdx:null,skip:false});vRelicPick();return}
   applyRelicPick(pi,id,null,false);
 }
@@ -3497,11 +3559,11 @@ function campAmbushProb(){
   return clamp(base-g.length*TUNE.guardDrop-wisB,.05,.65);
 }
 function vCamp(){
-  if(G.campKits<1){if(NET.parentView==='vNode')return vNode();return}
+  if(G.campKits<1){if(NET.parentView==='vNode')return vNode(true);return}
   NET.localView='vCamp';
   G.campGuards=G.campGuards||[];
   const pr=Math.round(campAmbushProb()*100);
-  set(`<div class=scr><div class=hdr><h1>ตั้งแคมป์พักแรม</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vNode()>ยกเลิก</button></div></div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>ตั้งแคมป์พักแรม</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="vNode(true)">ยกเลิก</button></div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>เงื่อนไขการตั้งแคมป์</h2>
       <p>ใช้อุปกรณ์ตั้งแคมป์ 1 ชุด (คงเหลือ ${G.campKits} ชุด) · ตื่นเวลา 10:00</p>
@@ -3572,7 +3634,7 @@ function genStock(sh){
   const mats=shuf(matPool).slice(0,4).map(id=>({id,qty:1+d(3),cost:act2Mats.has(id)?14:rareMats.has(id)?10:6}));
   return{pot:2+d(4),camp:1+d(2),items:[...wps,...arm,...bks].map(id=>({id,qty:1+d(2)})),mats};
 }
-function vVillage(){
+function vVillage(noSync){
   NET.localView='vVillage';NET.parentView='vVillage';BGM.play('village');const localN=G.node>=8?G.node-8:G.node,vIdx=localN===0?0:localN<5?1:2,nm=(G.theme.villages||[])[vIdx]||'เมืองแห่งการผจญภัย',u=G.used||{};
   const beat=(G.theme.chapters&&G.theme.chapters[G.node>=8?G.node-8:G.node])||'หมู่บ้านที่นักเดินทางแวะพัก เตรียมตัวให้พร้อมก่อนออกเดินทางต่อ';
   set(`<div class=scr><div class=hdr><h1>บท ${chLbl(G.node)} · ${esc(nm)}</h1><div class=hdr-r>${timerBadgeHtml()}${clkBadge()}${elemBtn()}${saveBtn()}${codexBtn('vVillage')}${relicBtn('vVillage')}${questBtn('vVillage')}${tradeBtn('vVillage')}${sheetBtn('vVillage')}${leavePartyBtn()}</div></div>${bar()}${warn()}
@@ -3586,12 +3648,12 @@ function vVillage(){
   <button onclick=vChurch() style="background:#2d2642;color:#f3d8ff">โบสถ์ (ชุบเพื่อน / ซื้อขนนกฟีนิกซ์)${G.players.some(p=>p.hp<=0)?' ⚠':''}</button>
   <button onclick="if(isGuest())netSend('vAct','ask');else vAsk()"${u.ask?' disabled':''}>${u.ask?'✓ ตรวจสอบ/ถามข่าวแล้ว':'ตรวจสอบโดยรอบ / ถามข่าวชาวบ้าน'}</button>
   ${(()=>{const r=readyInfo('leave',false);return`<button onclick="markReady('leave',false)" style="background:${r.mine&&isOnline()?'var(--ac)':'var(--warn)'};color:#1d1605">${isOnline()?(r.mine?`✓ พร้อมออกเดินทางแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`พร้อมออกเดินทาง ▶ (${r.cnt}/${r.total})`):'ออกเดินทางต่อ ▶'}</button>`})()}</div></div></div>`);
-  if(isHost())netSync('vVillage');
+  if(isHost()&&!noSync)netSync('vVillage');
 }
 const sellPrice=it=>Math.max(1,Math.floor(((it&&it.cost)||10)*0.4));
 function vShop(){
   NET.localView='vShop';
-  const bi=isOnline()?NET.myIdx:(G.buyer||0),b=G.players[bi]||G.players[0],bwts=playerWts(b),st=G.stock||{pot:0,camp:0,items:[],mats:[]};
+  const bi=isOnline()?Math.max(0,myCombatIdx()):(G.buyer||0),b=G.players[bi]||G.players[0],bwts=playerWts(b),st=G.stock||{pot:0,camp:0,items:[],mats:[]};
   const tab=G.shopTab||'buy';
   const buyerBar=isOnline()?`<div class=abmini style="margin-bottom:6px"><b>กระเป๋าของคุณ (${esc(b.name)}):</b> เงินส่วนตัว <b>${b.gold}G</b> · ยา ${b.pots} · ในกระเป๋า ${b.bag.length} ชิ้น · อาวุธที่ใช้ได้: <b>${wtsTxt(bwts)}</b></div>`
     :`<div class=tabs>${G.players.map((q,j)=>`<button${j===bi?' disabled':''} onclick="G.buyer=${j};vShop()">ผู้ซื้อ: ${esc(q.name)} (${q.gold}G · ${wtsTxt(playerWts(q))})</button>`).join('')}</div>`;
@@ -3614,7 +3676,7 @@ function vShop(){
     ${st.items.map((entry,idx)=>{const id=entry.id,q=entry.qty,it=EQUIP[id]||BOOKS[id],okW=!EQUIP[id]||it.s!=='weapon'||canEquip(b,id);
       return`<div class="row${q<1?' dead':''}"><b>${esc(it.n)} <small class=mu>(เหลือ ${q})</small></b><span class=mu style="flex:1">${EQUIP[id]?SLOTN[it.s]+(it.wt?` [${WTN[it.wt]}${okW?'':' · ไม่ตรงคลาส'}]`:'')+' · '+itTxt(it):'คัมภีร์ · '+bkTxt(it)}</span><button style="margin:0" onclick="buyIt(${idx})"${q<1||b.gold<price(it.cost)?' disabled':''}>${q<1?'หมดแล้ว':price(it.cost)+' ทอง'}</button></div>`}).join('')}`;
   }
-  set(`<div class=scr><div class=hdr><h1>ร้านค้าหมู่บ้าน <small>สต็อกร้านร่วมกัน · เงินและกระเป๋าแยกส่วนตัว</small></h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vVillage()>กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>ร้านค้าหมู่บ้าน <small>สต็อกร้านร่วมกัน · เงินและกระเป๋าแยกส่วนตัว</small></h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="vVillage(true)">กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
   ${buyerBar}
   <div class=subtabs>
     <button class="${tab==='buy'?'on':''}" onclick="G.shopTab='buy';vShop()">ซื้อของ & วัตถุดิบ</button>
@@ -3622,11 +3684,11 @@ function vShop(){
   </div>
   <div class=card style="flex:1;overflow:auto">${body}</div></div>`);
 }
-function buyMat(matIdx,bi){if(isGuest()){netSend('shop',{t:'mat',idx:matIdx});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx],en=G.stock&&G.stock.mats&&G.stock.mats[matIdx];if(!b||!en||en.qty<1)return;const c=price(en.cost||8);if(b.gold<c)return;b.gold-=c;addMat(en.id,1);en.qty--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
-function sellItem(bagIdx,bi){if(isGuest()){netSend('shop',{t:'sell',idx:bagIdx});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||bagIdx<0||bagIdx>=b.bag.length)return;const id=b.bag[bagIdx],it=EQUIP[id]||BOOKS[id];if(!it)return;b.bag.splice(bagIdx,1);b.gold+=sellPrice(it);SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
-function buyPot(bi){if(isGuest()){netSend('shop',{t:'pot'});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.pot<1||b.gold<price(TUNE.potCost))return;b.gold-=price(TUNE.potCost);b.pots++;G.stock.pot--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
-function buyCamp(bi){if(isGuest()){netSend('shop',{t:'camp'});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.camp<1||b.gold<price(TUNE.campCost))return;b.gold-=price(TUNE.campCost);G.campKits++;G.stock.camp--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
-function buyIt(itemIdx,bi){if(isGuest()){netSend('shop',{t:'it',idx:itemIdx});return}const idx=bi!=null?bi:(isOnline()?NET.myIdx:G.buyer),b=G.players[idx],en=G.stock&&G.stock.items[itemIdx];if(!b||!en||en.qty<1)return;const c=price((EQUIP[en.id]||BOOKS[en.id]).cost);if(b.gold<c)return;b.gold-=c;b.bag.push(en.id);en.qty--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
+function buyMat(matIdx,bi){if(isGuest()){netSend('shop',{t:'mat',idx:matIdx});return}const idx=bi!=null?bi:(isOnline()?Math.max(0,myCombatIdx()):G.buyer),b=G.players[idx],en=G.stock&&G.stock.mats&&G.stock.mats[matIdx];if(!b||!en||en.qty<1)return;const c=price(en.cost||8);if(b.gold<c)return;b.gold-=c;addMat(en.id,1);en.qty--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
+function sellItem(bagIdx,bi){if(isGuest()){netSend('shop',{t:'sell',idx:bagIdx});return}const idx=bi!=null?bi:(isOnline()?Math.max(0,myCombatIdx()):G.buyer),b=G.players[idx];if(!b||bagIdx<0||bagIdx>=b.bag.length)return;const id=b.bag[bagIdx],it=EQUIP[id]||BOOKS[id];if(!it)return;b.bag.splice(bagIdx,1);b.gold+=sellPrice(it);SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
+function buyPot(bi){if(isGuest()){netSend('shop',{t:'pot'});return}const idx=bi!=null?bi:(isOnline()?Math.max(0,myCombatIdx()):G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.pot<1||b.gold<price(TUNE.potCost))return;b.gold-=price(TUNE.potCost);b.pots++;G.stock.pot--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
+function buyCamp(bi){if(isGuest()){netSend('shop',{t:'camp'});return}const idx=bi!=null?bi:(isOnline()?Math.max(0,myCombatIdx()):G.buyer),b=G.players[idx];if(!b||!G.stock||G.stock.camp<1||b.gold<price(TUNE.campCost))return;b.gold-=price(TUNE.campCost);G.campKits++;G.stock.camp--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
+function buyIt(itemIdx,bi){if(isGuest()){netSend('shop',{t:'it',idx:itemIdx});return}const idx=bi!=null?bi:(isOnline()?Math.max(0,myCombatIdx()):G.buyer),b=G.players[idx],en=G.stock&&G.stock.items[itemIdx];if(!b||!en||en.qty<1)return;const c=price((EQUIP[en.id]||BOOKS[en.id]).cost);if(b.gold<c)return;b.gold-=c;b.bag.push(en.id);en.qty--;SFX.play('coin');if(NET.localView==='vShop')vShop();if(isHost())netSync()}
 function vRest(remote){
   if(totalGold()<price(TUNE.restCost)||(G.used&&G.used.rest))return;
   addPartyGold(-price(TUNE.restCost));G.used.rest=1;G.players.forEach(p=>{if(isPlayerDead(p)){p.hp=0;p.isDead=true;return}p.hp=p.max;p.sta=p.staMax;p.mp=p.mpMax;p.st={};p.cds=p.abs.map(()=>0)});restToMorning();G.msg='พักโรงเตี๊ยมเต็มอิ่ม ตื่นมาตอน 10:00 (คนที่หมดสภาพต้องไปฟื้นฟูที่โบสถ์)';
@@ -3646,11 +3708,11 @@ function vLeave(){if(G.node+1<NODES.length){G.node++;enterNode()}}
 /* ---------- โบสถ์ (ชุบชีวิตเพื่อนที่หมดสภาพ + ซื้อขนนกฟีนิกซ์ราคาสูง) ---------- */
 function vChurch(){
   NET.localView='vChurch';
-  const bi=isOnline()?NET.myIdx:(G.buyer||0),b=G.players[bi]||G.players[0],down=G.players.map((p,i)=>[p,i]).filter(([p])=>isPlayerDead(p));
+  const bi=isOnline()?Math.max(0,myCombatIdx()):(G.buyer||0),b=G.players[bi]||G.players[0],down=G.players.map((p,i)=>[p,i]).filter(([p])=>isPlayerDead(p));
   const rc=price(TUNE.churchRevive),fc=price(TUNE.reviveCost);
   const payBar=isOnline()?`<div class=abmini style="margin-bottom:6px"><b>เงินส่วนตัวของคุณ (${esc(b.name)}):</b> ${b.gold}G · ขนนกฟีนิกซ์ ${b.revives||0} ชิ้น</div>`
     :`<div class=tabs>${G.players.map((q,j)=>`<button${j===bi?' disabled':''} onclick="G.buyer=${j};vChurch()">ผู้จ่าย: ${esc(q.name)} (${q.gold}G)</button>`).join('')}</div>`;
-  set(`<div class=scr><div class=hdr><h1>โบสถ์ศักดิ์สิทธิ์</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vVillage()>กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>โบสถ์ศักดิ์สิทธิ์</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="vVillage(true)">กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
   ${payBar}
   <div class=g2>
     <div class=card><h2>พิธีชุบชีวิต (${rc} ทอง/คน)</h2>
@@ -4296,7 +4358,7 @@ function domainBarHtml(){
   const bdr=isFoe?'#ff5a3c':(dm.col||'#ffd066');
   return`<div class="domainbar ${isFoe?'foe':'pl'}" style="border-color:${esc(bdr)}" title="${esc(fx)}"><span>🌌 อาณาเขต: <b>${esc(dm.name)}</b> (${dm.dur} เทิร์น)</span><small style="opacity:.92">${elInfo}${sideLbl}${fx?` · ${fx}`:''}</small></div>`;
 }
-function vCombat(){
+function vCombat(noSync){
   NET.localView='vCombat';BGM.play(G.enemies.some(e=>e.boss)?'boss':'battle');const U=G.ui,P=G.players,sp=P[U.sel],isBoss=G.enemies.some(e=>e.boss),isNt=G.enemies.some(e=>e.night);
   const fl=P.filter((p,i)=>p.hp>0&&U.picked[i]&&G.choice[i]==='flee').length,al=P.filter(p=>p.hp>0).length;
   aliveTgt();
@@ -4334,7 +4396,7 @@ function vCombat(){
     <div class=chips>${chips(p)}</div>
     <div class="queue${U.picked[i]?'':' todo'}"${canCancel?` style="cursor:pointer" title="แตะเพื่อยกเลิกแอคชั่น" onclick="event.stopPropagation();cancelPick(${i})"`:''}>${p.hp>0?esc(choiceLabel(i))+(canCancel?' <small class=mu>(แตะยกเลิก)</small>':''):'ล้มลง'}</div></div>`}).join('')}</div>
    <div class=right><div class=mu style="font-size:13px">กำลังเลือกให้: <b>${esc(sp.name)}</b></div>
-    <div class=actbox id=act>
+    <div class="actbox${U.actOpen?' open':''}" id=act>
      <button class=sat style="--x:-84px;--y:16px" onclick="doAct('gen')">ทั่วไป</button>
      <button class=sat style="--x:-62px;--y:-62px" onclick="doAct('skill')">สกิล</button>
      <button class=sat style="--x:16px;--y:-84px" onclick="doAct('item')">ไอเทม</button>
@@ -4353,27 +4415,27 @@ function vCombat(){
     })()}</div>
   </div>
   ${U.panel?panelHtml():''}${U.pop?popHtml():''}${chatBoxHtml()}</div>`);
-  if(isHost())netSync('vCombat');
+  if(isHost()&&!noSync)netSync('vCombat');
 }
 function newTurnUI(showLog){
   const firstHuman=G.players.findIndex(p=>p.hp>0&&!p.isBot);
   const firstAlive=Math.max(0,G.players.findIndex(p=>p.hp>0));
   clearReady('turn');
   const mi=myCombatIdx();const mySel=isOnline()&&mi>=0&&G.players[mi]&&G.players[mi].hp>0?mi:(firstHuman>=0?firstHuman:firstAlive);
-  G.ui={sel:mySel,tgt:Math.max(0,G.enemies.findIndex(e=>e.hp>0)),foeIdx:0,panel:null,pop:null,allyPick:null,pick:0,infoKey:null,log:!!showLog,picked:G.players.map(p=>isPlayerDead(p))};
+  G.ui={sel:mySel,tgt:Math.max(0,G.enemies.findIndex(e=>e.hp>0)),foeIdx:0,panel:null,pop:null,allyPick:null,pick:0,infoKey:null,actOpen:false,log:!!showLog,picked:G.players.map(p=>isPlayerDead(p))};
   autoBotActions();
 }
-function selTgt(idx){if(!G.enemies[idx]||G.enemies[idx].hp<=0)return;G.ui.tgt=idx;vCombat()}
-function selPlayer(i){if(isPlayerDead(G.players[i])||G.players[i].isBot)return;if(isOnline()&&i!==myCombatIdx())return;G.ui.sel=i;G.ui.panel=null;G.ui.pop=null;G.ui.allyPick=null;G.ui.infoKey=null;vCombat()}
-function toggleAct(){const el=$('#act');if(el&&el.classList)el.classList.toggle('open')}
-function toggleLog(){G.ui.log=!G.ui.log;vCombat()}
+function selTgt(idx){if(!G.enemies[idx]||G.enemies[idx].hp<=0)return;G.ui.tgt=idx;vCombat(true)}
+function selPlayer(i){if(isPlayerDead(G.players[i])||G.players[i].isBot)return;if(isOnline()&&i!==myCombatIdx())return;G.ui.sel=i;G.ui.panel=null;G.ui.pop=null;G.ui.allyPick=null;G.ui.infoKey=null;G.ui.actOpen=false;vCombat(true)}
+function toggleAct(){if(G.ui)G.ui.actOpen=!G.ui.actOpen;const el=$('#act');if(el&&el.classList)el.classList.toggle('open',!!(G.ui&&G.ui.actOpen))}
+function toggleLog(){G.ui.log=!G.ui.log;vCombat(true)}
 function toggleFS(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}}
 function cancelPick(idx){
   if(G.playing)return;
   const U=G.ui,P=G.players,i=idx!=null?idx:(isOnline()?myCombatIdx():U.sel);
   if(i<0||!P[i]||isPlayerDead(P[i])||P[i].isBot)return;
   if(isOnline()&&i!==myCombatIdx())return;
-  U.picked[i]=false;U.panel=null;U.pop=null;U.allyPick=null;U.infoKey=null;
+  U.picked[i]=false;U.panel=null;U.pop=null;U.allyPick=null;U.infoKey=null;U.actOpen=false;
   if(!isOnline()){
     U.sel=i;if(G.ready&&G.ready.turn)delete G.ready.turn[i];
     if(!humanIdxs(true).some(k=>U.picked[k]))clearGameTimer();
@@ -4381,7 +4443,7 @@ function cancelPick(idx){
   }
   if(isGuest()){
     if(G.ready&&G.ready.turn)delete G.ready.turn[NET.myIdx];
-    vCombat();
+    vCombat(true);
     netSend('unpick',null);
     return;
   }
@@ -4400,12 +4462,12 @@ function openAllyPick(code,targetType,prevPanel,abJ,modeI){
   }
   U.allyPick={code,targetType,title,prevPanel:prevPanel||'skill'};
   U.panel='allyPick';U.pop=null;U.infoKey=null;
-  vCombat();
+  vCombat(true);
 }
 function cancelAllyPick(){
   const U=G.ui,prev=(U.allyPick&&U.allyPick.prevPanel)||null;
   U.allyPick=null;U.panel=prev;U.infoKey=null;
-  vCombat();
+  vCombat(true);
 }
 function confirmAllyPick(targetPid){
   const U=G.ui,ap=U.allyPick;
@@ -4424,12 +4486,12 @@ function setPick(v,targetId=null){
   if(idx<0||!P[idx]||isPlayerDead(P[idx])||P[idx].isBot)return;
   const fullCode=targetId!=null?`${v}@${targetId}`:v;
   if(U.picked[idx]&&G.choice[idx]===fullCode){cancelPick(idx);return}
-  G.choice[idx]=fullCode;U.picked[idx]=true;U.panel=null;U.pop=null;U.allyPick=null;U.infoKey=null;
+  G.choice[idx]=fullCode;U.picked[idx]=true;U.panel=null;U.pop=null;U.allyPick=null;U.infoKey=null;U.actOpen=false;
   if(isOnline()){
     if(isGuest()){
       if(!G.ready)G.ready={};if(!G.ready.turn)G.ready.turn={};
       G.ready.turn[NET.myIdx]=true;
-      vCombat();
+      vCombat(true);
       netSend('pick',targetId!=null?{action:v,targetId}:v);
       return;
     }
@@ -4447,7 +4509,7 @@ function setPick(v,targetId=null){
   }
 }
 function doAct(k){
-  const p=G.players[G.ui.sel];G.ui.panel=k;G.ui.pop=null;G.ui.allyPick=null;G.ui.infoKey=null;
+  const p=G.players[G.ui.sel];G.ui.panel=k;G.ui.pop=null;G.ui.allyPick=null;G.ui.infoKey=null;G.ui.actOpen=false;
   if(k==='skill'){
     const j=p.abs.findIndex((a,j)=>canPayAb(p,a)&&p.cds[j]<=1);G.ui.pick=j>=0?j:0;
     const cur=G.ui.picked[G.ui.sel]?G.choice[G.ui.sel]:null,cj=abIdx(cur);
@@ -4455,14 +4517,14 @@ function doAct(k){
   }
   else if(k==='gen')G.ui.pick=p.sta>=TUNE.staAtk?0:1;
   else G.ui.pick=0;
-  vCombat();
+  vCombat(true);
 }
-function toggleModeSkill(j){G.ui.modeSkill=(G.ui.modeSkill===j?null:j);G.ui.pick=j;G.ui.infoKey=null;vCombat()}
-function pickRow(j){const key=`${G.ui.panel||'skill'}:${j}`;G.ui.infoKey=(G.ui.infoKey===key?null:key);G.ui.pick=j;vCombat()}
-function closePanel(){G.ui.panel=null;G.ui.modeSkill=null;G.ui.allyPick=null;G.ui.infoKey=null;vCombat()}
-function showFoe(idx){G.ui.foeIdx=idx;G.ui.pop='foe';G.ui.panel=null;G.ui.allyPick=null;G.ui.infoKey=null;vCombat()}
-function openFlee(){if(G.enemies.some(e=>e.boss))return;G.ui.pop='flee';G.ui.panel=null;G.ui.allyPick=null;G.ui.infoKey=null;vCombat()}
-function closePop(){G.ui.pop=null;vCombat()}
+function toggleModeSkill(j){G.ui.modeSkill=(G.ui.modeSkill===j?null:j);G.ui.pick=j;G.ui.infoKey=null;vCombat(true)}
+function pickRow(j){const key=`${G.ui.panel||'skill'}:${j}`;G.ui.infoKey=(G.ui.infoKey===key?null:key);G.ui.pick=j;vCombat(true)}
+function closePanel(){G.ui.panel=null;G.ui.modeSkill=null;G.ui.allyPick=null;G.ui.infoKey=null;G.ui.actOpen=false;vCombat(true)}
+function showFoe(idx){G.ui.foeIdx=idx;G.ui.pop='foe';G.ui.panel=null;G.ui.allyPick=null;G.ui.infoKey=null;G.ui.actOpen=false;vCombat(true)}
+function openFlee(){if(G.enemies.some(e=>e.boss))return;G.ui.pop='flee';G.ui.panel=null;G.ui.allyPick=null;G.ui.infoKey=null;G.ui.actOpen=false;vCombat(true)}
+function closePop(){G.ui.pop=null;vCombat(true)}
 function confirmFlee(){setPick('flee')}
 function tick(){
   [...G.players.filter(p=>!isPlayerDead(p)),...G.enemies.filter(e=>e.hp>0)].forEach(x=>{
@@ -5630,7 +5692,7 @@ function won(){
   G.next=`ชนะศัตรู (${cnt} ตัว)! ได้ EXP +${xp} · ทองรวม +${g}${matTxt}${pt?' · ยา +1':''}${bkid?' · '+BOOKS[bkid].n:''}${G.campAmbush?' · รุ่งเช้า 10:00 แล้ว':''}`;
   if(G.lvl&&G.lvl.length)SFX.play('levelup');else SFX.play('quest');G.qWin=qTxt;const beatMini=G.enemies.some(e=>e.isMiniBoss);G.offerRelic=!!(beatMini||qTxt||(!G.farm&&(cnt>=2||rate>=4)&&Math.random()<.45));restoreFarmParty();vWin();
 }
-function vWin(){
+function vWin(noSync){
   NET.localView='vWin';NET.parentView='vWin';
   const afterWin=()=>G.farm?(G.msg=G.next,vVillage()):(G.msg=G.next,G.campAmbush=false,vNode());
   window._afterWin=afterWin;
@@ -5643,7 +5705,7 @@ function vWin(){
       ${(()=>{const r=readyInfo('win',false);return`<button style="margin-top:auto" onclick="if(isOnline())markReady('win',false);else{${go}}">${isOnline()?(r.mine?`✓ พร้อมแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`${G.farm?'กลับหมู่บ้าน':'กลับสู่การเดินทาง ▶'} (${r.cnt}/${r.total})`):(G.farm?'กลับหมู่บ้าน':'กลับสู่การเดินทาง ▶')}</button>`})()}</div>
     <div class=card><h2>บันทึกการต่อสู้</h2><div class=log style="margin:0;flex:1;overflow:auto">${esc(G.log.join('\n'))}</div></div>
   </div></div>`);
-  if(isHost())netSync('vWin');
+  if(isHost()&&!noSync)netSync('vWin');
 }
 function fled(){
   G.domain=null;G.specialAmbush=false;
@@ -5683,7 +5745,7 @@ function vFinalChoice(){
       ${FINAL_CHOICES.map(c=>`<div class=abmini style="margin-bottom:6px"><b>${c.ic} ${esc(c.label)}</b><br><span class=mu>${esc(c.desc)}</span></div>`).join('')}
     </div>
     <div class=card><h2>โหวตชะตากรรมของปาร์ตี้</h2>
-      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select onchange="G.finalVotes[${i}]=this.value;if(isGuest())netSend('finalVote',this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${FINAL_CHOICES.map(c=>`<option value="${c.id}"${G.finalVotes&&G.finalVotes[i]===c.id?' selected':''}>${c.ic} ${esc(c.label)}</option>`).join('')}</select></div>`).join('')}</div>
+      <div style="flex:1;overflow:auto">${G.players.map((p,i)=>p.isBot?'':`<div class=row><b>${esc(p.name)}</b><select data-vote="finalVotes:${i}" onchange="G.finalVotes[${i}]=this.value;if(isGuest())netSend('finalVote',this.value);else syncVoteChange('finalVotes',${i},this.value)"${isOnline()&&i!==myCombatIdx()?' disabled':''}>${FINAL_CHOICES.map(c=>`<option value="${c.id}"${G.finalVotes&&G.finalVotes[i]===c.id?' selected':''}>${c.ic} ${esc(c.label)}</option>`).join('')}</select></div>`).join('')}</div>
       ${(()=>{const r=readyInfo('final',false),mi=myCombatIdx();return`<button style="width:100%" onclick="markReady('final',false,G.finalVotes[${mi}])">${isOnline()?(r.mine?`✓ ยืนยันแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`${btnLbl} (${r.cnt}/${r.total})`):btnLbl}</button>`})()}
     </div>
   </div></div>`);
@@ -5973,7 +6035,7 @@ function vFarm(){
   NET.localView='vFarm';const cap=farmCap(),left=TUNE.farmMax-(G.used.farm||0);
   if(!G.farmCrew||!G.farmCrew.length)G.farmCrew=G.players.map((p,i)=>p.hp>0?i:-1).filter(i=>i>=0);
   G.farmCrew=G.farmCrew.filter(i=>G.players[i]&&G.players[i].hp>0);
-  set(`<div class=scr><div class=hdr><h1>ล่ามอนฟาร์ม EXP (สมัครใจ)</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick=vVillage()>กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
+  set(`<div class=scr><div class=hdr><h1>ล่ามอนฟาร์ม EXP (สมัครใจ)</h1><div class=hdr-r>${clkBadge()}<button class=mini onclick="vVillage(true)">กลับหมู่บ้าน</button></div></div>${bar()}${warn()}
   <div class=g2>
     <div class=card><h2>เลือกคนที่จะออกไปฟาร์ม (${G.farmCrew.length} คน)</h2>
       <p class=mu>คนที่ไม่เลือกจะรออยู่ในเมืองอย่างปลอดภัย (ไม่เสียเลือดและไม่ได้ EXP) · มอนสเกลตามจำนวนคนที่ไป</p>
@@ -5984,7 +6046,7 @@ function vFarm(){
   </div></div>`);
 }
 const doFarm=once(async()=>{
-  G.players.forEach((p,idx)=>{p.pid=idx});
+  G.players.forEach((p,idx)=>{if(p.pid==null)p.pid=idx});
   G.farmCrew=G.farmCrew.slice().sort((a,b)=>a-b);
   const crew=G.farmCrew.map(i=>G.players[i]).filter(p=>p&&p.hp>0);
   if(!crew.length)return;
@@ -5995,21 +6057,21 @@ const doFarm=once(async()=>{
 });
 
 /* ---------- หน้าตัวละคร (รวม สเตตัส + จัดอุปกรณ์เฉพาะคลาส + จัดสกิล/คัมภีร์ ไว้ที่เดียว!) ---------- */
-const RET={vNode:()=>vNode(),vVillage:()=>vVillage(),vWin:()=>vWin()};
-const sheetBtn=r=>{const sp=isOnline()?((G.players[NET.myIdx]&&G.players[NET.myIdx].sp)||0):G.players.reduce((s,p)=>s+p.sp,0);return`<button class=mini onclick="openSheet('${r}',${isOnline()?NET.myIdx:0},'stat')">ตัวละคร${sp>0?` (+${sp})`:''}</button>`};
-function openSheet(r,i,tab){G.ret=r;G.sheetTab=tab||'stat';vSheet(isOnline()?NET.myIdx:(i||0))}
-function addStat(i,s,remote){if(isOnline()&&!remote&&i!==NET.myIdx)return;if(isGuest()&&!remote){netSend('sheet',{t:'stat',s});return}const p=G.players[i];if(!p||p.sp<1)return;p.stats[s]++;p.sp--;recalc(p,false);if(NET.localView==='vSheet')vSheet(G.sheetIdx!=null?G.sheetIdx:i);if(isHost())netSync()}
+const RET={vNode:()=>vNode(true),vVillage:()=>vVillage(true),vWin:()=>vWin(true),vSetup:()=>vSetup()};
+const sheetBtn=r=>{const mi=isOnline()?Math.max(0,myCombatIdx()):0;const sp=isOnline()?((G.players[mi]&&G.players[mi].sp)||0):G.players.reduce((s,p)=>s+p.sp,0);return`<button class=mini onclick="openSheet('${r}',${mi},'stat')">ตัวละคร${sp>0?` (+${sp})`:''}</button>`};
+function openSheet(r,i,tab){G.ret=r;G.sheetTab=tab||'stat';vSheet(isOnline()?Math.max(0,myCombatIdx()):(i||0))}
+function addStat(i,s,remote){const mi=Math.max(0,myCombatIdx());if(isOnline()&&!remote&&i!==mi)return;if(isGuest()&&!remote){netSend('sheet',{t:'stat',s});return}const p=G.players[i];if(!p||p.sp<1)return;p.stats[s]++;p.sp--;recalc(p,false);if(NET.localView==='vSheet')vSheet(G.sheetIdx!=null?G.sheetIdx:i);if(isHost())netSync()}
 function equip(i,sl,val,remote){
-  if(isOnline()&&!remote&&i!==NET.myIdx)return;if(isGuest()&&!remote){netSend('sheet',{t:'eq',sl,val});return}
+  const mi=Math.max(0,myCombatIdx());if(isOnline()&&!remote&&i!==mi)return;if(isGuest()&&!remote){netSend('sheet',{t:'eq',sl,val});return}
   const p=G.players[i];if(!p||(val&&!canEquip(p,val)))return;
   const old=p.eq[sl];if(old)p.bag.push(old);if(val)p.bag.splice(p.bag.indexOf(val),1);
   p.eq[sl]=val||null;recalc(p,false);if(NET.localView==='vSheet')vSheet(G.sheetIdx!=null?G.sheetIdx:i);if(isHost())netSync();
 }
-function learn(i,id,remote){if(isOnline()&&!remote&&i!==NET.myIdx)return;if(isGuest()&&!remote){netSend('sheet',{t:'learn',id});return}const p=G.players[i];if(!p||!p.bag.includes(id)||p.abs.filter(a=>a.src!=='custom').length>=TUNE.maxSkills)return;p.abs.push(mkAb(BOOKS[id].ab,'book'));p.cds.push(0);p.bag.splice(p.bag.indexOf(id),1);if(NET.localView==='vSheet')vSheet(G.sheetIdx!=null?G.sheetIdx:i);if(isHost())netSync()}
-function forget(i,j,remote){if(isOnline()&&!remote&&i!==NET.myIdx)return;if(isGuest()&&!remote){netSend('sheet',{t:'forget',j});return}const p=G.players[i];if(!p||!p.abs[j]||p.abs[j].src==='custom')return;p.abs.splice(j,1);p.cds.splice(j,1);if(NET.localView==='vSheet')vSheet(G.sheetIdx!=null?G.sheetIdx:i);if(isHost())netSync()}
+function learn(i,id,remote){const mi=Math.max(0,myCombatIdx());if(isOnline()&&!remote&&i!==mi)return;if(isGuest()&&!remote){netSend('sheet',{t:'learn',id});return}const p=G.players[i];if(!p||!p.bag.includes(id)||p.abs.filter(a=>a.src!=='custom').length>=TUNE.maxSkills)return;p.abs.push(mkAb(BOOKS[id].ab,'book'));p.cds.push(0);p.bag.splice(p.bag.indexOf(id),1);if(NET.localView==='vSheet')vSheet(G.sheetIdx!=null?G.sheetIdx:i);if(isHost())netSync()}
+function forget(i,j,remote){const mi=Math.max(0,myCombatIdx());if(isOnline()&&!remote&&i!==mi)return;if(isGuest()&&!remote){netSend('sheet',{t:'forget',j});return}const p=G.players[i];if(!p||!p.abs[j]||p.abs[j].src==='custom')return;p.abs.splice(j,1);p.cds.splice(j,1);if(NET.localView==='vSheet')vSheet(G.sheetIdx!=null?G.sheetIdx:i);if(isHost())netSync()}
 function vSheet(i=0){
   NET.localView='vSheet';G.sheetIdx=i;
-  const p=G.players[i]||G.players[0],D=der(p),ca=CLASSES[p.carch]||{},need=p.lv<TUNE.maxLv?TUNE.expNeed(p.lv):0,tab=G.sheetTab||'stat',canEdit=!isOnline()||i===NET.myIdx;
+  const p=G.players[i]||G.players[0],D=der(p),ca=CLASSES[p.carch]||{},need=p.lv<TUNE.maxLv?TUNE.expNeed(p.lv):0,tab=G.sheetTab||'stat',canEdit=!isOnline()||i===Math.max(0,myCombatIdx());
   let body='';
   if(tab==='stat'){
     body=`<div class=g2>
