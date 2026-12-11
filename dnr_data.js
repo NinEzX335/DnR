@@ -105,6 +105,7 @@ RELICS:{
 STATUS:{
  poison:{n:'พิษ',k:'debuff',dot:2,dur:3,cost:2},
  burn:{n:'ไหม้',k:'debuff',dot:3,dur:2,cost:3},
+ bleed:{n:'เลือดไหล',k:'debuff',dot:3,dur:3,cost:3},
  weak:{n:'อ่อนแรง',k:'debuff',dmgMult:-.25,dur:3,cost:2},
  vulnerable:{n:'เปราะบาง',k:'debuff',takenMult:.25,dur:3,cost:2},
  slow:{n:'ช้าลง',k:'debuff',hitMod:-4,spdMod:-6,dur:3,cost:2},
@@ -119,9 +120,24 @@ STATUS:{
  luckUp:{n:'ดวงหนุน',k:'buff',diceMod:3,dur:3,cost:2},
  luckDown:{n:'อับโชค',k:'debuff',diceMod:-3,dur:2,cost:2},
  counter:{n:'ตั้งท่าสวน',k:'buff',counter:1,dur:1,cost:3},
+ fua:{n:'พร้อมโจมตีเสริม',k:'buff',fua:1,dur:3,cost:3},
+ redirect:{n:'รับดาเมจแทน',k:'buff',redirect:1,dur:3,cost:3},
+ banger:{n:'ปาร์ตี้ระเบิดพลัง',k:'buff',dmgMult:.25,dur:2,cost:3},
  guts:{n:'กัดฟันกันตาย',k:'buff',guts:1,dur:3,cost:3},
  cover:{n:'พิทักษ์',k:'buff',cover:1,dur:1,cost:3},
  linked:{n:'เชื่อมชะตา',k:'debuff',linked:1,dur:2,cost:3}
+},
+
+/* ค่าบาลานซ์กลไก Combat Primitives สไตล์ Honkai: Star Rail (1.x–4.x) */
+HSR_TUNE:{
+ fuaMaxPerRound:2, fuaPow:[3,5], fuaAoePow:[2,4], fuaDur:[2,3], fuaScale:0.65,
+ dotDetonate:[0.6,1.0],
+ trueDmgRatio:[0.2,0.45],
+ recordPct:[0.15,0.35], recordCapMult:1.1,
+ redirectPct:[0.40,0.50], redirectMit:[0.08,0.14], redirectDur:[2,2], redirectMinHpPct:0.15,
+ territoryDur:[2,3], territoryHeal:[2,3], territoryHealCap:2, territoryResDown:[15,25], territoryBuff:[2,3],
+ sharedStackMax:[6,10], sharedStackBurstDur:2, sharedStackDmgBonus:0.25,
+ memoHpRatio:{light:0.25,mid:0.32,ace:0.42,single:0.32}, memoTauntChance:0.35, memoDetonateHealPct:0.10
 },
 
 CONDITIONS:{
