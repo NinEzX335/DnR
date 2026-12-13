@@ -849,7 +849,7 @@ function buildSnap(){
     campKits:G.campKits,day:G.day,min:G.min,weather:G.weather||'clear',roadShop:G.roadShop||null,specialAmbush:!!G.specialAmbush,seenMoves:G.seenMoves,mats:G.mats,quests:G.quests,fame:G.fame,
     theme:G.theme,enemies:G.enemies,used:G.used,votes:G.votes,ev:G.ev,evv:G.evv,npc:G.npc,stock:G.stock,
     turn:G.turn,choice:G.choice,uiPicked:G.ui?G.ui.picked:null,playing:G.playing,actNow:G.actNow,actMsg:G.actMsg,next:G.next,
-    lvl:G.lvl,qWin:G.qWin,msg:G.msg,i:G.i,cur:G.cur,relics:G.relics,finalVotes:G.finalVotes,
+    lvl:G.lvl,qWin:G.qWin,msg:G.msg,i:G.i,cur:G.cur,createSlots:G.createSlots||null,createMsg:G.createMsg||'',relics:G.relics,finalVotes:G.finalVotes,
     farmCrew:G.farmCrew,story:G.story,chatLog:G.chatLog,cBiome:G.cBiome,cRate:G.cRate,farm:G.farm,
     campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes,rPick:G.rPick?{offers:G.rPick.offers,done:G.rPick.done}:null,act1Choice:G.act1Choice,promoDone:G.promoDone,promoIdx:G.promoIdx||0,promoMsg:G.promoMsg||'',boss2Defeated:!!G.boss2Defeated,partyDiceMod:G.partyDiceMod||0,foeDiceMod:G.foeDiceMod||0,domain:G.domain||null,territory:G.territory||null,sharedStack:G.sharedStack||null
   }));
@@ -1213,8 +1213,8 @@ function syncVoteChange(field,idx,val){
 function handleGuestAct(msg){
   if(!msg||msg.type==='state'||msg.snap||!ALLOWED_GUEST_ACTS.has(msg.kind))return;
   const {from,kind,payload}=msg;
-  if(kind==='create'&&from===G.i){submitChar(payload)}
-  else if(kind==='nextChar'&&from===G.i){nextChar()}
+  if(kind==='create'){submitChar(payload,from)}
+  else if(kind==='nextChar'){nextChar(from)}
   else if(kind==='ready'){applyReadyFrom(from,payload.scope,payload.aliveOnly,payload.payload)}
   else if(kind==='leaveParty'){removePlayerFromParty(from,'ผู้เล่นออกจากปาร์ตี้',false)}
   else if(kind==='diceRoll'){if(ACTIVE_DICE&&ACTIVE_DICE.id===payload.id&&(ACTIVE_DICE.ownerIdx==null||ACTIVE_DICE.ownerIdx===from)){netBroadcast({type:'diceSpin',id:ACTIVE_DICE.id,r:ACTIVE_DICE.r});ACTIVE_DICE.startSpin()}}
@@ -1242,7 +1242,7 @@ function captureLocalDrafts(){
   const res={vals:{},scrolls:[],focusId:null};
   if(typeof document==='undefined'||!document.querySelector)return res;
   if(document.activeElement&&document.activeElement.id)res.focusId=document.activeElement.id;
-  ['pingIn','nin','tg','nm','in','skName','sk'].forEach(id=>{
+  ['pingIn','nin','tg','nm','cl','rc','in','skName','sk'].forEach(id=>{
     const el=document.getElementById?document.getElementById(id):document.querySelector('#'+id);
     if(el&&typeof el.value==='string')res.vals[id]=el.value;
   });
@@ -1854,7 +1854,34 @@ function pushBot(){
   G.players.push(p);G.n=G.players.length;return p;
 }
 function fillBots(){while(G.players.length<5)pushBot();G.n=G.players.length;G.tTo=G.n>1?1:0}
-function newChar(){const st={};STATS.forEach(s=>st[s]=d(20));G.cur={stats:st,ability:null};clearGameTimer();vCreate()}
+function mkCreateSlot(idx){
+  const st={};STATS.forEach(s=>st[s]=d(20));
+  const defNm=(isOnline()&&NET.lobby&&NET.lobby[idx]&&NET.lobby[idx].name)||'';
+  return{pid:idx,name:defNm,stats:st,ability:null,pl:null,confirmed:false,busy:false};
+}
+function ensureCreateSlots(){
+  const n=Math.max(1,G.n||1);
+  if(!Array.isArray(G.createSlots)||G.createSlots.length!==n){
+    G.createSlots=Array.from({length:n},(_,idx)=>mkCreateSlot(idx));
+  }
+  return G.createSlots;
+}
+function curCreateIdx(){
+  const slots=ensureCreateSlots();
+  if(isOnline()){
+    const mi=clamp(NET.myIdx||0,0,slots.length-1);
+    return mi;
+  }
+  if(slots[G.i]&&!slots[G.i].confirmed)return G.i;
+  const nx=slots.findIndex(s=>s&&!s.confirmed);
+  if(nx>=0){G.i=nx;return nx;}
+  return Math.max(0,Math.min(G.i||0,slots.length-1));
+}
+function newChar(){
+  G.createSlots=Array.from({length:Math.max(1,G.n||1)},(_,idx)=>mkCreateSlot(idx));
+  G.i=0;G.cur=G.createSlots[0];G.createMsg='';window._createDraftPi=null;
+  clearGameTimer();vCreate();
+}
 const totalGold=()=>G.players.reduce((s,p)=>s+(p.gold||0),0);
 const totalPots=()=>G.players.reduce((s,p)=>s+(p.pots||0),0);
 const totalRevives=()=>G.players.reduce((s,p)=>s+(p.revives||0),0);
@@ -2328,15 +2355,48 @@ function abCard(x){
   return`<div class=abmini><b>${esc(x.name)}</b> [${SRC[x.src]}]${modeBadge}${x.prio?' <span class="badge pri">⚡ Priority</span>':''} (${isAd?'พรตามสถานการณ์ (สแกนสนามเลือก 1 จาก 3)':hasS?'อัญเชิญหลายระดับ (ลงสนามได้ทีละ 1 ตัว)':mType==='switch'?'สลับโหมดโจมตี':mType==='form'?'แปลงร่าง (3 เทิร์น)':typeLbl(x)}${x.crit&&!hasM&&!hasS&&!isAd?' · คริได้':''}${hasM||hasS||isAd?'':` พลัง ${x.power}`} · ${costDisp}${x.st?' + '+STATUS[x.st].n:''}${tags?' · '+tags:''}) — ${esc(x.desc)}<br><span class=mu>ตัวคูณ: ${scTxt(x.sc)} · เงื่อนไข: ${cond}${aft?' · ผลหลังใช้: '+aft:''}</span>${abModesHtml(x)}${abSummonsHtml(x)}${x.note?`<br><span style="color:var(--warn)">${esc(x.note)}</span>`:''}</div>`;
 }
 function hint(){
-  const t=G.theme,cArch=t.classes.find(x=>x.name===$('#cl').value).arch,ca=CLASSES[cArch],ra=RACES[t.races.find(x=>x.name===$('#rc').value).arch];
+  const t=G.theme,cObj=t.classes.find(x=>x.name===($('#cl')&&$('#cl').value))||t.classes[0],rObj=t.races.find(x=>x.name===($('#rc')&&$('#rc').value))||t.races[0];if(!cObj||!rObj)return;const cArch=cObj.arch,ca=CLASSES[cArch],ra=RACES[rObj.arch];
   $('#hint').innerHTML=`<b>คลาส:</b> ${esc(ca.ab.name)} (${esc(ca.ab.desc)}) · อาวุธที่ใช้ได้: <b>${wtsTxt(classWts(cArch))}</b><br>โบนัสคลาส: ${itTxt(ca.bonus||{})} · <b>เติบโต/เลเวล:</b> ${growTxt(ca.grow)}<br><b>เผ่า:</b> ${esc(ra.ab.name)} (${esc(ra.ab.desc)}) · โบนัสเผ่า: ${itTxt(ra.bonus)}`;
 }
 function vCreate(){
-  NET.localView='vCreate';BGM.play('main');const t=G.theme,c=G.cur,a=c.ability;
+  const slots=ensureCreateSlots(),pi=curCreateIdx(),c=slots[pi]||G.cur;
+  G.cur=c;
+  const t=G.theme,a=c.ability;
+  const doneCnt=slots.filter(s=>s&&s.pl&&s.confirmed).length;
+  const allDone=slots.length>0&&doneCnt>=slots.length;
+  if(allDone&&!isGuest()){
+    finishAllChars();
+    return;
+  }
+  const keepDraft=(NET.localView==='vCreate'&&window._createDraftPi===pi&&!a&&!c.busy&&typeof document!=='undefined');
+  const prevVals=keepDraft?{
+    nm:$('#nm')?$('#nm').value:'',
+    cl:$('#cl')?$('#cl').value:'',
+    rc:$('#rc')?$('#rc').value:'',
+    in:$('#in')?$('#in').value:'',
+    skName:$('#skName')?$('#skName').value:'',
+    sk:$('#sk')?$('#sk').value:''
+  }:null;
+  NET.localView='vCreate';BGM.play('main');
+  const queueBar=slots.length>1?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${slots.map((sl,idx)=>{
+    const lobbyNm=(NET.lobby&&NET.lobby[idx]&&NET.lobby[idx].name)||('ผู้เล่น '+(idx+1));
+    const dispNm=(sl&&sl.name)||lobbyNm;
+    const done=!!(sl&&sl.pl&&sl.confirmed);
+    const busy=!!(sl&&sl.busy&&!done);
+    const cur=!isOnline()&&idx===pi&&!done;
+    const mine=isOnline()&&idx===pi&&!done;
+    const bg=done?'rgba(74,222,128,.16)':(busy?'rgba(56,189,248,.16)':((cur||mine)?'rgba(250,204,21,.18)':'rgba(255,255,255,.05)'));
+    const bd=done?'var(--ac)':(busy?'#38bdf8':((cur||mine)?'var(--warn)':'var(--line)'));
+    const st=done?`✓ ${esc(sl.cls||'เสร็จแล้ว')}`:(busy?'⏳ AI กำลังสร้าง…':(cur?'👉 กำลังสร้าง':(mine?'👉 คิวของคุณ':'⏳ กำลังสร้าง')));
+    return`<span style="padding:3px 9px;border-radius:999px;font-size:12px;background:${bg};border:1px solid ${bd}"><b>${idx+1}. ${esc(dispNm)}</b> · ${st}</span>`;
+  }).join('')}</div>`:'';
   const stats=`<div class=stats>${STATS.map(s=>`<div>${s}<b>${c.stats[s]}</b><span class=mu>${sg(mod(c.stats[s]))}</span></div>`).join('')}</div>`;
   const opt=(l,cur)=>l.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}>${esc(x.name)}${x.desc?' — '+esc(x.desc):''}</option>`).join('');
   let content;
-  if(a){const p=c.pl,ca=CLASSES[p.carch];
+  if(a&&c.pl){const p=c.pl,ca=CLASSES[p.carch];
+    const footBtn=isOnline()
+      ?`<div class=abmini style="text-align:center;border-color:var(--ac);color:var(--ac);margin-top:8px">⏳ กำลังรอเพื่อนสร้างตัวละครให้ครบ (<b>${doneCnt}/${slots.length}</b> คน)… เมื่อครบทุกคนจะเข้าสู่หมู่บ้านเริ่มต้นพร้อมกันทันที</div>`
+      :`<button style="width:100%" onclick="nextChar(${pi})">${pi+1<slots.length?'ผู้เล่นคนถัดไป':'เข้าสู่หมู่บ้านเริ่มต้น'}</button>`;
     content=`<div class=g2>
       <div class=card><h2>${esc(c.name)} · ${esc(c.race)} ${esc(c.cls)} · Lv 1</h2>${stats}
         <p class=mu>HP ${p.max} · ST ${p.staMax} · MP ${p.mpMax} · เกราะ ${bonus(p,'def')} · อาวุธที่ใช้ได้: <b>${wtsTxt(playerWts(p))}</b> · เติบโต/เลเวล: <b>${growTxt(ca.grow)}</b></p>
@@ -2345,17 +2405,15 @@ function vCreate(){
         <div class=abmini style="margin-top:6px"><b>บทนำ${c.rI?' (AI สุ่มให้)':''}:</b> ${esc(c.intro)}</div>
         <div class=abmini style="margin-top:6px"><b>พาสซีฟ: ${esc(c.passive.name)}</b> — ${esc(c.passive.desc)}<br><span class=mu>${itTxt(c.passive.pb)}${(c.passive.goodBio&&c.passive.goodBio.length)?` · ✦ เด่นใน: ${c.passive.goodBio.map(bioLbl).join(', ')}`:''}${(c.passive.badBio&&c.passive.badBio.length)?` · ⚠ แพ้ทาง: ${c.passive.badBio.map(bioLbl).join(', ')}`:''}</span>${c.passive.note?`<br><span style="color:var(--warn)">${esc(c.passive.note)}</span>`:''}</div>
       </div>
-      <div class=card><h2>ทักษะทั้งหมด</h2><div class=abgrid style="flex:1;overflow:auto">${p.abs.map(abCard).join('')}</div>
-        <button style="width:100%" onclick="if(isGuest()){netSend('nextChar');loading('กำลังรอผู้สร้างห้องดำเนินการต่อ…')}else nextChar()"${isOnline()&&G.i!==NET.myIdx&&!isHost()?' disabled':''}>${G.i+1<G.n?'ผู้เล่นคนถัดไป':'เข้าสู่หมู่บ้านเริ่มต้น'}</button></div>
+      <div class=card><h2>ทักษะทั้งหมด</h2><div class=abgrid style="flex:1;overflow:auto">${p.abs.map(abCard).join('')}</div>${footBtn}</div>
     </div>`}
-  else if(isOnline()&&G.i!==NET.myIdx){
-    const who=(NET.lobby[G.i]&&NET.lobby[G.i].name)||('ผู้เล่น '+(G.i+1));
-    content=`<div class=card style="text-align:center;padding:36px 20px"><h2>⏳ กำลังรอ ${esc(who)} สร้างตัวละคร (${G.i+1}/${G.n})…</h2><p class=mu>เมื่อสร้างเสร็จแล้วหน้าจอจะอัปเดตอัตโนมัติ</p></div>`;
+  else if(c.busy){
+    content=`<div class=card style="text-align:center;padding:36px 20px"><h2>⏳ AI กำลังสร้าง UNIQUE Skill และพาสซีฟให้ ${esc(c.name||('ผู้เล่น '+(pi+1)))}…</h2><p class=mu>เพื่อนคนอื่นยังสามารถสร้างตัวละครพร้อมกันได้ตามปกติ</p></div>`;
   }else{
-    const defNm=(isOnline()&&NET.lobby[G.i]&&NET.lobby[G.i].name)||'';
+    const defNm=c.name||(isOnline()&&NET.lobby&&NET.lobby[pi]&&NET.lobby[pi].name)||'';
     content=`<div class=g2>
-    <div class=card><h2>ข้อมูลตัวละคร · ผู้เล่น ${G.i+1}/${G.n}</h2>
-      <label for=nm>ชื่อตัวละคร</label><input id=nm maxlength=30 placeholder="ผู้เล่น ${G.i+1}" value="${esc(defNm)}">
+    <div class=card><h2>ข้อมูลตัวละคร · ผู้เล่น ${pi+1}/${slots.length}</h2>
+      <label for=nm>ชื่อตัวละคร</label><input id=nm maxlength=30 placeholder="ผู้เล่น ${pi+1}" value="${esc(defNm)}">
       <label for=cl>คลาส</label><select id=cl onchange=hint()>${opt(t.classes,c.cls)}</select>
       <label for=rc>เผ่า</label><select id=rc onchange=hint()>${opt(t.races,c.race)}</select>
       <div id=hint class="abmini mu" style="margin-top:8px"></div>
@@ -2370,8 +2428,17 @@ function vCreate(){
     </div>
   </div>`;
   }
-  set(`<div class=scr><div class=hdr><h1>${esc(t.theme)} <small>สร้างตัวละคร ${G.i+1}/${G.n}</small></h1></div>${warn()}${content}</div>`);
-  if(!a&&(!isOnline()||G.i===NET.myIdx))hint();
+  set(`<div class=scr><div class=hdr><h1>${esc(t.theme)} <small>สร้างตัวละครพร้อมกัน (${doneCnt}/${slots.length} คน)</small></h1></div>${queueBar}${G.createMsg?`<div class=abmini style="margin-bottom:8px;border-color:var(--ac);color:var(--ac)">${esc(G.createMsg)}</div>`:''}${warn()}${content}</div>`);
+  if(prevVals){
+    if($('#nm'))$('#nm').value=prevVals.nm;
+    if($('#cl')&&prevVals.cl)$('#cl').value=prevVals.cl;
+    if($('#rc')&&prevVals.rc)$('#rc').value=prevVals.rc;
+    if($('#in'))$('#in').value=prevVals.in;
+    if($('#skName'))$('#skName').value=prevVals.skName;
+    if($('#sk'))$('#sk').value=prevVals.sk;
+  }
+  if(!a&&!c.busy)hint();
+  window._createDraftPi=pi;
   if(isHost())netSync('vCreate');
 }
 const COUNTER_KW=/สวนกลับ|โต้กลับ|เคาน์เตอร์|ฟูลเคาน์เตอร์|รีเวนจ์|ตั้งรับสวน|สะท้อนกลับ|counter|revenge/i;
@@ -2614,37 +2681,61 @@ function parseOfflineSummonOptions(sk,fallbackEl,fallbackDt,skillName=''){
     return{id:'s'+(idx+1),name:nm,tier,act,el,dt:fallbackDt||'magic',damageScale:tier==='ace'?10:tier==='mid'?7:4,duration:tier==='ace'?4:tier==='mid'?3:2,isMemosprite:/memosprite|มี\s*hp|รับเป้า/i.test(t),jointAttack:/ประสาน|joint/i.test(t),detonateHeal:/พลีชีพ.*ฮีล|detonate/i.test(t),statusEffect:st,onSummonEffect:onSum,desc};
   });
 }
-async function submitChar(remote){
+async function submitChar(remote,fromPid){
   clearGameTimer();
-  const c=G.cur,t=G.theme,pk=a=>a[Math.floor(Math.random()*a.length)];
+  const slots=ensureCreateSlots();
+  const pi=(fromPid!=null&&slots[fromPid])?fromPid:curCreateIdx();
+  const c=slots[pi];
+  if(!c||c.busy||(isOnline()&&c.confirmed))return;
+  const t=G.theme,pk=a=>a[Math.floor(Math.random()*a.length)];
   if(remote&&typeof remote==='object'&&remote.cls){
-    c.name=String(remote.name||'ผู้เล่น '+(G.i+1)).slice(0,30);c.cls=remote.cls;c.race=remote.race;
+    c.name=String(remote.name||'ผู้เล่น '+(pi+1)).slice(0,30);c.cls=remote.cls;c.race=remote.race;
     c.intro=String(remote.intro||'').slice(0,600);
     c.skillName=String(remote.skillName||'').slice(0,40);
     c.skill=stripPlayerCondCost(String(remote.skill||'').slice(0,800));
   }else{
     const nmEl=$('#nm'),clEl=$('#cl'),rcEl=$('#rc'),inEl=$('#in'),snEl=$('#skName'),skEl=$('#sk');
-    c.name=(nmEl&&nmEl.value.trim())||c.name||'ผู้เล่น '+(G.i+1);
+    c.name=(nmEl&&nmEl.value.trim())||c.name||'ผู้เล่น '+(pi+1);
     c.cls=(clEl&&clEl.value)||c.cls||(t.classes[0]&&t.classes[0].name);
     c.race=(rcEl&&rcEl.value)||c.race||(t.races[0]&&t.races[0].name);
     c.intro=(inEl?inEl.value.trim():(c.intro||'')).slice(0,600);
     c.skillName=(snEl?snEl.value.trim():(c.skillName||'')).slice(0,40);
     c.skill=stripPlayerCondCost((skEl?skEl.value.trim():(c.skill||'')).slice(0,800));
     if(isGuest()){
+      c.busy=true;
       netSend('create',{name:c.name,cls:c.cls,race:c.race,intro:c.intro,skillName:c.skillName,skill:c.skill});
-      loading('กำลังส่งข้อมูลตัวละครให้ผู้สร้างห้องประมวลผล…');return;
+      vCreate();return;
     }
   }
-  c.carch=t.classes.find(x=>x.name===c.cls).arch;c.rarch=t.races.find(x=>x.name===c.race).arch;
+  const cObj=t.classes.find(x=>x.name===c.cls)||t.classes[0];
+  const rObj=t.races.find(x=>x.name===c.race)||t.races[0];
+  c.cls=cObj.name;c.race=rObj.name;
+  c.carch=cObj.arch;c.rarch=rObj.arch;
   const gI=!!c.intro,gSN=!!c.skillName,gS=!!c.skill,hasSk=gSN||gS;c.rI=!gI;c.rS=!hasSk;
-  loading('AI กำลังสร้าง UNIQUE Skill และพาสซีฟ…');
-  let a=await ai(abilPrompt(c,gI,gS,gSN),o=>!!(o&&o.name&&(isFinite(+o.power)||o.abstract||o.adaptive||(Array.isArray(o.modes)&&o.modes.length)||(Array.isArray(o.summonOptions)&&o.summonOptions.length>=2))));
-  if(a&&gSN)a.name=c.skillName;
-  if(!gI)c.intro=String((a&&a.intro)||pk(RANDOM_INTRO)).slice(0,400);
-  if(!a)a=buildOfflineUnique(c,c.skill,c.skillName,c.carch);
-  c.ability=vet(a,CLASSES[c.carch].main);if(!hasSk)c.ability.desc=(c.ability.desc+' (สุ่มให้)').slice(0,180);
-  c.passive=vetPassive(a.passive&&a.passive.pb&&typeof a.passive.pb==='object'?a.passive:pk(PASSIVE.fallback));
-  c.pl=mkPlayer(c);vCreate();
+  c.busy=true;
+  const isLocalActor=!isOnline()||pi===NET.myIdx;
+  if(isLocalActor)loading(`AI กำลังสร้าง UNIQUE Skill และพาสซีฟให้ ${c.name}…`);
+  else if(isHost())vCreate();
+  try{
+    let a=G.key?await ai(abilPrompt(c,gI,gS,gSN),o=>!!(o&&o.name&&(isFinite(+o.power)||o.abstract||o.adaptive||(Array.isArray(o.modes)&&o.modes.length)||(Array.isArray(o.summonOptions)&&o.summonOptions.length>=2)))):null;
+    if(a&&gSN)a.name=c.skillName;
+    if(!gI)c.intro=String((a&&a.intro)||pk(RANDOM_INTRO)).slice(0,400);
+    if(!a)a=buildOfflineUnique(c,c.skill,c.skillName,c.carch);
+    c.ability=vet(a,CLASSES[c.carch].main);if(!hasSk)c.ability.desc=(c.ability.desc+' (สุ่มให้)').slice(0,180);
+    c.passive=vetPassive(a.passive&&a.passive.pb&&typeof a.passive.pb==='object'?a.passive:pk(PASSIVE.fallback));
+    c.pl=mkPlayer(c);c.pl.pid=pi;
+    c.busy=false;
+    if(isOnline()){
+      c.confirmed=true;
+      G.createMsg=`✓ ${c.name} (${c.cls}) สร้างตัวละครและ UNIQUE "${c.ability.name}" เสร็จแล้ว!`;
+      const allDone=slots.every(s=>s&&s.pl&&s.confirmed);
+      if(allDone){await finishAllChars();return;}
+    }
+    vCreate();
+  }catch(e){
+    c.busy=false;
+    vCreate();
+  }
 }
 function vetPassive(a){
   const K=PASSIVE.keys,raw=a.pb||{},pb={},validBio=new Set([...Object.keys(BIO),'night']);
@@ -3105,13 +3196,30 @@ function vet(a,main){
   out.targetType=VALID_TT.has(a.targetType)&&!adaptive?a.targetType:getTargetType(out);
   return out;
 }
-async function nextChar(){
+async function finishAllChars(){
+  if(G._finishingChars)return;
+  G._finishingChars=true;
+  try{
+    clearGameTimer();
+    const slots=ensureCreateSlots();
+    G.players=slots.map((s,idx)=>{const pl=s.pl;pl.pid=idx;return pl;});
+    G.createSlots=null;G.createMsg='';window._createDraftPi=null;
+    if(G.useBots)fillBots();else{G.n=G.players.length;G.tTo=G.n>1?1:0}
+    loading('AI กำลังสร้างเหตุการณ์จากบทนำของตัวละคร…');
+    await genEvents();startVote();
+  }finally{
+    G._finishingChars=false;
+  }
+}
+async function nextChar(fromPid){
   clearGameTimer();
-  G.cur.pl.pid=G.i;
-  G.players.push(G.cur.pl);G.i++;
-  if(G.i<G.n)return newChar();
-  if(G.useBots)fillBots();else{G.n=G.players.length;G.tTo=G.n>1?1:0}
-  loading('AI กำลังสร้างเหตุการณ์จากบทนำของตัวละคร…');await genEvents();startVote();
+  const slots=ensureCreateSlots();
+  const pi=(fromPid!=null&&slots[fromPid])?fromPid:curCreateIdx();
+  const c=slots[pi];
+  if(c&&c.pl){c.pl.pid=pi;c.confirmed=true;}
+  const nextIdx=slots.findIndex(s=>s&&!s.confirmed);
+  if(nextIdx>=0){G.i=nextIdx;G.cur=slots[nextIdx];vCreate();return;}
+  await finishAllChars();
 }
 
 /* ---------- เหตุการณ์ส่วนตัว ---------- */
