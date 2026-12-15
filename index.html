@@ -742,7 +742,7 @@ function vCodex(){
 }
 
 /* ---------- ระบบออนไลน์ (Cloudflare PartyServer WebSocket · แยก Room State / Local UI กันดึงจอ 100%) ---------- */
-const DEFAULT_WS_BASE=(()=>{try{return localStorage.getItem('dnr_ws_url')||'ws://localhost:8787'}catch(e){return'ws://localhost:8787'}})();
+const DEFAULT_WS_BASE=(()=>{try{return localStorage.getItem('dnr_ws_url')||'wss://dnr-server.dnr-rpg.workers.dev'}catch(e){return'wss://dnr-server.dnr-rpg.workers.dev'}})();
 const NET={mode:'local',ws:null,wsUrl:DEFAULT_WS_BASE,code:'',myIdx:0,hostPid:0,conns:[],hostConn:null,lobby:[],status:'',screen:'vSetup',localView:'vSetup',parentView:'vSetup',connected:false,hostName:'',joinName:'',joinCode:'',lastStateVer:0,lastHostSeen:0,hbIv:null,wdIv:null,reconnTimer:null};
 const SUB_VIEWS=new Set(['vShop','vRoadShop','vSheet','vCraft','vChurch','vTrade','vRelics','vQuests','vUseItem','vCodex','vCamp','vFarm']);
 const PARENT_VIEWS=new Set(['vCreate','vVillage','vNode','vWin','vPromo','vCombat','vRelicPick']);
@@ -755,7 +755,7 @@ function saveWsUrl(u){
   try{localStorage.setItem('dnr_ws_url',NET.wsUrl)}catch(e){}
 }
 function partyWsUrl(code){
-  let base=(NET.wsUrl||'ws://localhost:8787').trim().replace(/\/+$/,'');
+  let base=(NET.wsUrl||'wss://dnr-server.dnr-rpg.workers.dev').trim().replace(/\/+$/,'');
   if(/^https:\/\//i.test(base))base='wss://'+base.slice(8);
   else if(/^http:\/\//i.test(base))base='ws://'+base.slice(7);
   else if(!/^wss?:\/\//i.test(base))base=(base.includes('localhost')||base.includes('127.0.0.1')?'ws://':'wss://')+base;
