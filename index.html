@@ -294,7 +294,7 @@ input[type=checkbox]{width:auto;margin-right:8px}
 .adapt-kw{display:inline-flex;align-items:center;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;background:#101e2e;border:1px solid currentColor}
 @keyframes cutInWrap{0%{opacity:0;transform:translateX(-18%) scale(.96)}15%{opacity:1;transform:translateX(0) scale(1.02)}24%{opacity:1;transform:translateX(0) scale(1)}80%{opacity:1;transform:translateX(0) scale(1)}100%{opacity:0;transform:translateX(14%) scale(1.03)}}
 </style></head><body><div id="app"></div>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<!-- PartyServer WebSocket (Cloudflare Workers + Durable Objects) — Zero PeerJS -->
 <script src="dnr_data.js?v=11.9"></script>
 <script>
 const $=s=>document.querySelector(s),app=$('#app');
@@ -741,17 +741,32 @@ function vCodex(){
   </div>${body}</div>`);
 }
 
-/* ---------- ระบบออนไลน์ (PeerJS WebRTC · Anti-Rollback stateVersion + Auto Host Migration + Mid-game Leave + Timers) ---------- */
-const NET={mode:'local',peer:null,code:'',myIdx:0,hostPid:0,conns:[],hostConn:null,lobby:[],status:'',screen:'vSetup',localView:'vSetup',parentView:'vSetup',connected:false,hostName:'',joinName:'',joinCode:'',lastStateVer:0,lastHostSeen:0,hbIv:null,wdIv:null,reconnTimer:null};
-const SUB_VIEWS=new Set(['vShop','vSheet','vCraft','vChurch','vTrade','vRelics','vQuests','vUseItem','vCodex','vCamp','vFarm']);
-const PARENT_VIEWS=new Set(['vVillage','vNode','vWin','vPromo']);
+/* ---------- ระบบออนไลน์ (Cloudflare PartyServer WebSocket · แยก Room State / Local UI กันดึงจอ 100%) ---------- */
+const DEFAULT_WS_BASE=(()=>{try{return localStorage.getItem('dnr_ws_url')||'ws://localhost:8787'}catch(e){return'ws://localhost:8787'}})();
+const NET={mode:'local',ws:null,wsUrl:DEFAULT_WS_BASE,code:'',myIdx:0,hostPid:0,conns:[],hostConn:null,lobby:[],status:'',screen:'vSetup',localView:'vSetup',parentView:'vSetup',connected:false,hostName:'',joinName:'',joinCode:'',lastStateVer:0,lastHostSeen:0,hbIv:null,wdIv:null,reconnTimer:null};
+const SUB_VIEWS=new Set(['vShop','vRoadShop','vSheet','vCraft','vChurch','vTrade','vRelics','vQuests','vUseItem','vCodex','vCamp','vFarm']);
+const PARENT_VIEWS=new Set(['vCreate','vVillage','vNode','vWin','vPromo','vCombat','vRelicPick']);
 function refreshLocalSubView(){
-  const sub={vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vCamp,vFarm,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:myCombatIdx()),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex};
+  const sub={vShop,vRoadShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vCamp,vFarm,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:myCombatIdx()),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex};
   if(sub[NET.localView])sub[NET.localView]();
+}
+function saveWsUrl(u){
+  NET.wsUrl=String(u||'').trim().replace(/\/+$/,'');
+  try{localStorage.setItem('dnr_ws_url',NET.wsUrl)}catch(e){}
+}
+function partyWsUrl(code){
+  let base=(NET.wsUrl||'ws://localhost:8787').trim().replace(/\/+$/,'');
+  if(/^https:\/\//i.test(base))base='wss://'+base.slice(8);
+  else if(/^http:\/\//i.test(base))base='ws://'+base.slice(7);
+  else if(!/^wss?:\/\//i.test(base))base=(base.includes('localhost')||base.includes('127.0.0.1')?'ws://':'wss://')+base;
+  return `${base}/parties/dnr-room/${encodeURIComponent(String(code||'').toUpperCase())}`;
+}
+function wsSend(obj){
+  if(!NET.ws||NET.ws.readyState!==1)return false;
+  try{NET.ws.send(JSON.stringify(obj));return true}catch(e){return false}
 }
 const ALLOWED_GUEST_ACTS=new Set(['create','nextChar','ready','diceRoll','coinFlip','vote','evv','pick','unpick','finalVote','vAct','shop','rshop','sheet','useItem','npc','npcQ','relicPick','promo','craft','puzzle','trade','chat','leaveParty']);
 const mkCode=()=>{const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:6},()=>ch[Math.floor(Math.random()*ch.length)]).join('')};
-const hostPeerId=(code,hPid)=>'dnr-room-'+code+(hPid?'-h'+hPid:'');
 const isHost=()=>NET.mode==='host', isGuest=()=>NET.mode==='guest', isOnline=()=>NET.mode!=='local';
 
 /* ---------- ระบบจับเวลา (นับถอยหลัง 30 วิ หลังมีคน Ready ≥ 1 คน) ---------- */
@@ -833,14 +848,13 @@ function startGuestWatchdog(){
 function netReset(){
   stopNetLoops();
   clearGameTimer();
-  try{NET.conns.forEach(c=>c.close())}catch(e){}
-  try{if(NET.hostConn)NET.hostConn.close()}catch(e){}
-  try{if(NET.peer)NET.peer.destroy()}catch(e){}
-  NET.mode='local';NET.peer=null;NET.code='';NET.myIdx=0;NET.hostPid=0;NET.conns=[];NET.hostConn=null;NET.lobby=[];NET.status='';NET.screen='vSetup';NET.localView='vSetup';NET.parentView='vSetup';NET.connected=false;NET.lastStateVer=0;NET.lastHostSeen=0;G.stateVersion=0;
+  const savedUrl=NET.wsUrl;
+  try{if(NET.ws){NET.ws.onclose=null;NET.ws.close()}}catch(e){}
+  NET.mode='local';NET.ws=null;NET.wsUrl=savedUrl;NET.code='';NET.myIdx=0;NET.hostPid=0;NET.conns=[];NET.hostConn=null;NET.lobby=[];NET.status='';NET.screen='vSetup';NET.localView='vSetup';NET.parentView='vSetup';NET.connected=false;NET.lastStateVer=0;NET.lastHostSeen=0;G.stateVersion=0;
 }
 function netBroadcast(msg){
-  if(!isHost()||!NET.conns.length)return;
-  NET.conns.forEach(c=>{if(c.open)try{c.send(msg)}catch(e){}});
+  if(!isHost())return;
+  wsSend(msg);
 }
 function buildSnap(){
   return JSON.parse(JSON.stringify({
@@ -854,60 +868,64 @@ function buildSnap(){
     campAmbush:G.campAmbush,lastEnd:G.lastEnd,ready:G.ready,evRes:G.evRes,rPick:G.rPick?{offers:G.rPick.offers,done:G.rPick.done}:null,act1Choice:G.act1Choice,promoDone:G.promoDone,promoIdx:G.promoIdx||0,promoMsg:G.promoMsg||'',boss2Defeated:!!G.boss2Defeated,partyDiceMod:G.partyDiceMod||0,foeDiceMod:G.foeDiceMod||0,domain:G.domain||null,territory:G.territory||null,sharedStack:G.sharedStack||null
   }));
 }
-function netSync(scr){
+function netSync(scr,forceKind){
+  const syncKind=forceKind||(scr?'screen':'data');
   if(scr)NET.screen=scr;
   if(!isHost())return;
   G.stateVersion=(G.stateVersion||0)+1;
   NET.lastStateVer=G.stateVersion;
-  if(!NET.conns.length)return;
-  netBroadcast({type:'state',stateVersion:G.stateVersion,hostPid:NET.myIdx,screen:NET.screen,snap:buildSnap(),lobby:NET.lobby});
+  wsSend({type:'state',syncKind,stateVersion:G.stateVersion,hostPid:NET.myIdx,screen:NET.screen,snap:buildSnap(),lobby:NET.lobby});
 }
+function netSyncData(){netSync(null,'data')}
 function netSend(kind,payload){
-  if(!isGuest()||!NET.hostConn||!NET.hostConn.open)return false;
+  if(!isGuest()||!NET.ws||NET.ws.readyState!==1)return false;
   if(!ALLOWED_GUEST_ACTS.has(kind))return false;
-  // ห้าม Client ส่ง Full State มาทับห้อง ส่งได้เฉพาะ Action คำสั่งเท่านั้น
-  NET.hostConn.send({type:'act',from:NET.myIdx,kind,payload});return true;
+  return wsSend({type:'act',from:NET.myIdx,kind,payload});
 }
-function bindHostConn(conn){
-  NET.conns.push(conn);
-  conn.on('data',msg=>{
-    if(!msg||typeof msg!=='object')return;
-    // ปฏิเสธ Full State จาก Client เด็ดขาด (Host เป็นผู้คำนวณ State กลางเท่านั้น)
-    if(msg.type==='state'||msg.snap)return;
-    if(msg.type==='join'){
-      if(NET.lobby.length>=5){conn.send({type:'full'});setTimeout(()=>conn.close(),300);return}
-      const idx=NET.lobby.length;conn._pid=idx;
-      NET.lobby.push({idx,name:String(msg.name||'ผู้เล่น '+(idx+1)).slice(0,24),peerId:conn.peer});
-      conn.send({type:'welcome',myIdx:idx,hostPid:NET.myIdx,code:NET.code,lobby:NET.lobby});
-      netBroadcast({type:'lobby',lobby:NET.lobby});
-      vSetup();
-    }else if(msg.type==='reconnect'){
-      const pid=msg.pid;conn._pid=pid;
-      const nm=(G.players.find(p=>p&&p.pid===pid)||{}).name||String(msg.name||'เพื่อน');
-      pushChat('ระบบ',`🔄 ${nm} เชื่อมต่อกลับมาแล้ว`);
-      G.stateVersion=Math.max(1,(G.stateVersion||0)+1);NET.lastStateVer=G.stateVersion;
-      conn.send({type:'state',stateVersion:G.stateVersion,hostPid:NET.myIdx,screen:NET.screen,snap:buildSnap(),lobby:NET.lobby,isReconnect:true});
-    }else if(msg.type==='act'){
-      handleGuestAct(msg);
+function handleRoomWsMessage(raw,code){
+  let msg;
+  try{msg=typeof raw==='string'?JSON.parse(raw):raw}catch(e){return}
+  if(!msg||typeof msg!=='object')return;
+  NET.lastHostSeen=Date.now();
+  if(msg.type==='pong'||msg.type==='connected')return;
+  if(msg.type==='error'){NET.connected=false;NET.status='⚠ '+(msg.msg||'เชื่อมต่อไม่สำเร็จ');if(NET.localView==='vSetup')vSetup();return}
+  if(isHost()){
+    if(msg.type==='hostReady'){
+      NET.connected=true;NET.lobby=msg.lobby||NET.lobby;
+      NET.status='ห้องพร้อมแล้ว (Cloudflare PartyServer 24 ชม.)! ส่งรหัสห้องให้เพื่อนได้เลย';
+      startHostHeartbeat();vSetup();return;
     }
-  });
-  conn.on('close',()=>{NET.conns=NET.conns.filter(c=>c!==conn)});
+    if(msg.type==='lobby'){NET.lobby=msg.lobby||NET.lobby;if(NET.localView==='vSetup')vSetup();return}
+    if(msg.type==='act'){handleGuestAct(msg);return}
+    if(msg.type==='chat'){if(msg.from!==NET.myIdx)pushChat(msg.who||'เพื่อน',msg.txt||'');return}
+    return;
+  }
+  handleGuestData(msg,code);
 }
 function hostCreateRoom(){
-  const kEl=$('#key'),mEl=$('#model'),hEl=$('#hname');
+  const kEl=$('#key'),mEl=$('#model'),hEl=$('#hname'),wEl=$('#wsurl');
   if(kEl)G.key=kEl.value.trim();
   if(mEl&&mEl.value.trim())G.model=mEl.value.trim();
   if(hEl)NET.hostName=hEl.value.trim();
-  if(typeof Peer==='undefined'){NET.status='ไม่สามารถเชื่อมต่อระบบออนไลน์ได้ (PeerJS ไม่พร้อม) สามารถเล่นโหมดเครื่องเดียวได้ทันที';vSetup();return}
+  if(wEl)saveWsUrl(wEl.value);
+  if(typeof WebSocket==='undefined'){NET.status='เบราว์เซอร์ไม่รองรับ WebSocket';vSetup();return}
   const savedName=NET.hostName;
-  netReset();NET.hostName=savedName;NET.mode='host';NET.code=mkCode();NET.myIdx=0;NET.hostPid=0;NET.connected=true;
+  netReset();NET.hostName=savedName;NET.mode='host';NET.code=mkCode();NET.myIdx=0;NET.hostPid=0;
   const hName=savedName||'ผู้เล่น 1';
-  NET.lobby=[{idx:0,name:hName,peerId:'host'}];NET.status='กำลังสร้างห้องออนไลน์…';vSetup();
+  NET.lobby=[{idx:0,name:hName,connId:'host'}];NET.status='กำลังเชื่อมต่อเซิร์ฟเวอร์และสร้างห้อง…';vSetup();
   try{
-    NET.peer=new Peer(hostPeerId(NET.code,0));
-    NET.peer.on('open',()=>{NET.status='ห้องพร้อมแล้ว! ส่งรหัสห้องให้เพื่อนได้เลย';startHostHeartbeat();vSetup()});
-    NET.peer.on('error',err=>{NET.status='เชื่อมต่อห้องไม่สำเร็จ: '+(err.message||err.type);vSetup()});
-    NET.peer.on('connection',conn=>{conn.on('open',()=>bindHostConn(conn))});
+    const ws=new WebSocket(partyWsUrl(NET.code));
+    NET.ws=ws;
+    ws.onopen=()=>{wsSend({type:'hostInit',name:hName})};
+    ws.onmessage=ev=>handleRoomWsMessage(ev.data,NET.code);
+    ws.onerror=()=>{NET.connected=false;NET.status='เชื่อมต่อ PartyServer ไม่สำเร็จ กรุณาตรวจ URL เซิร์ฟเวอร์';if(NET.localView==='vSetup')vSetup()};
+    ws.onclose=()=>{
+      if(isHost()&&G.players.length){
+        showToast('⚠ สัญญาณขาดช่วง กำลังเชื่อมกลับห้องอัตโนมัติ…');
+        if(NET.reconnTimer)clearTimeout(NET.reconnTimer);
+        NET.reconnTimer=setTimeout(()=>reconnectToRoom(NET.myIdx),1500);
+      }
+    };
   }catch(e){NET.status='เริ่มระบบออนไลน์ไม่ได้: '+e.message;vSetup()}
 }
 function handleGuestData(msg,code){
@@ -938,41 +956,44 @@ function handleGuestData(msg,code){
   else if(msg.type==='vfx'){const run=()=>playVfxLocal(msg);if(typeof requestAnimationFrame==='function')requestAnimationFrame(run);else run()}
   else if(msg.type==='hostTransfer'){
     if(msg.lobby)NET.lobby=msg.lobby;
-    if(msg.snap)applyHostSnap(msg.screen,msg.snap,msg.stateVersion);
+    if(msg.snap)applyHostSnap(msg.screen,msg.snap,msg.stateVersion,'screen');
     if(msg.newHostPid===NET.myIdx){
       promoteSelfToHost(null,'Host เดิมออกจากปาร์ตี้');
     }else if(msg.newHostPid!=null){
       NET.hostPid=msg.newHostPid;NET.lastHostSeen=Date.now();
-      connectToNewHost(msg.newHostPid);
     }
   }
   else if(msg.type==='state'){
     if(msg.hostPid!=null)NET.hostPid=msg.hostPid;
     if(msg.lobby)NET.lobby=msg.lobby;
-    applyHostSnap(msg.screen,msg.snap,msg.stateVersion);
+    applyHostSnap(msg.screen,msg.snap,msg.stateVersion,msg.syncKind||'screen');
   }
 }
 function reconnectToRoom(targetHostPid){
-  if(!isGuest()||!NET.code)return false;
-  const hPid=targetHostPid!=null?targetHostPid:NET.hostPid;
-  // ล้าง State เก่าฝั่ง Client เพื่อให้ดึง State ล่าสุดจากห้องมาแสดงผลทันทีโดยไม่ย้อนหลัง
-  NET.lastStateVer=0;G.stateVersion=0;G.ready={};G.ui=null;
-  NET.hostPid=hPid;
-  if(typeof Peer==='undefined'||!NET.peer)return false;
+  if(!isOnline()||!NET.code||typeof WebSocket==='undefined')return false;
+  if(targetHostPid!=null)NET.hostPid=targetHostPid;
+  if(isGuest()){NET.lastStateVer=0;G.stateVersion=0;G.ready={};G.ui=null;}
   try{
-    if(NET.hostConn)try{NET.hostConn.close()}catch(e){}
-    const conn=NET.peer.connect(hostPeerId(NET.code,hPid),{reliable:true});
-    NET.hostConn=conn;
-    conn.on('open',()=>{NET.connected=true;NET.lastHostSeen=Date.now();conn.send({type:'reconnect',pid:NET.myIdx,name:NET.joinName})});
-    conn.on('data',msg=>handleGuestData(msg,NET.code));
+    if(NET.ws){try{NET.ws.onclose=null;NET.ws.close()}catch(e){}}
+    const ws=new WebSocket(partyWsUrl(NET.code));
+    NET.ws=ws;
+    ws.onopen=()=>{
+      NET.connected=true;NET.lastHostSeen=Date.now();
+      wsSend({type:'reconnect',pid:NET.myIdx,name:isHost()?NET.hostName:NET.joinName});
+    };
+    ws.onmessage=ev=>handleRoomWsMessage(ev.data,NET.code);
+    ws.onclose=()=>{
+      if(isOnline()&&G.players.length){
+        if(NET.reconnTimer)clearTimeout(NET.reconnTimer);
+        NET.reconnTimer=setTimeout(()=>reconnectToRoom(NET.hostPid),2000);
+      }
+    };
     return true;
   }catch(e){return false}
 }
 function connectToNewHost(newHostPid){
   NET.hostPid=newHostPid;NET.lastHostSeen=Date.now();
-  showToast('🔄 กำลังเชื่อมต่อกับ Host คนใหม่…');
-  if(NET.reconnTimer)clearTimeout(NET.reconnTimer);
-  NET.reconnTimer=setTimeout(()=>reconnectToRoom(newHostPid),600);
+  showToast('🔄 โอนสิทธิ์ Host บนเซิร์ฟเวอร์เรียบร้อย');
 }
 function pickNextHostPid(excludePid){
   const humans=G.players.filter(p=>p&&!p.isBot&&(p.pid!=null?p.pid:G.players.indexOf(p))!==excludePid);
@@ -984,25 +1005,16 @@ function pickNextHostPid(excludePid){
   return lob.length?lob[0].idx:null;
 }
 function promoteSelfToHost(deadHostPid,reason){
-  const code=NET.code,myPid=NET.myIdx,curScr=NET.localView||NET.screen||'vNode';
+  const myPid=NET.myIdx,curScr=NET.localView||NET.screen||'vNode';
   stopNetLoops();
-  try{if(NET.hostConn)NET.hostConn.close()}catch(e){}
-  NET.hostConn=null;NET.mode='host';NET.hostPid=myPid;NET.conns=[];NET.connected=true;
+  NET.mode='host';NET.hostPid=myPid;NET.connected=true;
   if(deadHostPid!=null&&G.players.some(p=>p&&(p.pid!=null?p.pid:G.players.indexOf(p))===deadHostPid)){
     removePlayerFromParty(deadHostPid,reason||'Host ขาดการเชื่อมต่อเกิน 15 วินาที',true);
   }
   const myName=(G.players.find(p=>p&&p.pid===myPid)||{}).name||NET.joinName||('ผู้เล่น '+(myPid+1));
   const notice=`👑 โอนสิทธิ์ Host อัตโนมัติให้ ${myName}${reason?` (${reason})`:''}`;
   lg(notice);pushChat('ระบบ',notice);showToast(notice);
-  G.stateVersion=(G.stateVersion||0)+1;NET.lastStateVer=G.stateVersion;
-  if(typeof Peer!=='undefined'&&code){
-    try{
-      if(NET.peer)try{NET.peer.destroy()}catch(e){}
-      NET.peer=new Peer(hostPeerId(code,myPid));
-      NET.peer.on('open',()=>{startHostHeartbeat()});
-      NET.peer.on('connection',conn=>{conn.on('open',()=>bindHostConn(conn))});
-    }catch(e){}
-  }
+  startHostHeartbeat();
   const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vCamp,vFinalChoice};
   if(views[curScr])views[curScr]();
   return true;
@@ -1021,29 +1033,27 @@ function checkHostTimeout(now=Date.now()){
   return'reconnecting';
 }
 function guestJoinRoom(){
-  const cEl=$('#jcode'),nEl=$('#jname');
+  const cEl=$('#jcode'),nEl=$('#jname'),wEl=$('#wsurl');
   if(cEl)NET.joinCode=cEl.value.trim().toUpperCase();
   if(nEl)NET.joinName=nEl.value.trim();
-  if(typeof Peer==='undefined'){NET.status='ไม่สามารถเชื่อมต่อระบบออนไลน์ได้ (PeerJS ไม่พร้อม)';vSetup();return}
+  if(wEl)saveWsUrl(wEl.value);
+  if(typeof WebSocket==='undefined'){NET.status='เบราว์เซอร์ไม่รองรับ WebSocket';vSetup();return}
   const code=NET.joinCode,gName=NET.joinName||'นักผจญภัย';
   if(!code){NET.status='กรุณาใส่รหัสห้อง';vSetup();return}
   netReset();NET.joinCode=code;NET.joinName=gName;NET.mode='guest';NET.code=code;NET.hostPid=0;NET.status='กำลังเชื่อมต่อห้อง '+code+'…';vSetup();
   try{
-    NET.peer=new Peer();
-    NET.peer.on('open',()=>{
-      const conn=NET.peer.connect(hostPeerId(code,0),{reliable:true});NET.hostConn=conn;
-      conn.on('open',()=>{conn.send({type:'join',name:gName})});
-      conn.on('data',msg=>handleGuestData(msg,code));
-      conn.on('close',()=>{
-        if(isGuest()&&G.players.length){
-          showToast('⚠ การเชื่อมต่อหลุด กำลังเชื่อมต่อใหม่…');
-          if(NET.reconnTimer)clearTimeout(NET.reconnTimer);
-          NET.reconnTimer=setTimeout(()=>reconnectToRoom(NET.hostPid),1500);
-        }
-      });
-      conn.on('error',err=>{NET.connected=false;NET.status='เข้าห้องไม่สำเร็จ: '+(err.message||err.type);vSetup()});
-    });
-    NET.peer.on('error',err=>{NET.connected=false;NET.status='เชื่อมต่อล้มเหลว: '+(err.message||err.type);vSetup()});
+    const ws=new WebSocket(partyWsUrl(code));
+    NET.ws=ws;
+    ws.onopen=()=>{wsSend({type:'join',name:gName})};
+    ws.onmessage=ev=>handleRoomWsMessage(ev.data,code);
+    ws.onerror=()=>{NET.connected=false;NET.status='เข้าห้องไม่สำเร็จ กรุณาตรวจรหัสห้องหรือ URL เซิร์ฟเวอร์';if(NET.localView==='vSetup')vSetup()};
+    ws.onclose=()=>{
+      if(isGuest()&&G.players.length){
+        showToast('⚠ การเชื่อมต่อหลุด กำลังเชื่อมต่อใหม่…');
+        if(NET.reconnTimer)clearTimeout(NET.reconnTimer);
+        NET.reconnTimer=setTimeout(()=>reconnectToRoom(NET.hostPid),1500);
+      }
+    };
   }catch(e){NET.connected=false;NET.status='เข้าห้องไม่ได้: '+e.message;vSetup()}
 }
 function rescaleCombatForParty(oldN,newN){
@@ -1267,15 +1277,16 @@ function restoreLocalDrafts(d){
     if(fel&&typeof fel.focus==='function'){try{fel.focus()}catch(e){}}
   }
 }
-function applyHostSnap(scr,snap,incomingVer){
+function applyHostSnap(scr,snap,incomingVer,syncKind='screen'){
   const ver=incomingVer!=null?incomingVer:(snap&&snap.stateVersion!=null?snap.stateVersion:0);
   // Anti-Rollback Guard: ปฏิเสธ State ที่เก่ากว่าหรือซ้ำกับ stateVersion ปัจจุบันเด็ดขาด
   if(ver<=(NET.lastStateVer||0))return false;
   NET.lastStateVer=ver;
   NET.lastHostSeen=Date.now();
   const prevLocalView=NET.localView,prevNode=G.node,prevTurn=G.turn,prevUi=G.ui;
-  const keepSub=SUB_VIEWS.has(prevLocalView)&&PARENT_VIEWS.has(scr)&&scr===NET.parentView&&snap.node===prevNode;
-  const targetView=keepSub?prevLocalView:scr;
+  const isDataOnly=syncKind==='data';
+  const keepSub=SUB_VIEWS.has(prevLocalView)&&(isDataOnly||(PARENT_VIEWS.has(scr)&&snap.node===prevNode));
+  const targetView=keepSub?prevLocalView:(isDataOnly&&prevLocalView?prevLocalView:scr);
   const sameView=targetView===prevLocalView&&snap.node===prevNode;
   const drafts=sameView?captureLocalDrafts():null;
   const prevRelicChosen=(sameView&&targetView==='vRelicPick'&&G.rPick)?G.rPick.chosen:null;
@@ -1295,7 +1306,27 @@ function applyHostSnap(scr,snap,incomingVer){
     G.ui=sameTurn?Object.assign({},prevUi,{sel:sel0,actOpen:!!prevActOpen,picked:uiPicked||prevUi.picked}):{sel:sel0,tgt:Math.max(0,G.enemies.findIndex(e=>e.hp>0)),foeIdx:0,panel:null,pop:null,allyPick:null,pick:0,infoKey:null,actOpen:false,log:false,picked:uiPicked||G.players.map(p=>isPlayerDead(p))};
   }
   const views={vCreate,vVillage,vNode,vCombat,vWin,vEvent:vEventRender,vEvRes:renderEvRes,vNpc,vRoadShop,vCamp,vFarm,vShop,vCraft,vQuests,vTrade,vChurch,vUseItem,vSheet:()=>vSheet(G.sheetIdx!=null?G.sheetIdx:Math.max(0,myCombatIdx())),vRelics:()=>typeof vRelics==='function'&&vRelics(),vCodex,vRelicPick,vPromo,vFinalChoice,fled:renderFled,finish:renderFinishGuest};
+  // กันดึงจอ & กันคีย์บอร์ดพับในหน้าสร้างตัวละคร/เปลี่ยนคลาสขั้น 2: อัปเดตเฉพาะแถบสถานะถ้าผู้เล่นกำลังกรอกฟอร์มอยู่
+  if(prevLocalView==='vCreate'&&scr==='vCreate'&&typeof document!=='undefined'){
+    const mySlot=Array.isArray(G.createSlots)?G.createSlots[curCreateIdx()]:null;
+    const qb=document.getElementById('createQueueBar');
+    if(qb&&mySlot&&!mySlot.ability&&!mySlot.busy){
+      qb.innerHTML=buildCreateQueueInner();
+      return true;
+    }
+  }
+  if(prevLocalView==='vPromo'&&scr==='vPromo'&&typeof document!=='undefined'){
+    const myP=G.players[curPromoIdx()];
+    const pqb=document.getElementById('promoQueueBar');
+    if(pqb&&myP&&!myP.t2){
+      pqb.innerHTML=buildPromoQueueInner();
+      return true;
+    }
+  }
   if(keepSub&&views[prevLocalView]){views[prevLocalView]();if(drafts)restoreLocalDrafts(drafts);return true}
+  if(isDataOnly&&prevLocalView&&views[prevLocalView]&&prevLocalView!==scr){
+    views[prevLocalView]();if(drafts)restoreLocalDrafts(drafts);return true;
+  }
   NET.localView=scr;
   if(PARENT_VIEWS.has(scr))NET.parentView=scr;
   if(views[scr])views[scr]();
@@ -1665,7 +1696,8 @@ function vSetup(){
       <label><input id=useBots type=checkbox${G.useBots?' checked':''} onchange="G.useBots=this.checked;vSetup()">เติมบอทให้ครบ 5 คน</label>
       <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
       <button style="width:100%" onclick="G.n=NET.lobby.length;mkRoom()">เริ่มเกม (${NET.lobby.length} คน${G.useBots&&NET.lobby.length<5?' + เติมบอทให้ครบ 5':''})</button>`
-      :`<label for=hname>ชื่อของคุณ (ผู้สร้างห้อง)</label><input id=hname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.hostName)}" oninput="NET.hostName=this.value">
+      :`<label for=wsurl>PartyServer URL (Cloudflare Workers 24 ชม.)</label><input id=wsurl placeholder="เช่น wss://dnr-server.xxx.workers.dev หรือ ws://localhost:8787" value="${esc(NET.wsUrl)}" oninput="saveWsUrl(this.value)">
+      <label for=hname>ชื่อของคุณ (ผู้สร้างห้อง)</label><input id=hname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.hostName)}" oninput="NET.hostName=this.value">
       <label><input id=useBots type=checkbox${G.useBots?' checked':''} onchange="G.useBots=this.checked">เติมบอทให้ครบ 5 คน</label>
       <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
       <button style="width:100%" onclick=hostCreateRoom()>สร้างรหัสห้องออนไลน์</button>`}
@@ -1675,7 +1707,8 @@ function vSetup(){
       <div class=abmini style="margin:8px 0"><b>ผู้เล่นในห้อง (${NET.lobby.length}/5):</b> ${NET.lobby.map(x=>esc(x.name)).join(', ')}</div>
       <p style="color:var(--ac);margin:8px 0">⏳ เชื่อมต่อสำเร็จแล้ว กำลังรอผู้สร้างห้องกดเริ่มเกม…</p>
       <button class=mini style="width:100%" onclick="netReset();vSetup()">ออกจากห้อง</button>`
-    :`<label for=jname>ชื่อของคุณ</label><input id=jname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.joinName)}" oninput="NET.joinName=this.value">
+    :`<label for=wsurl>PartyServer URL (Cloudflare Workers 24 ชม.)</label><input id=wsurl placeholder="เช่น wss://dnr-server.xxx.workers.dev หรือ ws://localhost:8787" value="${esc(NET.wsUrl)}" oninput="saveWsUrl(this.value)">
+    <label for=jname>ชื่อของคุณ</label><input id=jname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.joinName)}" oninput="NET.joinName=this.value">
     <label for=jcode>รหัสห้องจากผู้สร้างห้อง (6 หลัก)</label><input id=jcode maxlength=10 style="text-transform:uppercase;letter-spacing:.12em;font-weight:700" placeholder="เช่น K7M9P2" value="${esc(NET.joinCode)}" oninput="NET.joinCode=this.value.toUpperCase()">
     <button style="width:100%" onclick=guestJoinRoom()>เชื่อมต่อเข้าห้อง</button>
     ${NET.status?`<p class=mu style="margin-top:6px">${esc(NET.status)}</p>`:''}`;
@@ -2358,6 +2391,21 @@ function hint(){
   const t=G.theme,cObj=t.classes.find(x=>x.name===($('#cl')&&$('#cl').value))||t.classes[0],rObj=t.races.find(x=>x.name===($('#rc')&&$('#rc').value))||t.races[0];if(!cObj||!rObj)return;const cArch=cObj.arch,ca=CLASSES[cArch],ra=RACES[rObj.arch];
   $('#hint').innerHTML=`<b>คลาส:</b> ${esc(ca.ab.name)} (${esc(ca.ab.desc)}) · อาวุธที่ใช้ได้: <b>${wtsTxt(classWts(cArch))}</b><br>โบนัสคลาส: ${itTxt(ca.bonus||{})} · <b>เติบโต/เลเวล:</b> ${growTxt(ca.grow)}<br><b>เผ่า:</b> ${esc(ra.ab.name)} (${esc(ra.ab.desc)}) · โบนัสเผ่า: ${itTxt(ra.bonus)}`;
 }
+function buildCreateQueueInner(){
+  const slots=ensureCreateSlots(),pi=curCreateIdx();
+  return slots.map((sl,idx)=>{
+    const lobbyNm=(NET.lobby&&NET.lobby[idx]&&NET.lobby[idx].name)||('ผู้เล่น '+(idx+1));
+    const dispNm=(sl&&sl.name)||lobbyNm;
+    const done=!!(sl&&sl.pl&&sl.confirmed);
+    const busy=!!(sl&&sl.busy&&!done);
+    const cur=!isOnline()&&idx===pi&&!done;
+    const mine=isOnline()&&idx===pi&&!done;
+    const bg=done?'rgba(74,222,128,.16)':(busy?'rgba(56,189,248,.16)':((cur||mine)?'rgba(250,204,21,.18)':'rgba(255,255,255,.05)'));
+    const bd=done?'var(--ac)':(busy?'#38bdf8':((cur||mine)?'var(--warn)':'var(--line)'));
+    const st=done?`✓ ${esc(sl.cls||'เสร็จแล้ว')}`:(busy?'⏳ AI กำลังสร้าง…':(cur?'👉 กำลังสร้าง':(mine?'👉 คิวของคุณ':'⏳ กำลังสร้าง')));
+    return`<span style="padding:3px 9px;border-radius:999px;font-size:12px;background:${bg};border:1px solid ${bd}"><b>${idx+1}. ${esc(dispNm)}</b> · ${st}</span>`;
+  }).join('');
+}
 function vCreate(){
   const slots=ensureCreateSlots(),pi=curCreateIdx(),c=slots[pi]||G.cur;
   G.cur=c;
@@ -2378,18 +2426,7 @@ function vCreate(){
     sk:$('#sk')?$('#sk').value:''
   }:null;
   NET.localView='vCreate';BGM.play('main');
-  const queueBar=slots.length>1?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${slots.map((sl,idx)=>{
-    const lobbyNm=(NET.lobby&&NET.lobby[idx]&&NET.lobby[idx].name)||('ผู้เล่น '+(idx+1));
-    const dispNm=(sl&&sl.name)||lobbyNm;
-    const done=!!(sl&&sl.pl&&sl.confirmed);
-    const busy=!!(sl&&sl.busy&&!done);
-    const cur=!isOnline()&&idx===pi&&!done;
-    const mine=isOnline()&&idx===pi&&!done;
-    const bg=done?'rgba(74,222,128,.16)':(busy?'rgba(56,189,248,.16)':((cur||mine)?'rgba(250,204,21,.18)':'rgba(255,255,255,.05)'));
-    const bd=done?'var(--ac)':(busy?'#38bdf8':((cur||mine)?'var(--warn)':'var(--line)'));
-    const st=done?`✓ ${esc(sl.cls||'เสร็จแล้ว')}`:(busy?'⏳ AI กำลังสร้าง…':(cur?'👉 กำลังสร้าง':(mine?'👉 คิวของคุณ':'⏳ กำลังสร้าง')));
-    return`<span style="padding:3px 9px;border-radius:999px;font-size:12px;background:${bg};border:1px solid ${bd}"><b>${idx+1}. ${esc(dispNm)}</b> · ${st}</span>`;
-  }).join('')}</div>`:'';
+  const queueBar=slots.length>1?`<div id=createQueueBar style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${buildCreateQueueInner()}</div>`:'';
   const stats=`<div class=stats>${STATS.map(s=>`<div>${s}<b>${c.stats[s]}</b><span class=mu>${sg(mod(c.stats[s]))}</span></div>`).join('')}</div>`;
   const opt=(l,cur)=>l.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}>${esc(x.name)}${x.desc?' — '+esc(x.desc):''}</option>`).join('');
   let content;
@@ -3573,7 +3610,7 @@ function vRoadShop(){
     ${rs.mats.map((m,idx)=>{const mt=MATS[m.id];if(!mt)return'';return`<div class="row${m.qty<1?' dead':''}"><b>${esc(mt.n)} <small class=mu>(เหลือ ${m.qty})</small></b><span class=mu style="flex:1">${esc(mt.desc)} (${esc(b.name)} มี ${bm[m.id]||0})</span><button style="margin:0" onclick="buyRoadMat(${idx})"${m.qty<1||b.gold<m.cost?' disabled':''}>${m.qty<1?'หมดแล้ว':m.cost+' ทอง'}</button></div>`}).join('')}
     <button style="width:100%;margin-top:10px" onclick="markReady('rshopDone',false)">${isOnline()?(r.mine?`✓ พร้อมออกเดินทางแล้ว (รอเพื่อน ${r.cnt}/${r.total})`:`แยกทางกับพ่อค้า (${r.cnt}/${r.total})`):'ออกเดินทางต่อ ▶'}</button>
   </div></div>`);
-  if(isHost())netSync('vRoadShop');
+  if(isHost())netSyncData();
 }
 function buyRoadBook(idx,bi){
   if(isGuest()){netSend('rshop',{t:'bk',idx});return}
@@ -6810,6 +6847,17 @@ function curPromoIdx(){
   if(nx>=0){G.promoIdx=nx;return nx;}
   return Math.max(0,G.players.findIndex(p=>!p.isBot));
 }
+function buildPromoQueueInner(){
+  const pi=curPromoIdx(),hs=humanIdxs(false);
+  return hs.map((idx,pos)=>{
+    const pl=G.players[idx];if(!pl)return'';
+    const done=!!pl.t2,cur=!isOnline()&&idx===pi&&!done,mine=isOnline()&&idx===pi&&!done;
+    const bg=done?'rgba(74,222,128,.16)':((cur||mine)?'rgba(250,204,21,.18)':'rgba(255,255,255,.05)');
+    const bd=done?'var(--ac)':((cur||mine)?'var(--warn)':'var(--line)');
+    const st=done?`✓ ${esc(pl.cls)}`:(cur?'👉 กำลังเลือก':(mine?'👉 คิวของคุณ':'⏳ รอเลือก'));
+    return`<span style="padding:3px 9px;border-radius:999px;font-size:12px;background:${bg};border:1px solid ${bd}"><b>${pos+1}. ${esc(pl.name)}</b> · ${st}</span>`;
+  }).join('');
+}
 function vPromo(){
   const pi=curPromoIdx(),p=G.players[pi]||G.players[0],opts=CLASSES_T2[p.carch]||[];
   const hs=humanIdxs(false),doneCnt=hs.filter(i=>G.players[i]&&G.players[i].t2).length;
@@ -6824,14 +6872,7 @@ function vPromo(){
   const prevSd=keepDraft&&$('#promoSkDesc')?$('#promoSkDesc').value:'';
   NET.localView='vPromo';NET.parentView='vPromo';
   const curPos=Math.max(1,hs.indexOf(pi)+1);
-  const queueBar=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${hs.map((idx,pos)=>{
-    const pl=G.players[idx];if(!pl)return'';
-    const done=!!pl.t2,cur=!isOnline()&&idx===pi&&!done,mine=isOnline()&&idx===pi&&!done;
-    const bg=done?'rgba(74,222,128,.16)':((cur||mine)?'rgba(250,204,21,.18)':'rgba(255,255,255,.05)');
-    const bd=done?'var(--ac)':((cur||mine)?'var(--warn)':'var(--line)');
-    const st=done?`✓ ${esc(pl.cls)}`:(cur?'👉 กำลังเลือก':(mine?'👉 คิวของคุณ':'⏳ รอเลือก'));
-    return`<span style="padding:3px 9px;border-radius:999px;font-size:12px;background:${bg};border:1px solid ${bd}"><b>${pos+1}. ${esc(pl.name)}</b> · ${st}</span>`;
-  }).join('')}</div>`;
+  const queueBar=`<div id=promoQueueBar style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${buildPromoQueueInner()}</div>`;
   if(p.t2){
     const uniques=p.abs.filter(x=>x&&x.src==='custom');
     const u2=uniques.length>1?uniques[uniques.length-1]:null;
