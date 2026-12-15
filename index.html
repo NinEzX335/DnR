@@ -742,7 +742,7 @@ function vCodex(){
 }
 
 /* ---------- ระบบออนไลน์ (Cloudflare PartyServer WebSocket · แยก Room State / Local UI กันดึงจอ 100%) ---------- */
-const DEFAULT_WS_BASE=(()=>{try{return localStorage.getItem('dnr_ws_url')||'wss://dnr-server.dnr-rpg.workers.dev'}catch(e){return'wss://dnr-server.dnr-rpg.workers.dev'}})();
+const DEFAULT_WS_BASE='wss://dnr-server.dnr-rpg.workers.dev';
 const NET={mode:'local',ws:null,wsUrl:DEFAULT_WS_BASE,code:'',myIdx:0,hostPid:0,conns:[],hostConn:null,lobby:[],status:'',screen:'vSetup',localView:'vSetup',parentView:'vSetup',connected:false,hostName:'',joinName:'',joinCode:'',lastStateVer:0,lastHostSeen:0,hbIv:null,wdIv:null,reconnTimer:null};
 const SUB_VIEWS=new Set(['vShop','vRoadShop','vSheet','vCraft','vChurch','vTrade','vRelics','vQuests','vUseItem','vCodex','vCamp','vFarm']);
 const PARENT_VIEWS=new Set(['vCreate','vVillage','vNode','vWin','vPromo','vCombat','vRelicPick']);
@@ -1334,6 +1334,7 @@ function applyHostSnap(scr,snap,incomingVer,syncKind='screen'){
   return true;
 }
 function renderFinishGuest(){
+  if(G.lastEnd&&!G.lastEnd.win){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
   if(G.lastEnd)renderFinishView(G.lastEnd);
 }
 function copyCode(){try{navigator.clipboard.writeText(NET.code);NET.status='คัดลอกรหัสห้อง '+NET.code+' แล้ว!';vSetup()}catch(e){}}
@@ -1682,22 +1683,19 @@ function vSetup(){
   let body='';
   if(m==='local'){
     body=`<label for=key>Gemini API Key</label><input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์" value="${esc(G.key)}" oninput="G.key=this.value.trim()">
-    <label for=model>โมเดล</label><select id=model onchange="G.model=this.value">${modelOpts}</select>
     <label for=n>จำนวนผู้เล่น (1–5)</label><input id=n type=number min=1 max=5 value=${G.n}>
     <label><input id=useBots type=checkbox${G.useBots?' checked':''} onchange="G.useBots=this.checked">เติมบอทให้ครบ 5 คน (ถ้าผู้เล่นไม่ครบ 5)</label>
     <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
     <button style="width:100%" onclick="netReset();mkRoom()">เริ่มเกม</button>`;
   }else if(m==='host'){
     body=`<label for=key>Gemini API Key (เฉพาะผู้สร้างห้อง) ${G.key?'<span style="color:var(--ac)">✓ ใส่แล้ว</span>':''}</label><input id=key type=password autocomplete=off placeholder="เว้นว่าง = โหมดออฟไลน์" value="${esc(G.key)}" oninput="G.key=this.value.trim()">
-    <label for=model>โมเดล</label><select id=model onchange="G.model=this.value">${modelOpts}</select>
     ${NET.code?`<div class=codebox>${esc(NET.code)}</div>
       <div class=row style="margin:4px 0"><button class=mini style="flex:1" onclick=copyCode()>คัดลอกรหัสห้อง</button><button class=mini onclick="netReset();vSetup()">ปิดห้อง</button></div>
       <div class=abmini><b>ผู้เล่นในห้อง (${NET.lobby.length}/5):</b> ${NET.lobby.map(x=>esc(x.name)).join(', ')}</div>
       <label><input id=useBots type=checkbox${G.useBots?' checked':''} onchange="G.useBots=this.checked;vSetup()">เติมบอทให้ครบ 5 คน</label>
       <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
       <button style="width:100%" onclick="G.n=NET.lobby.length;mkRoom()">เริ่มเกม (${NET.lobby.length} คน${G.useBots&&NET.lobby.length<5?' + เติมบอทให้ครบ 5':''})</button>`
-      :`<label for=wsurl>PartyServer URL (Cloudflare Workers 24 ชม.)</label><input id=wsurl placeholder="เช่น wss://dnr-server.xxx.workers.dev หรือ ws://localhost:8787" value="${esc(NET.wsUrl)}" oninput="saveWsUrl(this.value)">
-      <label for=hname>ชื่อของคุณ (ผู้สร้างห้อง)</label><input id=hname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.hostName)}" oninput="NET.hostName=this.value">
+      :`<label for=hname>ชื่อของคุณ (ผู้สร้างห้อง)</label><input id=hname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.hostName)}" oninput="NET.hostName=this.value">
       <label><input id=useBots type=checkbox${G.useBots?' checked':''} onchange="G.useBots=this.checked">เติมบอทให้ครบ 5 คน</label>
       <label><input id=fx type=checkbox checked>เปิดเอฟเฟกต์</label>
       <button style="width:100%" onclick=hostCreateRoom()>สร้างรหัสห้องออนไลน์</button>`}
@@ -1707,8 +1705,7 @@ function vSetup(){
       <div class=abmini style="margin:8px 0"><b>ผู้เล่นในห้อง (${NET.lobby.length}/5):</b> ${NET.lobby.map(x=>esc(x.name)).join(', ')}</div>
       <p style="color:var(--ac);margin:8px 0">⏳ เชื่อมต่อสำเร็จแล้ว กำลังรอผู้สร้างห้องกดเริ่มเกม…</p>
       <button class=mini style="width:100%" onclick="netReset();vSetup()">ออกจากห้อง</button>`
-    :`<label for=wsurl>PartyServer URL (Cloudflare Workers 24 ชม.)</label><input id=wsurl placeholder="เช่น wss://dnr-server.xxx.workers.dev หรือ ws://localhost:8787" value="${esc(NET.wsUrl)}" oninput="saveWsUrl(this.value)">
-    <label for=jname>ชื่อของคุณ</label><input id=jname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.joinName)}" oninput="NET.joinName=this.value">
+    :`<label for=jname>ชื่อของคุณ</label><input id=jname maxlength=24 placeholder="เช่น คานาตะ" value="${esc(NET.joinName)}" oninput="NET.joinName=this.value">
     <label for=jcode>รหัสห้องจากผู้สร้างห้อง (6 หลัก)</label><input id=jcode maxlength=10 style="text-transform:uppercase;letter-spacing:.12em;font-weight:700" placeholder="เช่น K7M9P2" value="${esc(NET.joinCode)}" oninput="NET.joinCode=this.value.toUpperCase()">
     <button style="width:100%" onclick=guestJoinRoom()>เชื่อมต่อเข้าห้อง</button>
     ${NET.status?`<p class=mu style="margin-top:6px">${esc(NET.status)}</p>`:''}`;
@@ -7048,6 +7045,7 @@ async function finish(win,endObj,choiceId){
   G.domain=null;
   G.players.forEach(p=>{p.form=null;p.summon=null;p.stacks=0;p.counterCfg=null;p.coverPid=null;p.ovShield={amt:0,dur:0}});
   if(!win&&G.farm&&G.allPlayers){restoreFarmParty();G.farm=false;G.msg='ทีมฟาร์มหมดสภาพทั้งหมดและถูกหามกลับหมู่บ้าน! (ต้องไปชุบชีวิตที่โบสถ์)';vVillage();return}
+  if(!win){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
   restoreFarmParty();G.clkOn=false;BGM.play('main');loading('AI กำลังสรุปฉากจบ…');
   const names=G.players.map(p=>p.name.slice(0,30)).join(', '),doneQ=G.quests.filter(q=>q.done).length;
   const ending=endObj||pickEnding(win,choiceId||'purify',doneQ);
